@@ -272,7 +272,7 @@ export function GroceryPage({ isActive = true }: { isActive?: boolean }) {
                       <button
                         type="button"
                         className="fm-grocery-check-zone"
-                        onClick={() => toggleGroceryChecked(key)}
+                        onClick={() => toggleGroceryChecked(item.ingredientId)}
                       >
                         <span className={`fm-check-circle ${item.checked ? 'is-checked' : ''}`}>
                           {item.checked && <CheckPopIcon size={13} />}

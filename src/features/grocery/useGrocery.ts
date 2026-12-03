@@ -31,7 +31,9 @@ export function useGrocery() {
     return raw
       .map((item) => ({
         ...item,
-        checked: checkedGroceryKeys.includes(`${item.ingredientId}__${item.batch}`),
+        checked: checkedGroceryKeys.some(
+          (k) => k === item.ingredientId || k.startsWith(`${item.ingredientId}__`),
+        ),
       }))
       .filter(
         (item) =>

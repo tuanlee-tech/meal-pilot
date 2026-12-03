@@ -329,10 +329,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   toggleGroceryChecked: (groceryKey) => {
     const state = get();
-    const exists = state.checkedGroceryKeys.includes(groceryKey);
-    const nextKeys = exists
-      ? state.checkedGroceryKeys.filter((k) => k !== groceryKey)
-      : [...state.checkedGroceryKeys, groceryKey];
+    const baseId = groceryKey.split('__')[0];
+    const isCurrentlyChecked = state.checkedGroceryKeys.some(
+      (k) => k === baseId || k.startsWith(`${baseId}__`),
+    );
+    const cleaned = state.checkedGroceryKeys.filter(
+      (k) => k !== baseId && !k.startsWith(`${baseId}__`),
+    );
+    const nextKeys = isCurrentlyChecked ? cleaned : [...cleaned, baseId];
     persistAndSet(set, get, { checkedGroceryKeys: nextKeys });
   },
 
