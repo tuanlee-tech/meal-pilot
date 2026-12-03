@@ -54,6 +54,44 @@
   border-color: var(--f7-theme-color);
 }
 
+.fm-check-circle.is-partial {
+  border-color: var(--f7-theme-color);
+  background: rgba(18, 183, 106, 0.14);
+}
+
+.fm-check-partial-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--f7-theme-color);
+}
+
+.fm-grocery-partial-wrap {
+  margin-top: 6px;
+}
+
+.fm-grocery-partial-label {
+  font-size: var(--fm-text-micro);
+  font-weight: 600;
+  color: var(--f7-theme-color);
+  margin-bottom: 3px;
+}
+
+.fm-grocery-partial-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--fm-surface-subtle);
+  overflow: hidden;
+}
+
+.fm-grocery-partial-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--f7-theme-color);
+  transition: width 0.2s ease;
+}
+
 .fm-grocery-info {
   flex: 1;
   min-width: 0;

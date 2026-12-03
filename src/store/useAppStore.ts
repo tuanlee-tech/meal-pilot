@@ -40,7 +40,7 @@ interface AppStore extends PersistedAppState {
   restoreDefaultFoodPool: () => void;
   setGroceryMode: (mode: GroceryMode) => void;
   toggleCustomGroceryDay: (dayIndex: number) => void;
-  toggleGroceryChecked: (groceryKey: string) => void;
+  toggleGroceryChecked: (groceryKey: string, dayIndices?: number[]) => void;
   resetGroceryChecked: () => void;
   setCustomIngredientPrice: (ingredientId: string, priceVnd: number) => void;
   addManualGroceryItem: (name: string, category: GroceryCategory, costVnd: number) => void;
@@ -327,17 +327,43 @@ export const useAppStore = create<AppStore>((set, get) => ({
     persistAndSet(set, get, { selectedGroceryDays: nextDays });
   },
 
-  toggleGroceryChecked: (groceryKey) => {
+  toggleGroceryChecked: (groceryKey, dayIndices) => {
     const state = get();
-    const baseId = groceryKey.split('__')[0];
-    const isCurrentlyChecked = state.checkedGroceryKeys.some(
-      (k) => k === baseId || k.startsWith(`${baseId}__`),
-    );
-    const cleaned = state.checkedGroceryKeys.filter(
-      (k) => k !== baseId && !k.startsWith(`${baseId}__`),
-    );
-    const nextKeys = isCurrentlyChecked ? cleaned : [...cleaned, baseId];
-    persistAndSet(set, get, { checkedGroceryKeys: nextKeys });
+    const baseId = groceryKey.split('__')[0].split('@day')[0];
+    const targetDays = dayIndices && dayIndices.length > 0 ? dayIndices : [0, 1, 2, 3, 4, 5, 6];
+
+    // Expand any legacy keys (bare id or __1 / __2) into per-day keys for baseId
+    const existingDays = new Set<number>();
+    const otherKeys: string[] = [];
+    for (const k of state.checkedGroceryKeys) {
+      if (k === baseId) {
+        for (let d = 0; d < 7; d += 1) existingDays.add(d);
+      } else if (k === `${baseId}__1`) {
+        for (let d = 0; d < 3; d += 1) existingDays.add(d);
+      } else if (k === `${baseId}__2`) {
+        for (let d = 3; d < 7; d += 1) existingDays.add(d);
+      } else if (k.startsWith(`${baseId}@day`)) {
+        const parsed = Number(k.slice(`${baseId}@day`.length));
+        if (Number.isInteger(parsed) && parsed >= 0 && parsed <= 6) {
+          existingDays.add(parsed);
+        }
+      } else {
+        otherKeys.push(k);
+      }
+    }
+
+    const allTargetChecked = targetDays.every((d) => existingDays.has(d));
+    if (allTargetChecked) {
+      for (const d of targetDays) existingDays.delete(d);
+    } else {
+      for (const d of targetDays) existingDays.add(d);
+    }
+
+    const updatedBaseKeys = Array.from(existingDays)
+      .sort((a, b) => a - b)
+      .map((d) => `${baseId}@day${d}`);
+
+    persistAndSet(set, get, { checkedGroceryKeys: [...otherKeys, ...updatedBaseKeys] });
   },
 
   resetGroceryChecked: () => {

@@ -26,7 +26,7 @@ Follow these battle-tested rules to avoid costly debugging detours.
 ## 2. Mobile UX & Form Patterns
 
 - **2-Tier Spotlight Cards**: When a spotlight card has a `68px` thumbnail, dish title, and CTA button (e.g. "Ăn xong"), place `[Thumbnail + Text]` on the top row and the CTA button in a subtle top-bordered footer row—never cram all three onto one horizontal line.
-- **Scoped Sub-Filters**: When a tab has sub-filters (e.g., `Nửa tuần` batch filter), guard the filter predicate by the active parent mode (`mode === 'split_2'`) so switching to `Cả tuần` or `Theo ngày` never hides all items. Auto-select a default day when switching to `custom_days` with an empty selection.
+- **Scoped Sub-Filters & Per-Day Grocery Progress**: When a tab has sub-filters (e.g., `Nửa tuần` batch filter), guard the filter predicate by the active parent mode (`mode === 'split_2'`) so switching to `Cả tuần` or `Theo ngày` never hides all items. Track purchased state per `(ingredientId, dayIndex)` (`${id}@day${d}`) so checking an item for 1–2 days in `Theo ngày` shows accurate partial progress bars (`Đã mua X / Y (%)`) in `Cả tuần` / `Nửa tuần` rather than falsely marking the whole week complete.
 
 - **Replace Native `<select>` Inside Sheets**: Browser native `<select>` dropdowns look jarring inside dark/light iOS sheets and render duplicate triangles. Replace short option lists with a **2-column pill selector grid** (`border-radius: 12px`, active border/accent highlight).
 - **Auto-Formatted Currency & Numeric Inputs**: Use `type="text" inputMode="numeric"` (not `type="number"`) so mobile devices show the numeric keypad while allowing live thousand-separator formatting (e.g. `275.000`). Strip non-digits on parse.

@@ -49,6 +49,16 @@ function formatMarketRateLabel(item: GroceryItem): string {
   return `${perPieceK}k/quả`;
 }
 
+function formatAmountShort(amount: number, unit: GroceryItem['unit']): string {
+  const rounded = Math.round(amount);
+  if (unit === 'piece') return `${rounded} quả`;
+  if (unit === 'g' && rounded >= 1000) {
+    const kg = (rounded / 1000).toFixed(2).replace(/\.?0+$/, '');
+    return `${kg}kg`;
+  }
+  return `${rounded}${unit}`;
+}
+
 function formatQuantitySubtitle(item: GroceryItem, splitMode: boolean): string {
   let qtyText = item.friendlyDisplay;
   if (item.unit === 'piece') {
@@ -73,7 +83,7 @@ export function GroceryPage({ isActive = true }: { isActive?: boolean }) {
     setEditingItem,
     setGroceryMode,
     toggleCustomGroceryDay,
-    toggleGroceryChecked,
+    toggleItemScopeChecked,
     resetGroceryChecked,
     setCustomIngredientPrice,
     addManualGroceryItem,
@@ -187,6 +197,7 @@ export function GroceryPage({ isActive = true }: { isActive?: boolean }) {
             </div>
             <span className="fm-pill fm-pill-muted tabular-nums">
               {stats.checkedCount} / {stats.totalCount} món
+              {stats.partialCount > 0 ? ` (${stats.partialCount} dở)` : ''}
             </span>
           </div>
 
@@ -267,15 +278,21 @@ export function GroceryPage({ isActive = true }: { isActive?: boolean }) {
 
                 {catItems.map((item) => {
                   const key = `${item.ingredientId}__${item.batch}`;
+                  const partialPct = Math.round(item.completionRatio * 100);
                   return (
                     <div key={key} className="fm-grocery-row">
                       <button
                         type="button"
                         className="fm-grocery-check-zone"
-                        onClick={() => toggleGroceryChecked(item.ingredientId)}
+                        onClick={() => toggleItemScopeChecked(item)}
                       >
-                        <span className={`fm-check-circle ${item.checked ? 'is-checked' : ''}`}>
+                        <span
+                          className={`fm-check-circle ${
+                            item.checked ? 'is-checked' : item.isPartial ? 'is-partial' : ''
+                          }`}
+                        >
                           {item.checked && <CheckPopIcon size={13} />}
+                          {item.isPartial && <span className="fm-check-partial-dot" />}
                         </span>
                         <div className="fm-grocery-info">
                           <div className={`fm-grocery-name ${item.checked ? 'is-checked' : ''}`}>
@@ -284,6 +301,20 @@ export function GroceryPage({ isActive = true }: { isActive?: boolean }) {
                           <div className="fm-grocery-qty">
                             {formatQuantitySubtitle(item, groceryMode === 'split_2')}
                           </div>
+                          {item.isPartial && (
+                            <div className="fm-grocery-partial-wrap">
+                              <div className="fm-grocery-partial-label tabular-nums">
+                                Đã mua {formatAmountShort(item.purchasedAmount, item.unit)} /{' '}
+                                {formatAmountShort(item.totalAmount, item.unit)} ({partialPct}%)
+                              </div>
+                              <div className="fm-grocery-partial-track">
+                                <div
+                                  className="fm-grocery-partial-fill"
+                                  style={{ width: `${partialPct}%` }}
+                                />
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </button>
 
