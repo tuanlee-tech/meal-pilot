@@ -1,0 +1,51 @@
+/* Sync steps and quick-step controls */
+.fm-sync-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fm-sync-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: var(--fm-text-body-sm);
+  line-height: 1.45;
+  color: var(--fm-text-primary);
+}
+
+.fm-sync-step-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--fm-surface-subtle);
+  color: var(--fm-text-primary);
+  font-family: var(--fm-font-num);
+  font-size: var(--fm-text-caption);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.fm-quick-step-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.fm-quick-step-btn {
+  flex: 1 1 0;
+  height: 36px;
+  border-radius: 12px;
+  border: 1px solid var(--fm-border);
+  background: var(--fm-surface-subtle);
+  color: var(--fm-text-primary);
+  font-family: var(--fm-font-num);
+  font-size: var(--fm-text-body-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+

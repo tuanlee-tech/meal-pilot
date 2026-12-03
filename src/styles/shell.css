@@ -1,0 +1,105 @@
+/* App shell (desktop frame) + floating dock */
+/* ==================== DESKTOP & MOBILE SHELL ==================== */
+@media (min-width: 521px) {
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #e7e5de;
+    transition: background-color 0.25s ease;
+  }
+
+  html.dark body {
+    background: radial-gradient(circle at 28% 18%, #121820 0%, #060709 68%);
+  }
+
+  #root {
+    width: 408px;
+    height: min(872px, 94dvh);
+    border-radius: 46px;
+    overflow: hidden;
+    position: relative;
+    transform: translateZ(0);
+    box-shadow:
+      0 28px 80px rgba(17, 19, 21, 0.14),
+      0 0 0 1px rgba(17, 19, 21, 0.08);
+  }
+
+  html.dark #root {
+    box-shadow:
+      0 36px 96px rgba(0, 0, 0, 0.72),
+      0 0 0 1px rgba(255, 255, 255, 0.1);
+  }
+}
+
+@media (max-width: 520px) {
+  #root {
+    width: 100vw;
+    height: 100dvh;
+    position: relative;
+  }
+}
+
+/* ==================== CONCENTRIC FLOATING DOCK ==================== */
+.fm-dock {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(12px + var(--f7-safe-area-bottom, 0px));
+  z-index: 5500;
+  height: 64px;
+  padding: 6px;
+  box-sizing: border-box;
+  border-radius: 32px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  align-items: center;
+  background: var(--fm-dock-bg);
+  backdrop-filter: saturate(190%) blur(24px);
+  -webkit-backdrop-filter: saturate(190%) blur(24px);
+  border: 1px solid var(--fm-dock-border);
+  box-shadow: var(--fm-dock-shadow);
+}
+
+.fm-dock-btn {
+  position: relative;
+  height: 52px;
+  border-radius: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  color: var(--fm-text-muted);
+  transition: color 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fm-dock-btn.is-active {
+  color: var(--fm-dock-active-ink);
+}
+
+.fm-dock-active-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 26px;
+  background: var(--fm-dock-active-bg);
+  z-index: 0;
+}
+
+.fm-dock-item-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.fm-dock-label {
+  font-size: var(--fm-text-micro);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+

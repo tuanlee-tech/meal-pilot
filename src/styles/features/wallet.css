@@ -1,0 +1,160 @@
+/* Wallet (Tài khoản) + bento rewards */
+/* Bento 2 Cột */
+.fm-bento-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 10px 16px;
+}
+
+.fm-bento-mini {
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--fm-surface);
+  border: 1px solid var(--fm-border);
+  box-shadow: var(--fm-shadow);
+  text-align: left;
+  color: var(--fm-text-primary);
+  cursor: pointer;
+}
+
+.fm-bento-pair > .fm-bento-mini:first-child {
+  background: linear-gradient(155deg, #f9f7ff 0%, #ffffff 70%);
+  border-color: rgba(139, 92, 246, 0.15);
+}
+
+.fm-bento-pair > .fm-bento-mini:last-child {
+  background: linear-gradient(155deg, #fffaf3 0%, #ffffff 70%);
+  border-color: rgba(247, 144, 9, 0.16);
+}
+
+.dark .fm-bento-pair > .fm-bento-mini:first-child {
+  background: linear-gradient(155deg, rgba(139, 92, 246, 0.12) 0%, #14171d 68%);
+  border-color: rgba(139, 92, 246, 0.22);
+}
+
+.dark .fm-bento-pair > .fm-bento-mini:last-child {
+  background: linear-gradient(155deg, rgba(247, 144, 9, 0.12) 0%, #14171d 68%);
+  border-color: rgba(247, 144, 9, 0.22);
+}
+
+.fm-bento-mini-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.fm-bento-big-num {
+  font-family: var(--fm-font-num);
+  font-size: var(--fm-text-num-md);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.fm-bento-sub {
+  font-size: var(--fm-text-caption);
+  font-weight: 500;
+  color: var(--fm-text-muted);
+  margin-top: 4px;
+}
+
+
+.fm-wallet-pass {
+  position: relative;
+  overflow: hidden;
+  margin: 10px 16px;
+  padding: 22px;
+  border-radius: 26px;
+  background: linear-gradient(135deg, #0b3b2c 0%, #0f6f51 55%, #07221c 100%);
+  color: #ffffff;
+  box-shadow: 0 18px 40px rgba(16, 185, 129, 0.24);
+}
+
+.fm-wallet-pass-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.fm-wallet-pass-kicker {
+  font-size: var(--fm-text-caption);
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.fm-wallet-pass-status {
+  font-size: var(--fm-text-body);
+  font-weight: 600;
+  margin-top: 3px;
+  line-height: 1.3;
+}
+
+.fm-wallet-points {
+  font-family: var(--fm-font-num);
+  font-size: var(--fm-text-display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin-top: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fm-wallet-points-unit {
+  font-family: var(--f7-font-family);
+  font-size: var(--fm-text-body-sm);
+  font-weight: 500;
+  opacity: 0.78;
+}
+
+.fm-wallet-pass-foot {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fm-text-micro);
+  font-weight: 500;
+  opacity: 0.82;
+  margin-top: 8px;
+}
+
+.fm-ios-icon-box {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.fm-redeem-card {
+  margin: 10px 16px 6px;
+  padding: 14px 16px;
+  border-radius: 22px;
+  background: var(--fm-surface);
+  border: 1px solid var(--fm-border);
+  box-shadow: var(--fm-shadow);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fm-redeem-title {
+  font-size: var(--fm-text-body);
+  font-weight: 700;
+  color: var(--fm-text-primary);
+}
+
+.fm-redeem-sub {
+  margin-top: 2px;
+  font-size: var(--fm-text-caption);
+  font-weight: 500;
+  color: var(--fm-text-muted);
+}
+

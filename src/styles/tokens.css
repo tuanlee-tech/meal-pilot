@@ -1,0 +1,86 @@
+/* Design tokens: light + dark */
+:root {
+  --f7-font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+  --fm-font-num: 'Space Grotesk', 'Be Vietnam Pro', -apple-system, sans-serif;
+
+  /* Strict 7-step Editorial Type Scale */
+  --fm-text-micro: 11px;
+  --fm-text-caption: 12px;
+  --fm-text-body-sm: 13px;
+  --fm-text-body: 15px;
+  --fm-text-title: 17px;
+  --fm-text-num-md: 22px;
+  --fm-text-display: 28px;
+
+  /* Framework7 List & BlockTitle overrides */
+  --f7-list-font-size: 14px;
+  --f7-list-item-after-font-size: 13px;
+  --f7-block-title-font-size: 13px;
+  --f7-block-title-font-weight: 600;
+  --f7-theme-color: #12b76a;
+  --f7-theme-color-rgb: 18, 183, 106;
+  --f7-theme-color-shade: #039855;
+  --f7-theme-color-tint: #32d583;
+  --f7-ios-primary: #12b76a;
+
+  --f7-page-bg-color: #f6f5f1;
+  --f7-bars-bg-color: rgba(246, 245, 241, 0.88);
+  --f7-bars-translucent-opacity: 0.9;
+  --f7-list-bg-color: #ffffff;
+  --f7-card-bg-color: #ffffff;
+  --f7-card-border-radius: 24px;
+  --f7-list-inset-border-radius: 22px;
+  --f7-sheet-bg-color: #f6f5f1;
+
+  --fm-surface: #ffffff;
+  --fm-surface-subtle: #efede6;
+  --fm-border: rgba(17, 19, 21, 0.08);
+  --fm-shadow: 0 2px 6px rgba(17, 19, 21, 0.02), 0 12px 28px -8px rgba(17, 19, 21, 0.055);
+  --fm-text-primary: #111315;
+  --fm-text-muted: #666c75;
+  --fm-topbar-bg: rgba(246, 245, 241, 0.88);
+
+  --fm-cta-bg: #111315;
+  --fm-cta-ink: #ffffff;
+
+  --fm-dock-bg: rgba(255, 255, 255, 0.92);
+  --fm-dock-border: rgba(17, 19, 21, 0.09);
+  --fm-dock-shadow: 0 14px 36px rgba(17, 19, 21, 0.12), 0 2px 8px rgba(17, 19, 21, 0.05);
+  --fm-dock-active-bg: #111315;
+  --fm-dock-active-ink: #ffffff;
+}
+
+.dark,
+html.dark {
+  --f7-theme-color: #22c55e;
+  --f7-theme-color-rgb: 34, 197, 94;
+  --f7-theme-color-shade: #16a34a;
+  --f7-theme-color-tint: #4ade80;
+  --f7-ios-primary: #22c55e;
+
+  --f7-page-bg-color: #0b0d10;
+  --f7-bars-bg-color: rgba(11, 13, 16, 0.84);
+  --f7-list-bg-color: #14171d;
+  --f7-list-item-border-color: rgba(255, 255, 255, 0.07);
+  --f7-card-bg-color: #14171d;
+  --f7-block-title-text-color: #8e95a2;
+  --f7-sheet-bg-color: #111419;
+
+  --fm-surface: #14171d;
+  --fm-surface-subtle: rgba(255, 255, 255, 0.07);
+  --fm-border: rgba(255, 255, 255, 0.08);
+  --fm-shadow: 0 14px 34px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --fm-text-primary: #f8fafc;
+  --fm-text-muted: #8e95a2;
+  --fm-topbar-bg: rgba(11, 13, 16, 0.84);
+
+  --fm-cta-bg: #22c55e;
+  --fm-cta-ink: #051b0d;
+
+  --fm-dock-bg: rgba(22, 25, 32, 0.88);
+  --fm-dock-border: rgba(255, 255, 255, 0.1);
+  --fm-dock-shadow: 0 20px 44px rgba(0, 0, 0, 0.62);
+  --fm-dock-active-bg: #f8fafc;
+  --fm-dock-active-ink: #0b0d10;
+}
+

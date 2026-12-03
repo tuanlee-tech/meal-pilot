@@ -1,0 +1,49 @@
+/* Base reset, utilities, scroll behaviour */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--f7-font-family);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-family: var(--fm-font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Chặn Framework7 tự động ép width: 100% lên custom button */
+button:not(.button) {
+  width: auto;
+  max-width: 100%;
+  font-family: inherit;
+}
+
+.page-content,
+.fm-h-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.page-content::-webkit-scrollbar,
+.fm-h-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.views.tabs .page-content {
+  padding-bottom: calc(92px + var(--f7-safe-area-bottom, 0px)) !important;
+}
+
+.fm-page-end {
+  padding-bottom: 24px;
+}
+
+.subnavbar .segmented {
+  width: 100%;
+}
+

@@ -1,0 +1,17 @@
+# MealPilot — Engineering & Framework7 iOS Guardrails
+
+## UI & Framework7 v9 iOS Invariants
+- Use `framework7-react` + `framework7/css/bundle` + `src/styles/app-ios.css` (`theme="ios"`) exclusively for UI; never re-introduce Tailwind utility resets or ad-hoc card/modal wrappers that conflict with Framework7 hairlines and translucency.
+- Keep `.views.tabs .page-content` bottom padding at `calc(92px + var(--f7-safe-area-bottom, 0px))` so fixed bottom Tabbar never overlaps action buttons.
+- Always verify `framework7-icons` glyph names exist under `node_modules/framework7-icons/react/esm/` before using them (e.g. use `wallet_fill` and `heart_fill`, not `crown_fill` or `scalemass_fill`).
+- Enable `mediaList` on `<List>` whenever `<ListItem>` renders `subtitle`, and set `sortableMoveElements={false}` when React state controls list order.
+- Use a collapsible full-viewport day picker (`.fm-day-picker-bar` + `.fm-day-grid` `repeat(4, minmax(0, 1fr))`) so all 7 days (`Thứ 2`–`Chủ Nhật`) fit inside `390px` with zero horizontal overflow.
+
+## Testing, Zod & PWA Verification
+- Pin `@testing-library/jest-dom@^6.6.3` when running `vitest@^3`.
+- In Zod schemas, always place `.optional().default('...')` before `.transform(...)`.
+- In `jsdom` integration tests rendering Framework7 React, import `f7-init` and stub `window.matchMedia`, `Element.prototype.scrollTo`, and `window.ResizeObserver`.
+- After rebuilding a PWA with `vite-plugin-pwa`, verify visual changes on a fresh preview port (to avoid stale Service Worker cache) and inspect captured screenshots directly via `read_file` before reporting completion.
+
+## UI & React Native Portability Reference
+- Read [docs/UI_ARCHITECTURE_GUIDE.md](docs/UI_ARCHITECTURE_GUIDE.md) before modifying UI components or porting features to React Native (Expo). Keep `src/core/`, `src/types/`, `src/config/`, `src/store/`, and `src/features/*/use*.ts` free of DOM/Framework7 imports.

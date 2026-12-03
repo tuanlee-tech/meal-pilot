@@ -1,0 +1,345 @@
+import { z } from 'zod';
+import { STORAGE_KEYS } from '../config/constants';
+import { ENV } from '../config/env';
+import { calculateNutritionPlan } from '../core/calculator';
+import { generateWeeklyPlan } from '../core/meal-matcher';
+import defaultFoodDb from '../data/food-database.json';
+import type {
+  BodyProfileInput,
+  CookingStyleFilter,
+  DayMealPlan,
+  GroceryCategory,
+  GroceryMode,
+  MealSlotType,
+  WalletState,
+} from '../types/domain';
+
+export interface StorageAdapter {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+export interface BodyMetricEntry {
+  id: number;
+  date: string;
+  weightKg: number;
+  waistCm: number;
+  bodyFatPct: number;
+  sleepHours: number;
+  energyScore: number;
+  waterLiters: number;
+  note: string;
+}
+
+export interface ManualGroceryItem {
+  id: string;
+  name: string;
+  category: GroceryCategory;
+  costVnd: number;
+  batch: 1 | 2;
+  checked: boolean;
+}
+
+export interface PersistedAppState {
+  schemaVersion: number;
+  startWeightKg: number;
+  profile: BodyProfileInput;
+  metrics: BodyMetricEntry[];
+  cookingStyle: CookingStyleFilter;
+  excludedFoodIds: string[];
+  days: DayMealPlan[];
+  activeDayIndex: number;
+  emptyPoolMissingMeal: MealSlotType | null;
+  groceryMode: GroceryMode;
+  selectedGroceryDays: number[];
+  checkedGroceryKeys: string[];
+  customPrices: Record<string, number>;
+  manualGroceryItems: ManualGroceryItem[];
+  wallet: WalletState;
+  earlyBirdFreeMode: boolean;
+  gasUrl: string;
+  themeMode: 'dark' | 'light';
+  osTheme: 'ios' | 'material';
+}
+
+const ScaledIngredientSchema = z.object({
+  ingredientId: z.string(),
+  name: z.string(),
+  baseAmount: z.number(),
+  unit: z.enum(['g', 'ml', 'piece']),
+  unitCategory: z.enum(['protein_meat', 'carb_rice', 'egg', 'fat_oil', 'veggie', 'other']),
+  groceryCategory: z.enum([
+    'meat_seafood',
+    'eggs_dairy_tofu',
+    'veggies_mushrooms',
+    'carbs_snacks',
+    'sauces_spices',
+  ]),
+  pricePerUnitVnd: z.number(),
+  scaledAmount: z.number(),
+  friendlyDisplay: z.string(),
+});
+
+const PlannedMealSchema = z.object({
+  slotType: z.enum(['breakfast', 'lunch', 'snack', 'dinner']),
+  foodId: z.string(),
+  name: z.string(),
+  isDryForLunch: z.boolean(),
+  calories: z.number(),
+  proteinGrams: z.number(),
+  carbsGrams: z.number(),
+  fatGrams: z.number(),
+  prepNote: z.string(),
+  imageUrl: z.string().optional(),
+  ingredients: z.array(ScaledIngredientSchema),
+  eaten: z.boolean(),
+});
+
+const DayMealPlanSchema = z.object({
+  dayIndex: z.number(),
+  dayLabel: z.string(),
+  batch: z.union([z.literal(1), z.literal(2)]),
+  meals: z.array(PlannedMealSchema),
+});
+
+export const AppStateSchema = z.object({
+  schemaVersion: z.literal(STORAGE_KEYS.SCHEMA_VERSION),
+  startWeightKg: z.number().positive(),
+  profile: z.object({
+    sex: z.enum(['male', 'female']).optional().default('male'),
+    ageYears: z.number().min(14).max(90).optional().default(28),
+    heightCm: z.number().min(120).max(230).optional().default(172),
+    weightKg: z.number().positive(),
+    bodyFatPct: z.number(),
+    dailySteps: z.number().nonnegative(),
+    workoutsPerWeek: z.number().nonnegative(),
+    goal: z.enum(['cut', 'maintain', 'bulk']),
+    targetWeightKg: z.number().positive().optional(),
+  }),
+  metrics: z.array(
+    z.object({
+      id: z.number(),
+      date: z.string(),
+      weightKg: z.number().positive(),
+      waistCm: z.number().nonnegative(),
+      bodyFatPct: z.number().nonnegative(),
+      sleepHours: z.number().nonnegative(),
+      energyScore: z.number().min(1).max(10),
+      waterLiters: z.number().nonnegative(),
+      note: z.string(),
+    }),
+  ),
+  cookingStyle: z.enum(['all', 'quick_10m', 'vietnamese_trad', 'convenience']),
+  excludedFoodIds: z.array(z.string()),
+  days: z.array(DayMealPlanSchema),
+  activeDayIndex: z.number().int().min(0).max(6),
+  emptyPoolMissingMeal: z.enum(['breakfast', 'lunch', 'snack', 'dinner']).nullable(),
+  groceryMode: z.enum(['weekly_1', 'split_2', 'custom_days']),
+  selectedGroceryDays: z.array(z.number().int().min(0).max(6)),
+  checkedGroceryKeys: z.array(z.string()),
+  customPrices: z.record(z.string(), z.number().nonnegative()),
+  manualGroceryItems: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      category: z.enum([
+        'meat_seafood',
+        'eggs_dairy_tofu',
+        'veggies_mushrooms',
+        'carbs_snacks',
+        'sauces_spices',
+      ]),
+      costVnd: z.number().nonnegative(),
+      batch: z.union([z.literal(1), z.literal(2)]),
+      checked: z.boolean(),
+    }),
+  ),
+  wallet: z.object({
+    pointsBalance: z.number().nonnegative(),
+    trialStartedAt: z.string(),
+    proExpiresAt: z.string().nullable(),
+    monthlyAdPoints: z.number().nonnegative(),
+    adMonthKey: z.string(),
+    dailyAdCount: z.number().nonnegative(),
+    lastAdDateKey: z.string().nullable(),
+  }),
+  earlyBirdFreeMode: z.boolean(),
+  gasUrl: z.string(),
+  themeMode: z.enum(['dark', 'light']),
+  osTheme: z.enum(['ios', 'material']),
+});
+
+const memoryFallback: Record<string, string> = {};
+
+const browserStorageAdapter: StorageAdapter = {
+  getItem(key) {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        return window.localStorage.getItem(key);
+      }
+    } catch {
+      return memoryFallback[key] ?? null;
+    }
+    return memoryFallback[key] ?? null;
+  },
+  setItem(key, value) {
+    memoryFallback[key] = value;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(key, value);
+      }
+    } catch {
+      // Bỏ qua lỗi quota / sandbox
+    }
+  },
+};
+
+export function createDefaultAppState(now: Date = new Date()): PersistedAppState {
+  const defaultProfile: BodyProfileInput = {
+    sex: 'male',
+    ageYears: 28,
+    heightCm: 172,
+    weightKg: 79,
+    bodyFatPct: 29.5,
+    dailySteps: 7000,
+    workoutsPerWeek: 3,
+    goal: 'cut',
+    targetWeightKg: 65,
+  };
+  const plan = calculateNutritionPlan(defaultProfile);
+  const generated = generateWeeklyPlan({
+    targetCalories: plan.targetCalories,
+    cookingStyle: 'all',
+    excludedFoodIds: [],
+    seed: 2026,
+  });
+
+  const nowIso = now.toISOString();
+  return {
+    schemaVersion: STORAGE_KEYS.SCHEMA_VERSION,
+    startWeightKg: 79,
+    profile: defaultProfile,
+    metrics: [
+      {
+        id: 1,
+        date: nowIso.slice(0, 10),
+        weightKg: 79.0,
+        waistCm: 98.5,
+        bodyFatPct: 29.5,
+        sleepHours: 7.5,
+        energyScore: 8,
+        waterLiters: 2.5,
+        note: 'Ngày 1 khởi động: Tự động tính khẩu phần + 7.000 bước',
+      },
+    ],
+    cookingStyle: 'all',
+    excludedFoodIds: [],
+    days: generated.status === 'OK' ? generated.days : [],
+    activeDayIndex: 0,
+    emptyPoolMissingMeal: null,
+    groceryMode: 'split_2',
+    selectedGroceryDays: [0, 1, 2],
+    checkedGroceryKeys: [],
+    customPrices: {},
+    manualGroceryItems: [],
+    wallet: {
+      pointsBalance: 0,
+      trialStartedAt: nowIso,
+      proExpiresAt: null,
+      monthlyAdPoints: 0,
+      adMonthKey: nowIso.slice(0, 7),
+      dailyAdCount: 0,
+      lastAdDateKey: null,
+    },
+    earlyBirdFreeMode: ENV.VITE_EARLY_BIRD_FREE_MODE,
+    gasUrl: '',
+    themeMode: 'dark',
+    osTheme: 'ios',
+  };
+}
+
+export function loadAppState(adapter: StorageAdapter = browserStorageAdapter): PersistedAppState {
+  const raw = adapter.getItem(STORAGE_KEYS.APP_STATE_V1);
+  if (!raw) {
+    return createDefaultAppState();
+  }
+
+  try {
+    const parsedJson = JSON.parse(raw);
+    const result = AppStateSchema.safeParse(parsedJson);
+    if (!result.success) {
+      console.warn('[MealPilot] Invalid persisted schema, falling back to DEFAULT_APP_STATE');
+      return createDefaultAppState();
+    }
+    const imageByFoodId = new Map(
+      (defaultFoodDb as Array<{ id: string; imageUrl?: string }>)
+        .filter((f) => Boolean(f.imageUrl))
+        .map((f) => [f.id, f.imageUrl as string]),
+    );
+    return {
+      ...result.data,
+      days: result.data.days.map((day) => ({
+        ...day,
+        meals: day.meals.map((meal) => ({
+          ...meal,
+          imageUrl: meal.imageUrl ?? imageByFoodId.get(meal.foodId),
+        })),
+      })),
+    };
+  } catch (err) {
+    console.warn('[MealPilot] Corrupt JSON in storage, falling back to DEFAULT_APP_STATE', err);
+    return createDefaultAppState();
+  }
+}
+
+export function saveAppState(
+  state: PersistedAppState,
+  adapter: StorageAdapter = browserStorageAdapter,
+): void {
+  adapter.setItem(STORAGE_KEYS.APP_STATE_V1, JSON.stringify(state));
+}
+
+export const GOOGLE_APPS_SCRIPT_TEMPLATE = `/**
+ * MEALPILOT — GOOGLE SHEET DATABASE & WEBAPP API
+ */
+const SHEETS = {
+  PROFILE: 'HoSo_MucTieu',
+  MEALS: 'ThucDon_7Ngay',
+  GROCERY: 'DanhSach_DiCho',
+  METRICS: 'ChiSo_CoThe'
+};
+
+function getOrCreateSheet(ss, name) {
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) sheet = ss.insertSheet(name);
+  return sheet;
+}
+
+function doPost(e) {
+  try {
+    const data = JSON.parse(e.postData.contents);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (data.profile) {
+      const s = getOrCreateSheet(ss, SHEETS.PROFILE);
+      s.getRange('A1:B7').setValues([
+        ['Thông số', 'Giá trị'],
+        ['Mục tiêu', data.profile.goal],
+        ['Cân hiện tại (kg)', data.profile.weightKg],
+        ['Cân mục tiêu (kg)', data.profile.targetWeightKg || 65],
+        ['Body Fat (%)', data.profile.bodyFatPct],
+        ['Bước/ngày', data.profile.dailySteps],
+        ['Buổi tập/tuần', data.profile.workoutsPerWeek]
+      ]);
+    }
+    if (Array.isArray(data.metrics)) {
+      const s = getOrCreateSheet(ss, SHEETS.METRICS);
+      s.clear();
+      const rows = [['Ngày', 'Cân (kg)', 'Eo (cm)', 'BF%', 'Ngủ (h)', 'Năng lượng', 'Nước (L)', 'Ghi chú']];
+      data.metrics.forEach(m => rows.push([m.date, m.weightKg, m.waistCm, m.bodyFatPct, m.sleepHours, m.energyScore, m.waterLiters, m.note]));
+      s.getRange(1, 1, rows.length, 8).setValues(rows);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: err.toString() })).setMimeType(ContentService.MimeType.JSON);
+  }
+}`;

@@ -1,0 +1,32 @@
+# MEALPILOT — BỘ LUẬT THÉP KIẾN TRÚC & QUY TRÌNH LÀM VIỆC
+
+## 1. KIẾN TRÚC TÁCH BIỆT LÕI (PORTABLE TO REACT NATIVE EXPO PHASE 2)
+- Thư mục `src/core/` là **Pure TypeScript 100%**: tuyệt đối CẤM import `react`, `react-dom`, `framework7`, `framework7-react`, `window`, `document`, `localStorage`, hay `import.meta.env`.
+- Toàn bộ logic nghiệp vụ (Tính BMR/TDEE, Quy đổi đơn vị, Lọc & chia thực đơn, Tính ví điểm & Reverse Trial) phải chạy độc lập trên Node.js (Vitest) và sẵn sàng copy nguyên vẹn sang React Native Expo ở Phase 2.
+- Mọi kiểu dữ liệu dùng chung định nghĩa tại `src/types/domain.ts`.
+
+## 2. MOBILE-FIRST NATIVE UI ARCHITECTURE (PHASE 1 PWA — FRAMEWORK7 iOS)
+- Giao diện Web App sử dụng **React 19 + Framework7 v9 (`framework7-react`, `theme="ios"`) + `framework7-icons` + `src/styles/app-ios.css` + `vite-plugin-pwa`**.
+- Bố cục chuẩn Native iOS App Store: `Views tabs` kèm `Toolbar tabbar icons bottom` kính mờ, `Navbar large largeTransparent`, trang con trượt `iosSwipeBack`, `Sheet push swipeToClose`, `Actions` đổi buổi 1 chạm, và `Swipeout`/`Sortable`.
+- Tách biệt logic trạng thái khỏi UI bằng **Headless Hooks** (`src/features/*/use*.ts`) và Zustand (`src/store/useAppStore.ts`) để ở Phase 2 tái sử dụng gần như nguyên vẹn sang React Native Expo.
+
+## 3. QUY TRÌNH TDD BẮT BUỘC (RED -> GREEN -> VERIFY)
+- **RED Phase:** Luôn viết `*.test.ts(x)` và xác nhận test FAIL trước khi viết code triển khai.
+- **GREEN Phase:** Viết code tối giản, sạch sẽ để toàn bộ test PASS.
+- **VERIFY:** Chạy `npm run verify` (`tsc --noEmit && vitest run && vite build`) bắt buộc xanh 100% trước khi kết thúc mọi Ticket.
+
+## 4. STORAGE ADAPTER & ZOD SCHEMA VERSIONING
+- Mọi dữ liệu lưu trữ trên trình duyệt dùng key `STORAGE_KEYS.APP_STATE_V1` kèm `schemaVersion: STORAGE_KEYS.SCHEMA_VERSION`.
+- Khi đọc từ `localStorage`, bắt buộc kiểm duyệt bằng `AppStateSchema.safeParse(raw)`. Nếu sai schema hoặc lỗi JSON, fallback an toàn về `DEFAULT_APP_STATE`.
+
+## 5. TƯƠNG TÁC CẢM ỨNG KHÔNG XUNG ĐỘT
+- Trên màn hình cảm ứng, thao tác đổi buổi ăn trong ngày phải hỗ trợ cả **nút bấm 1 chạm ("Đổi buổi")** lẫn **kéo-thả** để không xung đột với thao tác cuộn trang của ngón tay.
+
+## 6. ZERO MAGIC NUMBERS, ZERO TYPOS & FEATURE ERROR BOUNDARIES
+- **Cấm Magic Numbers & Magic Strings:** Tuyệt đối không viết số trần (`300`, `1200`, `450`, `7`, `1750`) hoặc chuỗi mã lỗi/key storage trực tiếp trong code. Bắt buộc import từ `src/config/constants.ts` (`QUOTA_CONSTANTS`, `NUTRITION_CONSTANTS`, `UNIT_CONSTANTS`, `ERROR_CODES`, `STORAGE_KEYS`).
+- **Biến môi trường tập trung:** Nghiêm cấm gọi trực tiếp `import.meta.env` hay `process.env` rải rác. Bắt buộc đọc qua `ENV` tại `src/config/env.ts`.
+- **Ranh giới cách ly lỗi (Feature Error Boundaries):** Mọi tab/tính năng lớn (`Dashboard`, `MealPlan`, `Grocery`, `Wallet`) phải được bọc trong `<FeatureErrorBoundary>` riêng biệt. Nếu 1 tính năng gặp lỗi runtime, các tính năng còn lại vẫn hoạt động bình thường kèm nút **"Thử lại / Khôi phục tab"**, tuyệt đối không sập trắng toàn bộ app.
+
+## 7. QUY TẮC UX & NGHIỆP VỤ SẢN PHẨM
+- **Không lộ logic sắp xếp ngầm:** Khi xếp thực đơn mặc định (ưu tiên món khô cho bữa trưa `isDryForLunch`), tuyệt đối không hiển thị nhãn giải thích "món ăn nguội" lên UI.
+- **Đơn vị thân thuộc:** Mọi định lượng nguyên liệu hiển thị cho người dùng phải đi qua `formatFriendlyUnit()` (`unit-converter.ts`) — chén cơm, quả trứng nguyên lòng đỏ, lòng bàn tay, thìa cà phê.

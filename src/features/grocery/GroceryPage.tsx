@@ -1,0 +1,326 @@
+import React, { useState } from 'react';
+import { BlockTitle, Page } from 'framework7-react';
+import { motion } from 'motion/react';
+import {
+  CheckPopIcon,
+  EditPenIcon,
+  PlusTinyIcon,
+  RefreshIcon,
+} from '../../components/ui/ModernIcons';
+import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
+import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
+import type { GroceryCategory, GroceryItem, GroceryMode } from '../../types/domain';
+import { AddGrocerySheetModal } from './AddGrocerySheetModal';
+import { PriceSheetModal } from './PriceSheetModal';
+import { useGrocery } from './useGrocery';
+
+const CATEGORY_LABELS: Record<GroceryCategory, string> = {
+  meat_seafood: 'Thịt & Hải sản',
+  eggs_dairy_tofu: 'Trứng, Đậu & Sữa',
+  veggies_mushrooms: 'Rau củ & Nấm',
+  carbs_snacks: 'Tinh bột & Bữa xế',
+  sauces_spices: 'Dầu & Gia vị',
+};
+
+const DAY_CHIPS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+const GROCERY_MODE_OPTIONS: ReadonlyArray<{ id: GroceryMode; label: string }> = [
+  { id: 'weekly_1', label: 'Cả tuần' },
+  { id: 'split_2', label: 'Nửa tuần' },
+  { id: 'custom_days', label: 'Theo ngày' },
+];
+
+const BATCH_FILTER_OPTIONS: ReadonlyArray<{ id: 'all' | '1' | '2'; label: string }> = [
+  { id: 'all', label: 'Tất cả' },
+  { id: '1', label: 'Đầu tuần (T2-T4)' },
+  { id: '2', label: 'Cuối tuần (T5-CN)' },
+];
+
+function formatMarketRateLabel(item: GroceryItem): string {
+  if (item.unit === 'g') {
+    const perKgK = Math.round(item.unitPriceVnd);
+    return `${perKgK.toLocaleString('vi-VN')}k/kg`;
+  }
+  if (item.unit === 'ml') {
+    const perLiterK = Math.round(item.unitPriceVnd);
+    return `${perLiterK.toLocaleString('vi-VN')}k/lít`;
+  }
+  const perPieceK = (item.unitPriceVnd / 1000).toFixed(1).replace(/\.0$/, '');
+  return `${perPieceK}k/quả`;
+}
+
+function formatQuantitySubtitle(item: GroceryItem, splitMode: boolean): string {
+  let qtyText = item.friendlyDisplay;
+  if (item.unit === 'piece') {
+    qtyText = `${Math.round(item.totalAmount)} quả`;
+  } else if (item.unit === 'g' && item.totalAmount >= 1000 && !item.friendlyDisplay.includes('kg')) {
+    const kg = (item.totalAmount / 1000).toFixed(2).replace(/\.?0+$/, '');
+    qtyText = item.friendlyDisplay.replace(/\(\d+g\)/, `(${kg} kg)`);
+  }
+  return splitMode ? `${qtyText} (Đợt ${item.batch})` : qtyText;
+}
+
+export function GroceryPage({ isActive = true }: { isActive?: boolean }) {
+  const {
+    items,
+    manualGroceryItems,
+    stats,
+    groceryMode,
+    selectedGroceryDays,
+    batchFilter,
+    setBatchFilter,
+    editingItem,
+    setEditingItem,
+    setGroceryMode,
+    toggleCustomGroceryDay,
+    toggleGroceryChecked,
+    resetGroceryChecked,
+    setCustomIngredientPrice,
+    addManualGroceryItem,
+    toggleManualGroceryChecked,
+  } = useGrocery();
+
+  const [addSheetOpen, setAddSheetOpen] = useState(false);
+  const categories = Object.keys(CATEGORY_LABELS) as GroceryCategory[];
+  const progressPct = Math.round(stats.progress * 100);
+
+  return (
+    <Page name="grocery" noNavbar>
+      <header className="fm-topbar">
+        <div>
+          <div className="fm-eyebrow">
+            <span className="fm-eyebrow-dot" />
+            <span>Tối ưu chi phí tuần</span>
+          </div>
+          <h1 className="fm-page-heading">Mua sắm</h1>
+        </div>
+
+        <div className="fm-top-actions">
+          <motion.button
+            type="button"
+            aria-label="Bỏ tích tất cả món"
+            className="fm-icon-btn"
+            whileTap={{ scale: 0.9, rotate: -25 }}
+            onClick={resetGroceryChecked}
+            title="Bỏ tích đã mua"
+          >
+            <RefreshIcon />
+          </motion.button>
+          <motion.button
+            type="button"
+            aria-label="Thêm món cần mua"
+            className="fm-cta-pill"
+            whileTap={{ scale: 0.94 }}
+            onClick={() => setAddSheetOpen(true)}
+          >
+            <PlusTinyIcon size={14} />
+            <span>Thêm món</span>
+          </motion.button>
+        </div>
+      </header>
+
+      <div className="fm-seg-wrap">
+        <SegmentedTabs
+          options={GROCERY_MODE_OPTIONS}
+          value={groceryMode}
+          onChange={setGroceryMode}
+          layoutGroupId="grocery-mode-tabs"
+          ariaLabel="Tần suất mua sắm"
+        />
+      </div>
+
+      {groceryMode === 'split_2' && (
+        <div className="fm-seg-wrap" style={{ paddingTop: 0 }}>
+          <SegmentedTabs
+            options={BATCH_FILTER_OPTIONS}
+            value={batchFilter}
+            onChange={setBatchFilter}
+            layoutGroupId="grocery-batch-tabs"
+            compact
+            ariaLabel="Chọn đợt mua sắm"
+          />
+        </div>
+      )}
+
+      {groceryMode === 'custom_days' && (
+        <div className="fm-day-chips-wrap fm-h-scroll">
+          {DAY_CHIPS.map((label, idx) => {
+            const selected = selectedGroceryDays.includes(idx);
+            return (
+              <button
+                key={label}
+                type="button"
+                onClick={() => toggleCustomGroceryDay(idx)}
+                className={`fm-day-toggle-pill ${selected ? 'is-active' : ''}`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <motion.div
+        className="fm-page-end"
+        variants={widgetContainerVariants}
+        initial="hidden"
+        animate={isActive ? 'visible' : 'hidden'}
+      >
+        {/* Bento Dự toán chi phí */}
+        <motion.div className="fm-bento-card" variants={widgetItemVariants}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
+            <div>
+              <div className="fm-hero-kicker">Dự toán chi phí mua sắm</div>
+              <div
+                className="tabular-nums"
+                style={{
+                  fontSize: '30px',
+                  fontWeight: 700,
+                  letterSpacing: '-0.03em',
+                  color: 'var(--f7-theme-color)',
+                  marginTop: '4px',
+                  lineHeight: 1.08,
+                }}
+              >
+                {stats.totalCostVnd.toLocaleString('vi-VN')}đ
+              </div>
+            </div>
+            <span className="fm-pill fm-pill-muted tabular-nums">
+              {stats.checkedCount} / {stats.totalCount} món
+            </span>
+          </div>
+
+          <div className="fm-macro-track" style={{ marginTop: '14px' }}>
+            <motion.div
+              className="fm-macro-fill"
+              style={{ background: 'var(--f7-theme-color)' }}
+              initial={{ width: 0 }}
+              animate={{ width: `${progressPct}%` }}
+              transition={{ type: 'spring', stiffness: 180, damping: 24 }}
+            />
+          </div>
+          <div style={{ marginTop: '8px', fontSize: '11.5px', color: 'var(--fm-text-muted)' }}>
+            Chạm tên món để tích đã mua, chạm ô giá bên phải để sửa giá theo kg/lít.
+          </div>
+        </motion.div>
+
+        {items.length === 0 && manualGroceryItems.length === 0 && (
+          <motion.div
+            className="fm-bento-card"
+            variants={widgetItemVariants}
+            style={{ textAlign: 'center', padding: '22px 18px', marginTop: '12px' }}
+          >
+            <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--fm-text-primary)' }}>
+              Chưa có nguyên liệu nào
+            </div>
+            <div style={{ marginTop: '6px', fontSize: '13px', color: 'var(--fm-text-muted)' }}>
+              {groceryMode === 'custom_days'
+                ? 'Hãy chọn ít nhất 1 ngày (T2–CN) ở trên để xem danh sách đi chợ.'
+                : 'Không có nguyên liệu phù hợp với bộ lọc hiện tại.'}
+            </div>
+          </motion.div>
+        )}
+
+        {categories.map((cat) => {
+          const catItems = items.filter((i) => i.groceryCategory === cat);
+          const catManual = manualGroceryItems.filter((m) => m.category === cat);
+          if (catItems.length === 0 && catManual.length === 0) return null;
+
+          return (
+            <motion.div key={cat} variants={widgetItemVariants}>
+              <BlockTitle style={{ marginTop: '14px', marginBottom: '6px' }}>
+                {CATEGORY_LABELS[cat]}
+              </BlockTitle>
+
+              <div className="fm-grocery-card">
+                {catManual.map((m) => (
+                  <div key={m.id} className="fm-grocery-row">
+                    <button
+                      type="button"
+                      className="fm-grocery-check-zone"
+                      onClick={() => toggleManualGroceryChecked(m.id)}
+                    >
+                      <span className={`fm-check-circle ${m.checked ? 'is-checked' : ''}`}>
+                        {m.checked && <CheckPopIcon size={13} />}
+                      </span>
+                      <div className="fm-grocery-info">
+                        <div className={`fm-grocery-name ${m.checked ? 'is-checked' : ''}`}>
+                          {m.name}
+                        </div>
+                        <div className="fm-grocery-qty">Món thêm ngoài thực đơn</div>
+                      </div>
+                    </button>
+
+                    <div
+                      className="tabular-nums"
+                      style={{
+                        fontSize: '13px',
+                        fontWeight: 600,
+                        color: 'var(--fm-text-primary)',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {m.costVnd.toLocaleString('vi-VN')}đ
+                    </div>
+                  </div>
+                ))}
+
+                {catItems.map((item) => {
+                  const key = `${item.ingredientId}__${item.batch}`;
+                  return (
+                    <div key={key} className="fm-grocery-row">
+                      <button
+                        type="button"
+                        className="fm-grocery-check-zone"
+                        onClick={() => toggleGroceryChecked(key)}
+                      >
+                        <span className={`fm-check-circle ${item.checked ? 'is-checked' : ''}`}>
+                          {item.checked && <CheckPopIcon size={13} />}
+                        </span>
+                        <div className="fm-grocery-info">
+                          <div className={`fm-grocery-name ${item.checked ? 'is-checked' : ''}`}>
+                            {item.name}
+                          </div>
+                          <div className="fm-grocery-qty">
+                            {formatQuantitySubtitle(item, groceryMode === 'split_2')}
+                          </div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        aria-label={`Sửa đơn giá ${item.name}`}
+                        className="fm-price-edit-btn"
+                        onClick={() => setEditingItem(item)}
+                      >
+                        <span className="fm-price-total tabular-nums">
+                          {item.estimatedCostVnd.toLocaleString('vi-VN')}đ
+                        </span>
+                        <span className="fm-price-rate tabular-nums">
+                          <span>{formatMarketRateLabel(item)}</span>
+                          <EditPenIcon size={11} />
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </motion.div>
+          );
+        })}
+      </motion.div>
+
+      <PriceSheetModal
+        item={editingItem}
+        onClose={() => setEditingItem(null)}
+        onSavePrice={setCustomIngredientPrice}
+      />
+
+      <AddGrocerySheetModal
+        opened={addSheetOpen}
+        onClose={() => setAddSheetOpen(false)}
+        onAdd={addManualGroceryItem}
+      />
+    </Page>
+  );
+}

@@ -1,0 +1,443 @@
+import { create } from 'zustand';
+import { ERROR_CODES } from '../config/constants';
+import { calculateNutritionPlan, recalculateOnMilestoneCheck } from '../core/calculator';
+import { generateWeeklyPlan, rerollSingleMeal, swapMealSlots } from '../core/meal-matcher';
+import { checkProAccess, redeemProUnlock, rewardAdWatch, rewardReferral } from '../core/quota-engine';
+import {
+  createDefaultAppState,
+  loadAppState,
+  saveAppState,
+  type BodyMetricEntry,
+  type PersistedAppState,
+} from '../storage/app-storage';
+import type {
+  BodyProfileInput,
+  CookingStyleFilter,
+  GroceryCategory,
+  GroceryMode,
+} from '../types/domain';
+
+export interface ToastMessage {
+  id: number;
+  text: string;
+  tone: 'success' | 'info' | 'error';
+}
+
+interface AppStore extends PersistedAppState {
+  toast: ToastMessage | null;
+  clearToast: () => void;
+  showToast: (text: string, tone?: ToastMessage['tone']) => void;
+  updateProfileAndRecalculate: (nextProfile: BodyProfileInput, startWeightKg?: number) => void;
+  addBodyMetric: (entry: Omit<BodyMetricEntry, 'id'>) => void;
+  deleteBodyMetric: (id: number) => void;
+  setActiveDayIndex: (dayIndex: number) => void;
+  setCookingStyle: (style: CookingStyleFilter) => void;
+  regenerateMealPlan: () => void;
+  rerollMeal: (dayIndex: number, mealIndex: number) => void;
+  swapMealsInDay: (dayIndex: number, fromIndex: number, toIndex: number) => void;
+  toggleMealEaten: (dayIndex: number, mealIndex: number) => void;
+  excludeFoodItem: (foodId: string) => void;
+  restoreDefaultFoodPool: () => void;
+  setGroceryMode: (mode: GroceryMode) => void;
+  toggleCustomGroceryDay: (dayIndex: number) => void;
+  toggleGroceryChecked: (groceryKey: string) => void;
+  resetGroceryChecked: () => void;
+  setCustomIngredientPrice: (ingredientId: string, priceVnd: number) => void;
+  addManualGroceryItem: (name: string, category: GroceryCategory, costVnd: number) => void;
+  toggleManualGroceryChecked: (id: string) => void;
+  watchAdForPoints: () => void;
+  claimReferralBonus: () => void;
+  unlockProWithPoints: () => void;
+  toggleEarlyBirdPreview: () => void;
+  setGasUrl: (url: string) => void;
+  setThemeMode: (mode: 'dark' | 'light') => void;
+  setOsTheme: (os: 'ios' | 'material') => void;
+  resetAllData: () => void;
+}
+
+function extractPersisted(state: AppStore): PersistedAppState {
+  return {
+    schemaVersion: state.schemaVersion,
+    startWeightKg: state.startWeightKg,
+    profile: state.profile,
+    metrics: state.metrics,
+    cookingStyle: state.cookingStyle,
+    excludedFoodIds: state.excludedFoodIds,
+    days: state.days,
+    activeDayIndex: state.activeDayIndex,
+    emptyPoolMissingMeal: state.emptyPoolMissingMeal,
+    groceryMode: state.groceryMode,
+    selectedGroceryDays: state.selectedGroceryDays,
+    checkedGroceryKeys: state.checkedGroceryKeys,
+    customPrices: state.customPrices,
+    manualGroceryItems: state.manualGroceryItems,
+    wallet: state.wallet,
+    earlyBirdFreeMode: state.earlyBirdFreeMode,
+    gasUrl: state.gasUrl,
+    themeMode: state.themeMode,
+    osTheme: state.osTheme,
+  };
+}
+
+function persistAndSet(
+  set: (partial: Partial<AppStore>) => void,
+  get: () => AppStore,
+  patch: Partial<AppStore>,
+): void {
+  set(patch);
+  saveAppState(extractPersisted(get()));
+}
+
+const initial = loadAppState();
+
+export const useAppStore = create<AppStore>((set, get) => ({
+  ...initial,
+  toast: null,
+
+  clearToast: () => set({ toast: null }),
+  showToast: (text, tone = 'success') => set({ toast: { id: Date.now(), text, tone } }),
+
+  updateProfileAndRecalculate: (nextProfile, startWeightKg) => {
+    const state = get();
+    const plan = calculateNutritionPlan(nextProfile);
+    const result = generateWeeklyPlan({
+      targetCalories: plan.targetCalories,
+      cookingStyle: state.cookingStyle,
+      excludedFoodIds: state.excludedFoodIds,
+    });
+    persistAndSet(set, get, {
+      profile: nextProfile,
+      startWeightKg: startWeightKg ?? state.startWeightKg,
+      days: result.status === 'OK' ? result.days : state.days,
+      emptyPoolMissingMeal: result.status === ERROR_CODES.EMPTY_FOOD_POOL ? result.missingMealType : null,
+    });
+    get().showToast(`Đã cập nhật khẩu phần: ${plan.targetCalories} kcal/ngày`);
+  },
+
+  addBodyMetric: (entry) => {
+    const state = get();
+    const newEntry: BodyMetricEntry = { ...entry, id: Date.now() };
+    const nextMetrics = [...state.metrics, newEntry].sort(
+      (a, b) => a.date.localeCompare(b.date) || a.id - b.id,
+    );
+    const earliestMetric = nextMetrics[0];
+    const latestMetric = nextMetrics[nextMetrics.length - 1];
+    const isLatestLog = latestMetric?.id === newEntry.id;
+    const nextStartWeightKg =
+      earliestMetric?.id === newEntry.id ? newEntry.weightKg : state.startWeightKg;
+
+    if (!isLatestLog) {
+      persistAndSet(set, get, {
+        startWeightKg: nextStartWeightKg,
+        metrics: nextMetrics,
+      });
+      get().showToast(`Đã bổ sung chỉ số ngày ${entry.date} vào lịch sử`);
+      return;
+    }
+
+    const updatedProfile: BodyProfileInput = {
+      ...state.profile,
+      weightKg: entry.weightKg,
+      bodyFatPct: entry.bodyFatPct || state.profile.bodyFatPct,
+    };
+    const targetKg = updatedProfile.targetWeightKg ?? 65;
+    const check = recalculateOnMilestoneCheck(updatedProfile, nextStartWeightKg, targetKg);
+
+    const regenerated = generateWeeklyPlan({
+      targetCalories: check.updatedPlan.targetCalories,
+      cookingStyle: state.cookingStyle,
+      excludedFoodIds: state.excludedFoodIds,
+    });
+
+    persistAndSet(set, get, {
+      startWeightKg: nextStartWeightKg,
+      metrics: nextMetrics,
+      profile: updatedProfile,
+      days: regenerated.status === 'OK' ? regenerated.days : state.days,
+      emptyPoolMissingMeal:
+        regenerated.status === ERROR_CODES.EMPTY_FOOD_POOL ? regenerated.missingMealType : null,
+    });
+
+    if (check.milestoneReached) {
+      get().showToast(
+        `Chạm cột mốc ${check.milestoneReached.stage} (${check.milestoneReached.targetKg}kg)! Khẩu phần tự động chỉnh còn ${check.updatedPlan.targetCalories} kcal.`,
+      );
+    } else {
+      get().showToast('Đã lưu chỉ số buổi sáng & đồng bộ lộ trình!');
+    }
+  },
+
+  deleteBodyMetric: (id) => {
+    const state = get();
+    if (state.metrics.length <= 1) {
+      get().showToast('Cần giữ lại ít nhất 1 mốc khởi điểm', 'info');
+      return;
+    }
+    const remaining = state.metrics.filter((m) => m.id !== id);
+    const latestRemaining = remaining[remaining.length - 1];
+    const updatedProfile = latestRemaining
+      ? { ...state.profile, weightKg: latestRemaining.weightKg }
+      : state.profile;
+    persistAndSet(set, get, {
+      metrics: remaining,
+      startWeightKg: remaining[0]?.weightKg ?? state.startWeightKg,
+      profile: updatedProfile,
+    });
+    get().showToast('Đã xóa dòng chỉ số', 'info');
+  },
+
+  setActiveDayIndex: (dayIndex) => {
+    persistAndSet(set, get, { activeDayIndex: Math.min(6, Math.max(0, dayIndex)) });
+  },
+
+  setCookingStyle: (style) => {
+    const state = get();
+    const plan = calculateNutritionPlan(state.profile);
+    const result = generateWeeklyPlan({
+      targetCalories: plan.targetCalories,
+      cookingStyle: style,
+      excludedFoodIds: state.excludedFoodIds,
+    });
+    persistAndSet(set, get, {
+      cookingStyle: style,
+      days: result.status === 'OK' ? result.days : state.days,
+      emptyPoolMissingMeal: result.status === ERROR_CODES.EMPTY_FOOD_POOL ? result.missingMealType : null,
+    });
+  },
+
+  regenerateMealPlan: () => {
+    const state = get();
+    const access = checkProAccess(state.wallet, new Date().toISOString(), {
+      earlyBirdFreeMode: state.earlyBirdFreeMode,
+    });
+    if (!access.hasProAccess) {
+      get().showToast('Đã hết 7 ngày dùng thử Tự động hóa. Vào tab Ví để tích điểm gia hạn!', 'error');
+      return;
+    }
+    const plan = calculateNutritionPlan(state.profile);
+    const result = generateWeeklyPlan({
+      targetCalories: plan.targetCalories,
+      cookingStyle: state.cookingStyle,
+      excludedFoodIds: state.excludedFoodIds,
+    });
+    persistAndSet(set, get, {
+      days: result.status === 'OK' ? result.days : state.days,
+      emptyPoolMissingMeal: result.status === ERROR_CODES.EMPTY_FOOD_POOL ? result.missingMealType : null,
+    });
+    if (result.status === 'OK') {
+      get().showToast('Đã xếp lại thực đơn 7 ngày mới!');
+    }
+  },
+
+  rerollMeal: (dayIndex, mealIndex) => {
+    const state = get();
+    const access = checkProAccess(state.wallet, new Date().toISOString(), {
+      earlyBirdFreeMode: state.earlyBirdFreeMode,
+    });
+    if (!access.hasProAccess) {
+      get().showToast('Cần gói Tự động hóa để xúc xắc đổi món!', 'error');
+      return;
+    }
+    const plan = calculateNutritionPlan(state.profile);
+    const nextDays = state.days.map((d, idx) =>
+      idx === dayIndex
+        ? rerollSingleMeal(d, mealIndex, {
+            targetCalories: plan.targetCalories,
+            cookingStyle: state.cookingStyle,
+            excludedFoodIds: state.excludedFoodIds,
+          })
+        : d,
+    );
+    persistAndSet(set, get, { days: nextDays });
+    get().showToast('Đã đổi món mới cùng nhóm dinh dưỡng!');
+  },
+
+  swapMealsInDay: (dayIndex, fromIndex, toIndex) => {
+    const state = get();
+    const nextDays = state.days.map((d, idx) =>
+      idx === dayIndex ? swapMealSlots(d, fromIndex, toIndex) : d,
+    );
+    persistAndSet(set, get, { days: nextDays });
+    get().showToast('Đã hoán đổi hai buổi ăn trong ngày!');
+  },
+
+  toggleMealEaten: (dayIndex, mealIndex) => {
+    const state = get();
+    const nextDays = state.days.map((d, idx) => {
+      if (idx !== dayIndex) return d;
+      return {
+        ...d,
+        meals: d.meals.map((m, mIdx) => (mIdx === mealIndex ? { ...m, eaten: !m.eaten } : m)),
+      };
+    });
+    persistAndSet(set, get, { days: nextDays });
+  },
+
+  excludeFoodItem: (foodId) => {
+    const state = get();
+    if (state.excludedFoodIds.includes(foodId)) return;
+    const nextExcluded = [...state.excludedFoodIds, foodId];
+    const plan = calculateNutritionPlan(state.profile);
+    const result = generateWeeklyPlan({
+      targetCalories: plan.targetCalories,
+      cookingStyle: state.cookingStyle,
+      excludedFoodIds: nextExcluded,
+    });
+    persistAndSet(set, get, {
+      excludedFoodIds: nextExcluded,
+      days: result.status === 'OK' ? result.days : state.days,
+      emptyPoolMissingMeal: result.status === ERROR_CODES.EMPTY_FOOD_POOL ? result.missingMealType : null,
+    });
+    get().showToast('Đã loại món khỏi vòng quay xúc xắc', 'info');
+  },
+
+  restoreDefaultFoodPool: () => {
+    const state = get();
+    const plan = calculateNutritionPlan(state.profile);
+    const result = generateWeeklyPlan({
+      targetCalories: plan.targetCalories,
+      cookingStyle: 'all',
+      excludedFoodIds: [],
+    });
+    persistAndSet(set, get, {
+      cookingStyle: 'all',
+      excludedFoodIds: [],
+      days: result.status === 'OK' ? result.days : state.days,
+      emptyPoolMissingMeal: null,
+    });
+    get().showToast('Đã khôi phục toàn bộ kho món ăn mặc định!');
+  },
+
+  setGroceryMode: (mode) => {
+    const state = get();
+    persistAndSet(set, get, {
+      groceryMode: mode,
+      ...(mode === 'custom_days' && state.selectedGroceryDays.length === 0
+        ? { selectedGroceryDays: [state.activeDayIndex] }
+        : {}),
+    });
+  },
+
+  toggleCustomGroceryDay: (dayIndex) => {
+    const state = get();
+    const exists = state.selectedGroceryDays.includes(dayIndex);
+    const nextDays = exists
+      ? state.selectedGroceryDays.filter((d) => d !== dayIndex)
+      : [...state.selectedGroceryDays, dayIndex].sort((a, b) => a - b);
+    persistAndSet(set, get, { selectedGroceryDays: nextDays });
+  },
+
+  toggleGroceryChecked: (groceryKey) => {
+    const state = get();
+    const exists = state.checkedGroceryKeys.includes(groceryKey);
+    const nextKeys = exists
+      ? state.checkedGroceryKeys.filter((k) => k !== groceryKey)
+      : [...state.checkedGroceryKeys, groceryKey];
+    persistAndSet(set, get, { checkedGroceryKeys: nextKeys });
+  },
+
+  resetGroceryChecked: () => {
+    const state = get();
+    persistAndSet(set, get, {
+      checkedGroceryKeys: [],
+      manualGroceryItems: state.manualGroceryItems.map((m) => ({ ...m, checked: false })),
+    });
+    get().showToast('Đã bỏ tích toàn bộ danh sách mua', 'info');
+  },
+
+  setCustomIngredientPrice: (ingredientId, priceVnd) => {
+    const state = get();
+    persistAndSet(set, get, {
+      customPrices: { ...state.customPrices, [ingredientId]: Math.max(0, priceVnd) },
+    });
+    get().showToast('Đã cập nhật đơn giá mới!');
+  },
+
+  addManualGroceryItem: (name, category, costVnd) => {
+    const state = get();
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    persistAndSet(set, get, {
+      manualGroceryItems: [
+        {
+          id: `manual_${Date.now()}`,
+          name: trimmed,
+          category,
+          costVnd: Math.max(0, costVnd),
+          batch: 1,
+          checked: false,
+        },
+        ...state.manualGroceryItems,
+      ],
+    });
+    get().showToast('Đã thêm món vào danh sách mua!');
+  },
+
+  toggleManualGroceryChecked: (id) => {
+    const state = get();
+    persistAndSet(set, get, {
+      manualGroceryItems: state.manualGroceryItems.map((m) =>
+        m.id === id ? { ...m, checked: !m.checked } : m,
+      ),
+    });
+  },
+
+  watchAdForPoints: () => {
+    const state = get();
+    const result = rewardAdWatch(state.wallet, new Date().toISOString());
+    if (!result.ok) {
+      get().showToast(
+        result.errorCode === ERROR_CODES.MONTHLY_AD_CAP_REACHED
+          ? 'Đã đạt trần 300đ xem quảng cáo trong tháng này! Bạn vẫn có thể mời bạn bè (+30đ).'
+          : 'Không tìm thấy ví điểm.',
+        'info',
+      );
+      return;
+    }
+    persistAndSet(set, get, { wallet: result.wallet });
+    get().showToast(`+${result.pointsAdded} điểm tích lũy vào ví!`);
+  },
+
+  claimReferralBonus: () => {
+    const state = get();
+    const result = rewardReferral(state.wallet);
+    if (!result.ok) return;
+    persistAndSet(set, get, { wallet: result.wallet });
+    get().showToast(`+${result.pointsAdded} điểm thưởng mời bạn bè!`);
+  },
+
+  unlockProWithPoints: () => {
+    const state = get();
+    const result = redeemProUnlock(state.wallet, new Date().toISOString());
+    if (!result.ok) {
+      get().showToast('Chưa đủ 300 điểm để gia hạn 30 ngày Tự động hóa!', 'error');
+      return;
+    }
+    persistAndSet(set, get, { wallet: result.wallet, earlyBirdFreeMode: false });
+    get().showToast('Mở khóa thành công 30 ngày Tự động hóa Pro!');
+  },
+
+  toggleEarlyBirdPreview: () => {
+    const state = get();
+    persistAndSet(set, get, { earlyBirdFreeMode: !state.earlyBirdFreeMode });
+  },
+
+  setGasUrl: (url) => {
+    persistAndSet(set, get, { gasUrl: url.trim() });
+    get().showToast(url.trim() ? 'Đã lưu URL Google Apps Script!' : 'Đã xóa URL kết nối', 'info');
+  },
+
+  setThemeMode: (mode) => {
+    persistAndSet(set, get, { themeMode: mode });
+  },
+
+  setOsTheme: (os) => {
+    persistAndSet(set, get, { osTheme: os });
+  },
+
+  resetAllData: () => {
+    const fresh = createDefaultAppState();
+    persistAndSet(set, get, fresh);
+    get().showToast('Đã khôi phục toàn bộ dữ liệu mặc định', 'info');
+  },
+}));
