@@ -23,8 +23,8 @@
   - `unit-converter.ts`: Chuyển đổi đơn vị năng lượng/khối lượng.
   - `meal-matcher.ts`: Thuật toán gợi ý món ăn theo Calo/Macro mục tiêu.
   - `quota-engine.ts`: Quản lý quota tìm kiếm/AI offline trên client.
-- **TDD Test Suite**: 21/21 test cases đã pass (`vitest`).
-- **UI Framework**: Framework7 v9 React + Tailwind CSS v4 setup.
+- **TDD Test Suite**: 40/40 test cases (15 test files) đã pass (`vitest`).
+- **UI Framework**: Framework7 v9 React (`framework7/lite` + 9 thành phần thực dùng, `theme="ios"`) + Motion.
 
 ---
 
@@ -48,8 +48,9 @@ Dựa trên phân tích kỹ thuật và hạn chế của Cloudflare Free Tier,
 
 ### Phase 1: Local-First & Tối Ưu Trải Nghiệm Client (Hiện Tại)
 - [x] Đã hoàn thành core logic (TDEE, Meal Matcher, Quota Engine, Unit Converter).
-- [ ] Tối ưu hiệu năng PWA trên điện thoại: nén ảnh món ăn WebP đa kích thước, thu gọn bundle Framework7/font, cô lập render tab ẩn và tối ưu INP/cuộn 60fps.
-- [ ] Hoàn thiện UI Framework7 v9 iOS theme cho các màn hình: Nhật ký, Tìm kiếm món, Cài đặt mục tiêu.
+- [x] Tối ưu hiệu năng PWA trên điện thoại (Đợt 0a): nén ảnh món ăn WebP đa kích thước (`160x160` và `640x640`) + cache PWA, thu gọn bundle Framework7 (`lite`) + gỡ font thừa + tách chunk tải lười trang con.
+- [ ] Tối ưu hiệu năng PWA trên điện thoại (Đợt 0b): cô lập render tab ẩn, chuyển hiệu ứng lên GPU compositor và tối ưu INP/cuộn 60fps.
+- [x] Hoàn thiện UI Framework7 v9 iOS theme cho các màn hình cơ bản (Hôm nay, Thực đơn, Mua sắm, Tài khoản, Lịch sử chỉ số, Chi tiết món ăn, Đồng bộ Google Sheet).
 - [ ] Tích hợp Youtube Player Modal tối ưu (nhúng video hướng dẫn nấu ăn không giật lag).
 - [ ] Quản lý món ăn custom và lưu trữ bền vững trên IndexedDB (idb-keyval, xem docs/adr/0004).
 - [ ] Xuất/Nhập dữ liệu thủ công định dạng JSON (Local Backup/Restore).
