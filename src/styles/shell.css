@@ -70,15 +70,6 @@
   }
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .fm-dock,
-  .fm-topbar,
-  .fm-subpage-bar {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-}
-
 .fm-dock-btn {
   position: relative;
   height: 52px;

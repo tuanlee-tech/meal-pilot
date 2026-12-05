@@ -355,13 +355,17 @@ export function createDeferredStatePersister(options?: {
     }
   };
 
-  const flushNow = () => {
-    cancelPendingTimer();
-    generation += 1;
+  const commitPending = () => {
     if (!pendingState) return;
     const snapshot = pendingState;
     pendingState = null;
     saveAppState(snapshot, adapter);
+  };
+
+  const flushNow = () => {
+    cancelPendingTimer();
+    generation += 1;
+    commitPending();
   };
 
   const scheduleSave = async (state: PersistedAppState): Promise<void> => {
@@ -381,9 +385,7 @@ export function createDeferredStatePersister(options?: {
     }
 
     pendingTimerHandle = null;
-    const snapshot = pendingState;
-    pendingState = null;
-    saveAppState(snapshot, adapter);
+    commitPending();
   };
 
   const hasPendingSave = () => pendingState !== null;

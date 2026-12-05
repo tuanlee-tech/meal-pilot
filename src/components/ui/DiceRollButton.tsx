@@ -4,6 +4,35 @@ import { UI_TIMING_CONSTANTS } from '../../config/constants';
 import { MOTION_EASE } from '../../config/motion';
 import { DiceSparkIcon } from './ModernIcons';
 
+interface RollingDiceIconProps {
+  rollCount: number;
+  size?: number;
+}
+
+/** Icon xúc xắc dùng chung có guard `prefers-reduced-motion` cho các nút đổi món. */
+export function RollingDiceIcon({ rollCount, size = 14 }: RollingDiceIconProps) {
+  const shouldReduceMotion = useReducedMotion();
+
+  return (
+    <motion.span
+      key={rollCount}
+      style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+      initial={rollCount > 0 && !shouldReduceMotion ? { rotate: 0, scale: 1 } : false}
+      animate={
+        rollCount > 0 && !shouldReduceMotion
+          ? {
+              rotate: [0, -24, 385, 360],
+              scale: [1, 1.24, 0.9, 1],
+            }
+          : { rotate: 0, scale: 1 }
+      }
+      transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.48, ease: MOTION_EASE }}
+    >
+      <DiceSparkIcon size={size} />
+    </motion.span>
+  );
+}
+
 interface DiceRollButtonProps {
   ariaLabel: string;
   label?: string;
@@ -42,22 +71,7 @@ export function DiceRollButton({
         onRoll(e);
       }}
     >
-      <motion.span
-        key={rollCount}
-        style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-        initial={rollCount > 0 && !shouldReduceMotion ? { rotate: 0, scale: 1 } : false}
-        animate={
-          rollCount > 0 && !shouldReduceMotion
-            ? {
-                rotate: [0, -24, 385, 360],
-                scale: [1, 1.24, 0.9, 1],
-              }
-            : { rotate: 0, scale: 1 }
-        }
-        transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.48, ease: MOTION_EASE }}
-      >
-        <DiceSparkIcon size={14} />
-      </motion.span>
+      <RollingDiceIcon rollCount={rollCount} size={14} />
       <span>{label}</span>
     </motion.button>
   );

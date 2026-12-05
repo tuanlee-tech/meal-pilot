@@ -8,12 +8,12 @@ import {
   ListItem,
   PieChart,
 } from 'framework7-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import { navigateSubpageBack, SubpageHeader, type SubpageRouterLike } from '../../components/layout/LazySubpage';
 import {
   BanCircleIcon,
   CheckPopIcon,
-  DiceSparkIcon,
+  RollingDiceIcon,
 } from '../../components/ui';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
 import { useAppStore } from '../../store/useAppStore';
@@ -35,7 +35,6 @@ interface MealDetailPageProps {
 export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: MealDetailPageProps) {
   const dIdx = Number(dayIndex);
   const mIdx = Number(mealIndex);
-  const shouldReduceMotion = useReducedMotion();
 
   const day = useAppStore((s) => s.days[dIdx]);
   const toggleMealEaten = useAppStore((s) => s.toggleMealEaten);
@@ -166,19 +165,7 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
                 rerollMeal(dIdx, mIdx);
               }}
             >
-              <motion.span
-                key={rollCount}
-                style={{ display: 'inline-flex' }}
-                initial={rollCount > 0 && !shouldReduceMotion ? { rotate: 0, scale: 1 } : false}
-                animate={
-                  rollCount > 0 && !shouldReduceMotion
-                    ? { rotate: [0, -20, 360], scale: [1, 1.2, 1] }
-                    : undefined
-                }
-                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.45 }}
-              >
-                <DiceSparkIcon size={15} />
-              </motion.span>
+              <RollingDiceIcon rollCount={rollCount} size={15} />
               <span>Đổi món khác</span>
             </motion.button>
             <motion.button

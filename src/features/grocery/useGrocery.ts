@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { buildGroceryList } from '../../core/meal-matcher';
+import type { ManualGroceryItem } from '../../storage/app-storage';
 import { useActiveAppStore } from '../../store/useAppStore';
-import type { GroceryItem } from '../../types/domain';
+import type { GroceryCategory, GroceryItem } from '../../types/domain';
 
 export interface GroceryViewItem extends GroceryItem {
   scopeDayIndices: number[];
@@ -9,6 +10,20 @@ export interface GroceryViewItem extends GroceryItem {
   completionRatio: number;
   isPartial: boolean;
 }
+
+export interface GroceryCategoryGroup {
+  category: GroceryCategory;
+  items: GroceryViewItem[];
+  manualItems: ManualGroceryItem[];
+}
+
+const GROCERY_CATEGORY_ORDER: ReadonlyArray<GroceryCategory> = [
+  'meat_seafood',
+  'eggs_dairy_tofu',
+  'veggies_mushrooms',
+  'carbs_snacks',
+  'sauces_spices',
+];
 
 function isIngredientPurchasedForDay(
   checkedKeys: string[],
@@ -134,6 +149,16 @@ export function useGrocery({ isActive = true }: { isActive?: boolean } = {}) {
     return { totalCount, checkedCount, partialCount, totalCostVnd, progress };
   }, [items, manualGroceryItems]);
 
+  const groupedCategories = useMemo<GroceryCategoryGroup[]>(
+    () =>
+      GROCERY_CATEGORY_ORDER.map((category) => ({
+        category,
+        items: items.filter((i) => i.groceryCategory === category),
+        manualItems: manualGroceryItems.filter((m) => m.category === category),
+      })).filter((group) => group.items.length > 0 || group.manualItems.length > 0),
+    [items, manualGroceryItems],
+  );
+
   const toggleItemScopeChecked = (item: GroceryViewItem) => {
     toggleGroceryChecked(item.ingredientId, item.scopeDayIndices);
   };
@@ -141,6 +166,7 @@ export function useGrocery({ isActive = true }: { isActive?: boolean } = {}) {
   return {
     items,
     manualGroceryItems,
+    groupedCategories,
     stats,
     groceryMode,
     selectedGroceryDays,

@@ -89,6 +89,7 @@ function GroceryTabContent({ isActive }: { isActive: boolean }) {
   const {
     items,
     manualGroceryItems,
+    groupedCategories,
     stats,
     groceryMode,
     selectedGroceryDays,
@@ -106,15 +107,7 @@ function GroceryTabContent({ isActive }: { isActive: boolean }) {
   } = useGrocery({ isActive });
 
   const [addSheetOpen, setAddSheetOpen] = useState(false);
-  const categories = Object.keys(CATEGORY_LABELS) as GroceryCategory[];
   const progressRatio = clampUnitRatio(stats.progress, 1);
-  const renderedCategories = categories
-    .map((cat) => ({
-      cat,
-      catItems: items.filter((i) => i.groceryCategory === cat),
-      catManual: manualGroceryItems.filter((m) => m.category === cat),
-    }))
-    .filter((group) => group.catItems.length > 0 || group.catManual.length > 0);
 
   return (
     <>
@@ -254,7 +247,7 @@ function GroceryTabContent({ isActive }: { isActive: boolean }) {
           </motion.div>
         )}
 
-        {renderedCategories.map(({ cat, catItems, catManual }, renderedCategoryIdx) => {
+        {groupedCategories.map(({ category: cat, items: catItems, manualItems: catManual }, renderedCategoryIdx) => {
           const isDeferredSection =
             renderedCategoryIdx >= LAYOUT_PERF_CONSTANTS.GROCERY_DEFERRED_CATEGORY_START_INDEX;
 

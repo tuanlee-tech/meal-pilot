@@ -92,4 +92,4 @@ Nguyên tắc cốt lõi của MealPilot là **UI chỉ là lớp vỏ mỏng (t
 
 1. Chạy `npm run verify` (`tsc --noEmit && vitest run && vite build && node scripts/check-bundle-budget.mjs`) — phải thoát mã `0` với **0 lỗi TypeScript**, **toàn bộ test PASS** và **đạt ngưỡng ngân sách bundle**.
 2. Kiểm tra trực quan trên trình duyệt ở cả **Mobile (`390×844`)** và **Desktop (`1280×820`)** (Light + Dark mode), mở xem ảnh chụp thực tế trước khi báo cáo hoàn thành.
-3. Mọi hiệu ứng xuất hiện của widget dùng chung preset tại `src/config/motion.ts` (`MOTION_EASE`, `widgetContainerVariants`, `widgetItemVariants`, `WIDGET_TAP`), truyền `isActive` theo tab để stagger mượt mà không remount DOM.
+3. Mọi hiệu ứng xuất hiện của widget dùng chung preset tại `src/config/motion.ts` (`MOTION_EASE`, `widgetContainerVariants`, `widgetItemVariants`, `PROGRESS_SPRING_TRANSITION`, `drawerRevealVariants`, `WIDGET_TAP`), kết hợp `IsolatedTabPage` (`initial="hidden" animate="visible"`) để chỉ chạy stagger một lần khi tab mở lần đầu mà không chạy lại khi đổi tab.
