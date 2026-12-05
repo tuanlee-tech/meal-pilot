@@ -2,6 +2,8 @@ import { fileURLToPath, URL } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
+import { PWA_CACHE_CONSTANTS } from './src/config/constants';
+import { buildMealImagesUrlPattern } from './src/core/meal-image';
 
 export default defineConfig({
   plugins: [
@@ -25,6 +27,24 @@ export default defineConfig({
             sizes: 'any',
             type: 'image/svg+xml',
             purpose: 'any maskable',
+          },
+        ],
+      },
+      workbox: {
+        runtimeCaching: [
+          {
+            urlPattern: buildMealImagesUrlPattern(),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: PWA_CACHE_CONSTANTS.MEAL_IMAGES_CACHE_NAME,
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+              expiration: {
+                maxEntries: PWA_CACHE_CONSTANTS.MEAL_IMAGES_MAX_ENTRIES,
+                maxAgeSeconds: PWA_CACHE_CONSTANTS.MEAL_IMAGES_MAX_AGE_SECONDS,
+              },
+            },
           },
         ],
       },

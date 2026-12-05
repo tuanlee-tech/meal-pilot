@@ -1,5 +1,7 @@
 import React from 'react';
 import { CameraImageIcon, MealSlotBadgeIcon } from '../../components/ui/ModernIcons';
+import { MEAL_IMAGE_CONSTANTS } from '../../config/constants';
+import { resolveMealImageAttrs } from '../../core/meal-image';
 import type { PlannedMeal } from '../../types/domain';
 import { SLOT_META } from './constants';
 
@@ -7,14 +9,16 @@ interface MealThumbnailProps {
   meal: PlannedMeal;
   size?: number;
   viewOnly?: boolean;
+  aboveTheFold?: boolean;
   onPreview?: (e: React.MouseEvent<HTMLButtonElement>) => void;
 }
 
 /** Thumbnail món ăn; hỗ trợ chế độ `viewOnly` trên Trang 1 hoặc bấm phóng to trên Thực đơn. */
 export function MealThumbnail({
   meal,
-  size = 52,
+  size = MEAL_IMAGE_CONSTANTS.LIST_THUMB_DISPLAY_SIZE_PX,
   viewOnly = false,
+  aboveTheFold = false,
   onPreview,
 }: MealThumbnailProps) {
   const meta = SLOT_META[meal.slotType];
@@ -27,9 +31,12 @@ export function MealThumbnail({
 
   const inner = meal.imageUrl ? (
     <img
-      src={meal.imageUrl}
+      {...resolveMealImageAttrs(meal.imageUrl, {
+        kind: 'thumbnail',
+        displaySizePx: size,
+        aboveTheFold,
+      })}
       alt={meal.name}
-      loading="lazy"
       className="fm-meal-thumb-img"
     />
   ) : (

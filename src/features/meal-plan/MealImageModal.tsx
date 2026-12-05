@@ -1,6 +1,7 @@
 import React from 'react';
 import { f7, PageContent, Sheet } from 'framework7-react';
 import { CameraImageIcon, CloseXIcon, MealSlotBadgeIcon } from '../../components/ui';
+import { resolveMealImageAttrs } from '../../core/meal-image';
 import type { PlannedMeal } from '../../types/domain';
 import { SLOT_META } from './constants';
 
@@ -47,7 +48,11 @@ export function MealImageModal({ meal, onClose }: MealImageModalProps) {
               style={!meal.imageUrl ? { background: meta.badgeBg, color: meta.badgeColor } : undefined}
             >
               {meal.imageUrl ? (
-                <img src={meal.imageUrl} alt={meal.name} className="fm-image-preview-img" />
+                <img
+                  {...resolveMealImageAttrs(meal.imageUrl, { kind: 'preview' })}
+                  alt={meal.name}
+                  className="fm-image-preview-img"
+                />
               ) : (
                 <div className="fm-image-placeholder-inner">
                   <div className="fm-image-placeholder-icon">

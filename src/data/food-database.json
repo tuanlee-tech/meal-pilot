@@ -53,7 +53,7 @@
         "pricePerUnitVnd": 100
       }
     ],
-    "imageUrl": "/meals/food_bf_banh_cuon_ga_6b654223.png"
+    "imageUrl": "/meals/food_bf_banh_cuon_ga_6b654223-160w.webp"
   },
   {
     "id": "food_bf_ha_cao_tom_ga",
@@ -100,7 +100,7 @@
         "pricePerUnitVnd": 40
       }
     ],
-    "imageUrl": "/meals/food_bf_ha_cao_tom_ga_66d334c5.png"
+    "imageUrl": "/meals/food_bf_ha_cao_tom_ga_66d334c5-160w.webp"
   },
   {
     "id": "food_bf_banh_canh_tom",
@@ -147,7 +147,7 @@
         "pricePerUnitVnd": 40
       }
     ],
-    "imageUrl": "/meals/food_bf_banh_canh_tom_a45c3c11.png"
+    "imageUrl": "/meals/food_bf_banh_canh_tom_a45c3c11-160w.webp"
   },
   {
     "id": "food_bf_trung_chung_dau_hu",
@@ -194,7 +194,7 @@
         "pricePerUnitVnd": 30
       }
     ],
-    "imageUrl": "/meals/food_bf_trung_chung_dau_hu_661069f8.png"
+    "imageUrl": "/meals/food_bf_trung_chung_dau_hu_661069f8-160w.webp"
   },
   {
     "id": "food_bf_mi_tom_trung",
@@ -241,7 +241,7 @@
         "pricePerUnitVnd": 100
       }
     ],
-    "imageUrl": "/meals/food_bf_mi_tom_trung_634bee83.png"
+    "imageUrl": "/meals/food_bf_mi_tom_trung_634bee83-160w.webp"
   },
   {
     "id": "food_bf_2trung_khoai_ga",
@@ -288,7 +288,7 @@
         "pricePerUnitVnd": 35
       }
     ],
-    "imageUrl": "/meals/food_bf_2trung_khoai_ga_5f62ec05.png"
+    "imageUrl": "/meals/food_bf_2trung_khoai_ga_5f62ec05-160w.webp"
   },
   {
     "id": "food_ln_bo_hanh_tay",
@@ -345,7 +345,7 @@
         "pricePerUnitVnd": 40
       }
     ],
-    "imageUrl": "/meals/food_ln_bo_hanh_tay_6caa085f.png"
+    "imageUrl": "/meals/food_ln_bo_hanh_tay_6caa085f-160w.webp"
   },
   {
     "id": "food_ln_uc_ga_bap_bo",
@@ -402,7 +402,7 @@
         "pricePerUnitVnd": 50
       }
     ],
-    "imageUrl": "/meals/Chicken_with_corn_and_rice_a97d37ea.png"
+    "imageUrl": "/meals/Chicken_with_corn_and_rice_a97d37ea-160w.webp"
   },
   {
     "id": "food_ln_suon_cot_let",
@@ -449,7 +449,7 @@
         "pricePerUnitVnd": 45
       }
     ],
-    "imageUrl": "/meals/food_ln_suon_cot_let_9044976b.png"
+    "imageUrl": "/meals/food_ln_suon_cot_let_9044976b-160w.webp"
   },
   {
     "id": "food_ln_bo_nam_nuoc_tuong",
@@ -496,7 +496,7 @@
         "pricePerUnitVnd": 30
       }
     ],
-    "imageUrl": "/meals/food_ln_bo_nam_nuoc_tuong_b5378aa9.png"
+    "imageUrl": "/meals/food_ln_bo_nam_nuoc_tuong_b5378aa9-160w.webp"
   },
   {
     "id": "food_ln_bo_pepper_lunch",
@@ -590,7 +590,7 @@
         "pricePerUnitVnd": 30
       }
     ],
-    "imageUrl": "/meals/food_ln_ga_ham_nam_db27f943.png"
+    "imageUrl": "/meals/food_ln_ga_ham_nam_db27f943-160w.webp"
   },
   {
     "id": "food_ln_ga_luoc_tien_loi",
@@ -637,7 +637,7 @@
         "pricePerUnitVnd": 100
       }
     ],
-    "imageUrl": "/meals/food_ln_ga_luoc_tien_loi_b1dc4559.png"
+    "imageUrl": "/meals/food_ln_ga_luoc_tien_loi_b1dc4559-160w.webp"
   },
   {
     "id": "food_sn_khoai_sua_chua",
@@ -731,7 +731,7 @@
         "pricePerUnitVnd": 300
       }
     ],
-    "imageUrl": "/meals/food_sn_chuoi_trung_hat_bi_f222c5d8.png"
+    "imageUrl": "/meals/food_sn_chuoi_trung_hat_bi_f222c5d8-160w.webp"
   },
   {
     "id": "food_sn_sua_chua_bap_my",
@@ -769,7 +769,7 @@
         "pricePerUnitVnd": 40
       }
     ],
-    "imageUrl": "/meals/food_sn_sua_chua_bap_my_636b867a.png"
+    "imageUrl": "/meals/food_sn_sua_chua_bap_my_636b867a-160w.webp"
   },
   {
     "id": "food_sn_tok_ga_banh_trang",
@@ -807,7 +807,7 @@
         "pricePerUnitVnd": 120
       }
     ],
-    "imageUrl": "/meals/food_sn_tok_ga_banh_trang_46d8571c.png"
+    "imageUrl": "/meals/food_sn_tok_ga_banh_trang_46d8571c-160w.webp"
   },
   {
     "id": "food_sn_mandu_kimchi",
@@ -845,7 +845,7 @@
         "pricePerUnitVnd": 300
       }
     ],
-    "imageUrl": "/meals/food_sn_mandu_kimchi_8bd05bcb.png"
+    "imageUrl": "/meals/food_sn_mandu_kimchi_8bd05bcb-160w.webp"
   },
   {
     "id": "food_dn_hau_sot_ca",
@@ -901,7 +901,7 @@
         "pricePerUnitVnd": 100
       }
     ],
-    "imageUrl": "/meals/food_dn_hau_sot_ca_db790d63.png"
+    "imageUrl": "/meals/food_dn_hau_sot_ca_db790d63-160w.webp"
   },
   {
     "id": "food_dn_ca_saba_teriyaki",
@@ -948,7 +948,7 @@
         "pricePerUnitVnd": 45
       }
     ],
-    "imageUrl": "/meals/food_dn_ca_saba_teriyaki_25527fe9.png"
+    "imageUrl": "/meals/food_dn_ca_saba_teriyaki_25527fe9-160w.webp"
   },
   {
     "id": "food_dn_vien_bo_khoai_tay",
@@ -995,7 +995,7 @@
         "pricePerUnitVnd": 100
       }
     ],
-    "imageUrl": "/meals/food_dn_vien_bo_khoai_tay_0344437b.png"
+    "imageUrl": "/meals/food_dn_vien_bo_khoai_tay_0344437b-160w.webp"
   },
   {
     "id": "food_dn_ca_nuc_mam_tac",
@@ -1041,7 +1041,7 @@
         "pricePerUnitVnd": 40
       }
     ],
-    "imageUrl": "/meals/food_dn_ca_nuc_mam_tac_cd943933.png"
+    "imageUrl": "/meals/food_dn_ca_nuc_mam_tac_cd943933-160w.webp"
   },
   {
     "id": "food_dn_ca_basa_gion",
@@ -1088,7 +1088,7 @@
         "pricePerUnitVnd": 80
       }
     ],
-    "imageUrl": "/meals/food_dn_ca_basa_gion_f3f3f9b2.png"
+    "imageUrl": "/meals/food_dn_ca_basa_gion_f3f3f9b2-160w.webp"
   },
   {
     "id": "food_dn_tom_tomyum",
@@ -1135,6 +1135,6 @@
         "pricePerUnitVnd": 30
       }
     ],
-    "imageUrl": "/meals/food_dn_tom_tomyum_cf3e756c.png"
+    "imageUrl": "/meals/food_dn_tom_tomyum_cf3e756c-160w.webp"
   }
 ]

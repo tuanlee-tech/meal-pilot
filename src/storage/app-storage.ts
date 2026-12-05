@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { STORAGE_KEYS } from '../config/constants';
 import { ENV } from '../config/env';
 import { calculateNutritionPlan } from '../core/calculator';
+import { resolvePersistedMealImageUrl } from '../core/meal-image';
 import { generateWeeklyPlan } from '../core/meal-matcher';
 import defaultFoodDb from '../data/food-database.json';
 import type {
@@ -282,7 +283,7 @@ export function loadAppState(adapter: StorageAdapter = browserStorageAdapter): P
         ...day,
         meals: day.meals.map((meal) => ({
           ...meal,
-          imageUrl: meal.imageUrl ?? imageByFoodId.get(meal.foodId),
+          imageUrl: resolvePersistedMealImageUrl(meal.imageUrl, imageByFoodId.get(meal.foodId)),
         })),
       })),
     };

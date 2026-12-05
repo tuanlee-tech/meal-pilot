@@ -12,6 +12,7 @@ import {
   SunMinimalIcon,
   TuneSlidersIcon,
 } from '../../components/ui';
+import { MEAL_IMAGE_CONSTANTS } from '../../config/constants';
 import {
   WIDGET_TAP,
   widgetContainerVariants,
@@ -349,7 +350,12 @@ export function DashboardPage({ isActive = true, onGoToMealPlan }: DashboardPage
             onClick={onGoToMealPlan}
           >
             <div className="fm-upnext-main">
-              <MealThumbnail meal={nextMeal} size={68} viewOnly />
+              <MealThumbnail
+                meal={nextMeal}
+                size={MEAL_IMAGE_CONSTANTS.SPOTLIGHT_THUMB_DISPLAY_SIZE_PX}
+                viewOnly
+                aboveTheFold
+              />
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div className="fm-eyebrow" style={{ letterSpacing: '0.06em' }}>
                   <span>Bữa tiếp theo — {SLOT_SHORT_TIME[nextMeal.slotType]}</span>

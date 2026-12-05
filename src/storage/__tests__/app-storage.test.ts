@@ -54,4 +54,18 @@ describe('app-storage (Zod Schema Versioning)', () => {
 
     warnSpy.mockRestore();
   });
+
+  it('tự động nâng cấp imageUrl .png cũ trong localStorage sang -160w.webp khi loadAppState', () => {
+    const adapter = createMemoryAdapter();
+    const state = createDefaultAppState();
+    state.days[0].meals[0] = {
+      ...state.days[0].meals[0],
+      foodId: 'food_bf_banh_cuon_ga',
+      imageUrl: '/meals/food_bf_banh_cuon_ga_6b654223.png',
+    };
+    saveAppState(state, adapter);
+
+    const loaded = loadAppState(adapter);
+    expect(loaded.days[0].meals[0].imageUrl).toBe('/meals/food_bf_banh_cuon_ga_6b654223-160w.webp');
+  });
 });
