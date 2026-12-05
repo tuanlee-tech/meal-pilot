@@ -6,6 +6,8 @@
 
 **Status:** ready-for-agent
 
+**Model tier:** Mạnh — mở rộng schema trạng thái lưu trữ và xuyên 3 tầng (schema → store → UI thực đơn).
+
 - [ ] Trong tab **Tài khoản** → nhóm **Cài đặt & Đồng bộ** có mục **"Món ăn của tôi"** mở trang quản lý mới (hiển thị trạng thái rỗng nếu chưa có món nào, bật `mediaList` nếu `ListItem` có `subtitle`).
 - [ ] Biểu mẫu tạo **Món của tôi** kiểm tra hợp lệ: tên không rỗng và ≤ 80 ký tự, chọn ≥ 1 **Bữa**, calo từ 50–2000, đạm/tinh bột/béo ≥ 0, gán id tiền tố `custom_`; tính năng mở cho mọi người dùng (không khóa sau **Quyền Pro**).
 - [ ] Lưu danh sách **Món của tôi** trong trường `customFoods` (mặc định `[]` qua `.optional().default([])`, không tăng `SCHEMA_VERSION`); dữ liệu cũ thiếu trường này vẫn tải lên bình thường.

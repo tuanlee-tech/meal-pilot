@@ -6,6 +6,8 @@
 
 **Status:** ready-for-agent
 
+**Model tier:** Vừa — thao tác sửa/xóa trên schema đã có từ custom-foods/01, chạm store và UI.
+
 - [ ] Bấm vào một **Món của tôi** mở lại biểu mẫu đã điền sẵn giá trị hiện tại để chỉnh sửa và lưu cập nhật.
 - [ ] Sửa **Món của tôi** cập nhật dữ liệu trong **Kho món** và chỉ ảnh hưởng đến các lần sinh **Thực đơn tuần** hoặc **Đổi món** tiếp theo (không tự ý ghi đè bữa đang hiển thị trước đó).
 - [ ] Xóa **Món của tôi** luôn có bước xác nhận; sau khi xóa, các **Bữa đã lên** hiện có trong tuần vẫn giữ nguyên bản chụp để không làm vỡ lịch ăn hiện tại.

@@ -29,3 +29,7 @@ Dùng 5 nhãn mặc định: `needs-triage`, `needs-info`, `ready-for-agent`, `r
 ### Domain docs
 
 Single-context: một `GLOSSARY.md` ở gốc repo + ADR trong `docs/adr/`. See `docs/agents/domain.md`.
+
+### Model routing
+
+Mỗi ticket có dòng `Model tier:` (Nhẹ/Vừa/Mạnh), chấm theo skill riêng `model-routing`. Bảng quy đổi hạng → tên model: `docs/agents/model-routing.md`.

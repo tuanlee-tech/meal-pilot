@@ -9,6 +9,13 @@
 - **Engineering (20)**: `ask-matt`, `code-review`, `codebase-design`, `diagnosing-bugs`, `domain-modeling`, `grill-with-docs`, `implement`, `implement-spec`, `improve-codebase-architecture`, `pr`, `prototype`, `research`, `retro`, `setup-matt-pocock-skills`, `tdd`, `to-spec`, `to-tickets`, `triage`, `wayfinder`, `wizard`
 - **Productivity (7)**: `grill-me`, `grilling`, `handoff`, `teach`, `to-questionnaire`, `wait-what`, `writing-for-agents`
 
+## Skill mở rộng riêng (không thuộc upstream)
+
+- `model-routing`: chấm hạng model Nhẹ/Vừa/Mạnh cho phiên chat và ticket. Bảng quy đổi tên model ở `docs/agents/model-routing.md`; ticket nhận dòng `Model tier:` thông qua quy ước trong `issue-tracker.md`, nên không cần sửa skill upstream nào. **Repo mới**: cài 27 skill upstream → copy thư mục `.agents/skills/model-routing/` sang → chạy `/setup-matt-pocock-skills` → gọi `/model-routing` để chạy phần setup (`SETUP.md`).
+- `ios-bento-pwa-architecture`: blueprint UI của dự án.
+
+Khi cập nhật upstream, chỉ ghi đè các thư mục có tên trong danh sách 27 skill ở trên; giữ nguyên hai skill mở rộng này.
+
 ## Cách cập nhật về sau
 
 1. Clone lại repo `https://github.com/mattpocock/skills` vào thư mục tạm.

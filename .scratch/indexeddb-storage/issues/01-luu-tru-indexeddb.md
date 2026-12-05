@@ -6,6 +6,8 @@
 
 **Status:** ready-for-agent
 
+**Model tier:** Mạnh — đổi lưu trữ đồng bộ sang bất đồng bộ, chạm vòng đời khởi động app và cần migration dữ liệu.
+
 - [ ] Tầng lưu trữ cung cấp adapter bất đồng bộ dựa trên `idb-keyval`, tự fallback an toàn về `localStorage`/memory nếu IndexedDB không khả dụng (ví dụ chế độ duyệt riêng tư), và gọi an toàn `navigator.storage?.persist?.()`.
 - [ ] Khi tải dữ liệu lần đầu từ IndexedDB trống, hệ thống tự động đọc dữ liệu hợp lệ từ `localStorage` (nếu có), ghi sang IndexedDB và vẫn giữ lại bản `localStorage` làm lớp dự phòng.
 - [ ] Dữ liệu hỏng JSON hoặc sai schema Zod trong IndexedDB đều được bắt lỗi, ghi cảnh báo và fallback an toàn về trạng thái mặc định.

@@ -6,6 +6,8 @@
 
 **Status:** ready-for-agent
 
+**Model tier:** Vừa — kiểm tra hợp lệ rồi thay toàn bộ trạng thái theo hợp đồng dữ liệu đã chốt trong spec, không đổi schema.
+
 - [ ] Trang **"Sao lưu & Khôi phục"** có nút/input chọn file `.json`; sau khi chọn file sẽ hiển thị hộp thoại xác nhận trước khi ghi đè toàn bộ trạng thái hiện tại.
 - [ ] Nếu người dùng hủy hộp thoại xác nhận, toàn bộ dữ liệu hiện tại giữ nguyên không đổi.
 - [ ] Module thuần đọc **Bản sao lưu** và action **Khôi phục** của store thay thế toàn bộ trạng thái hiện tại bằng dữ liệu hợp lệ, lưu xuống tầng lưu trữ ngay lập tức và hiển thị toast thành công.

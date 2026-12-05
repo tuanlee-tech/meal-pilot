@@ -6,6 +6,8 @@
 
 **Status:** ready-for-agent
 
+**Model tier:** Vừa — tái dùng bộ phân tích link video từ cooking-video/01, chỉ thêm một trường vào form Món của tôi.
+
 - [ ] Biểu mẫu **Món của tôi** có ô nhập tuỳ chọn **"Link video YouTube"**; để trống vẫn lưu món bình thường.
 - [ ] Nếu người dùng nhập chuỗi không phải link YouTube hợp lệ (theo parser chuẩn), biểu mẫu báo lỗi rõ ràng và không cho lưu.
 - [ ] Khi tạo mới hoặc cập nhật link video của **Món của tôi**, trang chi tiết **Bữa đã lên** dùng món đó tra cứu được ngay đường dẫn mới nhất và hiển thị nút **"Xem video hướng dẫn"**.
