@@ -61,20 +61,14 @@ export function extractYouTubeVideoId(rawUrl: string): string | null {
     return isValidYouTubeVideoId(candidate) ? candidate : null;
   }
 
-  const shortsId = extractFirstPathSegment(
-    parsed.pathname,
+  for (const prefix of [
     COOKING_VIDEO_CONSTANTS.YOUTUBE_SHORTS_PREFIX,
-  );
-  if (shortsId) {
-    return isValidYouTubeVideoId(shortsId) ? shortsId : null;
-  }
-
-  const embedId = extractFirstPathSegment(
-    parsed.pathname,
     COOKING_VIDEO_CONSTANTS.YOUTUBE_EMBED_PREFIX,
-  );
-  if (embedId) {
-    return isValidYouTubeVideoId(embedId) ? embedId : null;
+  ]) {
+    const segmentId = extractFirstPathSegment(parsed.pathname, prefix);
+    if (segmentId) {
+      return isValidYouTubeVideoId(segmentId) ? segmentId : null;
+    }
   }
 
   return null;
