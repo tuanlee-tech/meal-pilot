@@ -24,6 +24,14 @@ const LazySheetSyncPage = createLazySubpage(
   },
 );
 
+const LazyBackupRestorePage = createLazySubpage(
+  () => import('./features/wallet/BackupRestorePage'),
+  {
+    pageName: 'backup-restore',
+    title: 'Sao lưu & Khôi phục',
+  },
+);
+
 export const appRoutes = [
   {
     path: '/metrics-history/',
@@ -36,5 +44,9 @@ export const appRoutes = [
   {
     path: '/sheet-sync/',
     component: LazySheetSyncPage,
+  },
+  {
+    path: '/backup-restore/',
+    component: LazyBackupRestorePage,
   },
 ];

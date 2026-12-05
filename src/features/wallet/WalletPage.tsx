@@ -3,6 +3,7 @@ import { BlockTitle, List, ListItem, Toggle } from 'framework7-react';
 import { motion } from 'motion/react';
 import { IsolatedTabPage } from '../../components/layout/IsolatedTabPage';
 import {
+  BackupArchiveIcon,
   CloudSyncIcon,
   GiftShareIcon,
   MoonMinimalIcon,
@@ -213,6 +214,16 @@ function WalletTabContent({ isActive }: { isActive: boolean }) {
           >
             <div slot="media" className="fm-ios-icon-box" style={{ background: '#12b76a' }}>
               <CloudSyncIcon size={16} />
+            </div>
+          </ListItem>
+
+          <ListItem
+            link="/backup-restore/"
+            title="Sao lưu & Khôi phục"
+            after="JSON"
+          >
+            <div slot="media" className="fm-ios-icon-box" style={{ background: '#0a84ff' }}>
+              <BackupArchiveIcon size={16} />
             </div>
           </ListItem>
         </List>

@@ -17,6 +17,7 @@ const VALID_ASSETS = [
   { name: 'MetricsHistoryPage-111.js', size: 8_000 },
   { name: 'MealDetailPage-222.js', size: 7_500 },
   { name: 'SheetSyncPage-333.js', size: 6_500 },
+  { name: 'BackupRestorePage-444.js', size: 6_000 },
 ];
 
 describe('analyzeDistBundle', () => {
@@ -26,7 +27,7 @@ describe('analyzeDistBundle', () => {
     expect(report.entryBytes).toBe(220_000);
     expect(report.startupBytes).toBe(520_000);
     expect(report.entryReductionPct).toBeGreaterThanOrEqual(BUNDLE_BUDGET_CONSTANTS.MIN_REDUCTION_PCT);
-    expect(report.lazyChunks).toHaveLength(3);
+    expect(report.lazyChunks).toHaveLength(4);
   });
 
   it('bao loi khi phat hien font thua, thieu lazy chunk, preload nham hoac vuot nguong', () => {

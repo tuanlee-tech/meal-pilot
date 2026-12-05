@@ -1,0 +1,117 @@
+import React, { useState } from 'react';
+import { Block, BlockTitle } from 'framework7-react';
+import { motion } from 'motion/react';
+import { SubpageHeader, type SubpageRouterLike } from '../../components/layout/LazySubpage';
+import { DownloadFileIcon } from '../../components/ui';
+import { BACKUP_CONSTANTS } from '../../config/constants';
+import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
+import { useBackupRestore } from './useBackupRestore';
+
+interface BackupRestorePageProps {
+  f7router?: SubpageRouterLike;
+}
+
+function triggerBlobDownload(json: string, filename: string): void {
+  const blob = new Blob([json], { type: BACKUP_CONSTANTS.MIME_TYPE });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export function BackupRestorePage({ f7router }: BackupRestorePageProps) {
+  const { createBackup, notifyBackupExported, notifyBackupError } = useBackupRestore();
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportBackup = async () => {
+    setIsExporting(true);
+    try {
+      const { json, filename } = createBackup();
+      const canUseFileShare =
+        typeof File !== 'undefined' &&
+        typeof navigator !== 'undefined' &&
+        typeof navigator.canShare === 'function' &&
+        typeof navigator.share === 'function';
+
+      if (canUseFileShare) {
+        const file = new File([json], filename, { type: BACKUP_CONSTANTS.MIME_TYPE });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: BACKUP_CONSTANTS.SHARE_TITLE,
+          });
+          notifyBackupExported(filename);
+          return;
+        }
+      }
+
+      triggerBlobDownload(json, filename);
+      notifyBackupExported(filename);
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        return;
+      }
+      notifyBackupError(
+        `Không thể xuất bản sao lưu: ${err instanceof Error ? err.message : 'Lỗi không xác định'}`,
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  return (
+    <>
+      <SubpageHeader title="Sao lưu & Khôi phục" f7router={f7router} />
+
+      <motion.div
+        className="fm-page-end"
+        variants={widgetContainerVariants}
+        initial="hidden"
+        animate="visible"
+      >
+        <motion.div variants={widgetItemVariants}>
+          <BlockTitle>Bản sao lưu dữ liệu cục bộ</BlockTitle>
+          <div className="fm-bento-card">
+            <div className="fm-sync-steps">
+              <div className="fm-sync-step">
+                <span className="fm-sync-step-num">1</span>
+                <div>
+                  Xuất toàn bộ <strong>Hồ sơ cơ thể</strong>, lịch sử <strong>Chỉ số cơ thể</strong>,{' '}
+                  <strong>Thực đơn tuần</strong>, <strong>Mục đi chợ</strong>, <strong>Ví điểm</strong> và cấu
+                  hình đồng bộ thành một <strong>Bản sao lưu</strong> JSON duy nhất.
+                </div>
+              </div>
+              <div className="fm-sync-step">
+                <span className="fm-sync-step-num">2</span>
+                <div>
+                  Trên iOS PWA, hệ thống ưu tiên mở bảng chia sẻ để lưu thẳng vào <strong>Tệp (Files)</strong>; trên
+                  trình duyệt desktop sẽ tự động tải file <code>.json</code>.
+                </div>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+
+        <motion.div variants={widgetItemVariants}>
+          <Block style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' }}>
+            <button
+              type="button"
+              className="button button-fill button-round button-large"
+              disabled={isExporting}
+              onClick={() => void handleExportBackup()}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                <DownloadFileIcon size={16} />
+                <span>{isExporting ? 'Đang tạo bản sao lưu...' : 'Xuất bản sao lưu'}</span>
+              </span>
+            </button>
+          </Block>
+        </motion.div>
+      </motion.div>
+    </>
+  );
+}
+
+export default BackupRestorePage;

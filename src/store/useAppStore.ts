@@ -14,6 +14,7 @@ import {
 import type {
   BodyProfileInput,
   CookingStyleFilter,
+  FoodItem,
   GroceryCategory,
   GroceryMode,
 } from '../types/domain';
@@ -25,6 +26,7 @@ export interface ToastMessage {
 }
 
 interface AppStore extends PersistedAppState {
+  customFoods?: FoodItem[];
   toast: ToastMessage | null;
   clearToast: () => void;
   showToast: (text: string, tone?: ToastMessage['tone']) => void;
@@ -56,7 +58,7 @@ interface AppStore extends PersistedAppState {
   resetAllData: () => void;
 }
 
-function extractPersisted(state: AppStore): PersistedAppState {
+export function extractPersistedState(state: AppStore): PersistedAppState {
   return {
     schemaVersion: state.schemaVersion,
     startWeightKg: state.startWeightKg,
@@ -86,13 +88,14 @@ function persistAndSet(
   patch: Partial<AppStore>,
 ): void {
   set(patch);
-  void scheduleSaveAppState(extractPersisted(get()));
+  void scheduleSaveAppState(extractPersistedState(get()));
 }
 
 const initial = loadAppState();
 
 export const useAppStore = create<AppStore>((set, get) => ({
   ...initial,
+  customFoods: [],
   toast: null,
 
   clearToast: () => set({ toast: null }),
@@ -468,7 +471,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   resetAllData: () => {
     const fresh = createDefaultAppState();
-    persistAndSet(set, get, fresh);
+    persistAndSet(set, get, { ...fresh, customFoods: [] });
     get().showToast('Đã khôi phục toàn bộ dữ liệu mặc định', 'info');
   },
 }));

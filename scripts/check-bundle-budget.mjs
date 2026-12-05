@@ -18,6 +18,7 @@ export const BUNDLE_BUDGET_CONSTANTS = Object.freeze({
     'MetricsHistoryPage-',
     'MealDetailPage-',
     'SheetSyncPage-',
+    'BackupRestorePage-',
   ],
 });
 

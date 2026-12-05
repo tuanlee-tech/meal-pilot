@@ -451,3 +451,41 @@ export function ChevronDownIcon({ size = 16, className }: IconProps) {
     </svg>
   );
 }
+
+export function BackupArchiveIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <rect x="4" y="4.5" width="16" height="4.2" rx="1.2" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M5.5 8.7v9.5a1.8 1.8 0 0 0 1.8 1.8h9.4a1.8 1.8 0 0 0 1.8-1.8V8.7" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M9.8 13.5h4.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function DownloadFileIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path d="M12 4.5v10.5M8.2 11.2L12 15l3.8-3.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M5 17.5v1.3A1.7 1.7 0 0 0 6.7 20.5h10.6a1.7 1.7 0 0 0 1.7-1.7v-1.3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function PlayVideoIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M10 8.8l5.5 3.2-5.5 3.2V8.8z" fill="currentColor" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function WifiOffIcon({ size = 22, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path d="M3 3l18 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M8.5 16.5a5 5 0 0 1 7 0M5.2 13a9.5 9.5 0 0 1 4.4-2.4M14.4 10.6a9.5 9.5 0 0 1 4.4 2.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="12" cy="19.5" r="1" fill="currentColor" />
+    </svg>
+  );
+}
