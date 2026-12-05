@@ -47,3 +47,30 @@ button:not(.button) {
   width: 100%;
 }
 
+/* Below-the-fold CSS containment: bỏ qua layout/paint ngoài viewport nhưng giữ chỗ chống CLS */
+.fm-deferred-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 358px auto 260px;
+  padding-bottom: 4px;
+}
+
+.fm-deferred-meal-slot {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 358px auto 176px;
+  margin: -6px;
+  padding: 6px;
+}
+
+.fm-deferred-metric-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 358px auto 64px;
+}
+
+@supports not (content-visibility: auto) {
+  .fm-deferred-section,
+  .fm-deferred-meal-slot,
+  .fm-deferred-metric-row {
+    contain: layout style paint;
+  }
+}
+

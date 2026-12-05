@@ -1,25 +1,23 @@
 import { useMemo, useState } from 'react';
 import { checkProAccess } from '../../core/quota-engine';
 import { GOOGLE_APPS_SCRIPT_TEMPLATE } from '../../storage/app-storage';
-import { useAppStore } from '../../store/useAppStore';
+import { useActiveAppStore, useAppStore } from '../../store/useAppStore';
 
-export function useWalletSync() {
-  const wallet = useAppStore((s) => s.wallet);
-  const earlyBirdFreeMode = useAppStore((s) => s.earlyBirdFreeMode);
-  const gasUrl = useAppStore((s) => s.gasUrl);
-  const profile = useAppStore((s) => s.profile);
-  const metrics = useAppStore((s) => s.metrics);
-  const themeMode = useAppStore((s) => s.themeMode);
-  const osTheme = useAppStore((s) => s.osTheme);
+export function useWalletSync({ isActive = true }: { isActive?: boolean } = {}) {
+  const wallet = useActiveAppStore((s) => s.wallet, isActive);
+  const earlyBirdFreeMode = useActiveAppStore((s) => s.earlyBirdFreeMode, isActive);
+  const gasUrl = useActiveAppStore((s) => s.gasUrl, isActive);
+  const themeMode = useActiveAppStore((s) => s.themeMode, isActive);
+  const osTheme = useActiveAppStore((s) => s.osTheme, isActive);
 
-  const watchAdForPoints = useAppStore((s) => s.watchAdForPoints);
-  const claimReferralBonus = useAppStore((s) => s.claimReferralBonus);
-  const unlockProWithPoints = useAppStore((s) => s.unlockProWithPoints);
-  const toggleEarlyBirdPreview = useAppStore((s) => s.toggleEarlyBirdPreview);
-  const setGasUrl = useAppStore((s) => s.setGasUrl);
-  const setThemeMode = useAppStore((s) => s.setThemeMode);
-  const setOsTheme = useAppStore((s) => s.setOsTheme);
-  const showToast = useAppStore((s) => s.showToast);
+  const watchAdForPoints = useActiveAppStore((s) => s.watchAdForPoints, isActive);
+  const claimReferralBonus = useActiveAppStore((s) => s.claimReferralBonus, isActive);
+  const unlockProWithPoints = useActiveAppStore((s) => s.unlockProWithPoints, isActive);
+  const toggleEarlyBirdPreview = useActiveAppStore((s) => s.toggleEarlyBirdPreview, isActive);
+  const setGasUrl = useActiveAppStore((s) => s.setGasUrl, isActive);
+  const setThemeMode = useActiveAppStore((s) => s.setThemeMode, isActive);
+  const setOsTheme = useActiveAppStore((s) => s.setOsTheme, isActive);
+  const showToast = useActiveAppStore((s) => s.showToast, isActive);
 
   const [isSyncing, setIsSyncing] = useState(false);
 
@@ -32,13 +30,14 @@ export function useWalletSync() {
   );
 
   const pushToGoogleSheet = async () => {
-    if (!gasUrl) {
+    const { gasUrl: latestGasUrl, profile, metrics } = useAppStore.getState();
+    if (!latestGasUrl) {
       showToast('Vui lòng dán URL Apps Script (/exec) trước khi đồng bộ', 'info');
       return;
     }
     setIsSyncing(true);
     try {
-      await fetch(gasUrl, {
+      await fetch(latestGasUrl, {
         method: 'POST',
         mode: 'no-cors',
         headers: { 'Content-Type': 'application/json' },

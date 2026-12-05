@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
+import { UI_TIMING_CONSTANTS } from '../../config/constants';
+import { MOTION_EASE } from '../../config/motion';
 import { DiceSparkIcon } from './ModernIcons';
 
 interface DiceRollButtonProps {
@@ -16,13 +18,14 @@ export function DiceRollButton({
   title = 'Đổi món khác',
   onRoll,
 }: DiceRollButtonProps) {
+  const shouldReduceMotion = useReducedMotion();
   const [rollCount, setRollCount] = useState(0);
   const [isRolling, setIsRolling] = useState(false);
 
   useEffect(() => {
     if (rollCount === 0) return;
     setIsRolling(true);
-    const timer = window.setTimeout(() => setIsRolling(false), 480);
+    const timer = window.setTimeout(() => setIsRolling(false), UI_TIMING_CONSTANTS.DICE_ROLL_RESET_MS);
     return () => window.clearTimeout(timer);
   }, [rollCount]);
 
@@ -32,7 +35,7 @@ export function DiceRollButton({
       aria-label={ariaLabel}
       title={title}
       className={isRolling ? 'fm-dice-pill is-rolling' : 'fm-dice-pill'}
-      whileTap={{ scale: 0.92 }}
+      whileTap={shouldReduceMotion ? undefined : { scale: 0.92 }}
       onClick={(e) => {
         e.stopPropagation();
         setRollCount((prev) => prev + 1);
@@ -42,16 +45,16 @@ export function DiceRollButton({
       <motion.span
         key={rollCount}
         style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-        initial={rollCount > 0 ? { rotate: 0, scale: 1 } : false}
+        initial={rollCount > 0 && !shouldReduceMotion ? { rotate: 0, scale: 1 } : false}
         animate={
-          rollCount > 0
+          rollCount > 0 && !shouldReduceMotion
             ? {
                 rotate: [0, -24, 385, 360],
                 scale: [1, 1.24, 0.9, 1],
               }
             : { rotate: 0, scale: 1 }
         }
-        transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
+        transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.48, ease: MOTION_EASE }}
       >
         <DiceSparkIcon size={14} />
       </motion.span>

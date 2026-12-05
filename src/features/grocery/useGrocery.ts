@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { buildGroceryList } from '../../core/meal-matcher';
-import { useAppStore } from '../../store/useAppStore';
+import { useActiveAppStore } from '../../store/useAppStore';
 import type { GroceryItem } from '../../types/domain';
 
 export interface GroceryViewItem extends GroceryItem {
@@ -22,21 +22,21 @@ function isIngredientPurchasedForDay(
   return false;
 }
 
-export function useGrocery() {
-  const days = useAppStore((s) => s.days);
-  const groceryMode = useAppStore((s) => s.groceryMode);
-  const selectedGroceryDays = useAppStore((s) => s.selectedGroceryDays);
-  const checkedGroceryKeys = useAppStore((s) => s.checkedGroceryKeys);
-  const customPrices = useAppStore((s) => s.customPrices);
-  const manualGroceryItems = useAppStore((s) => s.manualGroceryItems);
+export function useGrocery({ isActive = true }: { isActive?: boolean } = {}) {
+  const days = useActiveAppStore((s) => s.days, isActive);
+  const groceryMode = useActiveAppStore((s) => s.groceryMode, isActive);
+  const selectedGroceryDays = useActiveAppStore((s) => s.selectedGroceryDays, isActive);
+  const checkedGroceryKeys = useActiveAppStore((s) => s.checkedGroceryKeys, isActive);
+  const customPrices = useActiveAppStore((s) => s.customPrices, isActive);
+  const manualGroceryItems = useActiveAppStore((s) => s.manualGroceryItems, isActive);
 
-  const setGroceryMode = useAppStore((s) => s.setGroceryMode);
-  const toggleCustomGroceryDay = useAppStore((s) => s.toggleCustomGroceryDay);
-  const toggleGroceryChecked = useAppStore((s) => s.toggleGroceryChecked);
-  const resetGroceryChecked = useAppStore((s) => s.resetGroceryChecked);
-  const setCustomIngredientPrice = useAppStore((s) => s.setCustomIngredientPrice);
-  const addManualGroceryItem = useAppStore((s) => s.addManualGroceryItem);
-  const toggleManualGroceryChecked = useAppStore((s) => s.toggleManualGroceryChecked);
+  const setGroceryMode = useActiveAppStore((s) => s.setGroceryMode, isActive);
+  const toggleCustomGroceryDay = useActiveAppStore((s) => s.toggleCustomGroceryDay, isActive);
+  const toggleGroceryChecked = useActiveAppStore((s) => s.toggleGroceryChecked, isActive);
+  const resetGroceryChecked = useActiveAppStore((s) => s.resetGroceryChecked, isActive);
+  const setCustomIngredientPrice = useActiveAppStore((s) => s.setCustomIngredientPrice, isActive);
+  const addManualGroceryItem = useActiveAppStore((s) => s.addManualGroceryItem, isActive);
+  const toggleManualGroceryChecked = useActiveAppStore((s) => s.toggleManualGroceryChecked, isActive);
 
   const [editingItem, setEditingItem] = useState<GroceryItem | null>(null);
   const [batchFilter, setBatchFilter] = useState<'all' | '1' | '2'>('all');

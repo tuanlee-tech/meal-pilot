@@ -4,6 +4,7 @@ import type { BodyProfileInput } from '../../types/domain';
 import {
   calculateNutritionPlan,
   calculateWeightMilestones,
+  clampUnitRatio,
   recalculateOnMilestoneCheck,
 } from '../calculator';
 
@@ -150,5 +151,20 @@ describe('calculator (TC-01 .. TC-05)', () => {
     expect(malePlan.bmi).toBe(25.4);
     expect(femalePlan.clampedBodyFatPct).toBeGreaterThan(malePlan.clampedBodyFatPct);
     expect(femalePlan.tdee).toBeLessThan(malePlan.tdee);
+  });
+});
+
+describe('clampUnitRatio', () => {
+  it('returns 0 for non-positive or non-finite total', () => {
+    expect(clampUnitRatio(50, 0)).toBe(0);
+    expect(clampUnitRatio(50, -3)).toBe(0);
+    expect(clampUnitRatio(50, NaN)).toBe(0);
+    expect(clampUnitRatio(50, Infinity)).toBe(0);
+  });
+
+  it('clamps ratio into [0, 1]', () => {
+    expect(clampUnitRatio(30, 100)).toBe(0.3);
+    expect(clampUnitRatio(150, 100)).toBe(1);
+    expect(clampUnitRatio(-10, 100)).toBe(0);
   });
 });

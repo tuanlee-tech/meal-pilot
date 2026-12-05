@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useAppStore } from '../../store/useAppStore';
+import { useActiveAppStore } from '../../store/useAppStore';
 
 function normalizeSearchText(value: string): string {
   return value
@@ -10,21 +10,21 @@ function normalizeSearchText(value: string): string {
     .toLowerCase();
 }
 
-export function useMealPlan() {
-  const days = useAppStore((s) => s.days);
-  const activeDayIndex = useAppStore((s) => s.activeDayIndex);
-  const cookingStyle = useAppStore((s) => s.cookingStyle);
-  const excludedFoodIds = useAppStore((s) => s.excludedFoodIds);
-  const emptyPoolMissingMeal = useAppStore((s) => s.emptyPoolMissingMeal);
+export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
+  const days = useActiveAppStore((s) => s.days, isActive);
+  const activeDayIndex = useActiveAppStore((s) => s.activeDayIndex, isActive);
+  const cookingStyle = useActiveAppStore((s) => s.cookingStyle, isActive);
+  const excludedFoodIds = useActiveAppStore((s) => s.excludedFoodIds, isActive);
+  const emptyPoolMissingMeal = useActiveAppStore((s) => s.emptyPoolMissingMeal, isActive);
 
-  const setActiveDayIndex = useAppStore((s) => s.setActiveDayIndex);
-  const setCookingStyle = useAppStore((s) => s.setCookingStyle);
-  const regenerateMealPlan = useAppStore((s) => s.regenerateMealPlan);
-  const rerollMeal = useAppStore((s) => s.rerollMeal);
-  const swapMealsInDay = useAppStore((s) => s.swapMealsInDay);
-  const toggleMealEaten = useAppStore((s) => s.toggleMealEaten);
-  const excludeFoodItem = useAppStore((s) => s.excludeFoodItem);
-  const restoreDefaultFoodPool = useAppStore((s) => s.restoreDefaultFoodPool);
+  const setActiveDayIndex = useActiveAppStore((s) => s.setActiveDayIndex, isActive);
+  const setCookingStyle = useActiveAppStore((s) => s.setCookingStyle, isActive);
+  const regenerateMealPlan = useActiveAppStore((s) => s.regenerateMealPlan, isActive);
+  const rerollMeal = useActiveAppStore((s) => s.rerollMeal, isActive);
+  const swapMealsInDay = useActiveAppStore((s) => s.swapMealsInDay, isActive);
+  const toggleMealEaten = useActiveAppStore((s) => s.toggleMealEaten, isActive);
+  const excludeFoodItem = useActiveAppStore((s) => s.excludeFoodItem, isActive);
+  const restoreDefaultFoodPool = useActiveAppStore((s) => s.restoreDefaultFoodPool, isActive);
 
   const [swapSourceIndex, setSwapSourceIndex] = useState<number | null>(null);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);

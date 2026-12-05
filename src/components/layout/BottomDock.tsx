@@ -27,7 +27,7 @@ const DOCK_TABS: ReadonlyArray<{
 ];
 
 /** Thanh điều hướng nổi 4 tab phía đáy ứng dụng với pill trượt Framer Motion. */
-export function BottomDock({ activeTab, onSelect }: BottomDockProps) {
+export const BottomDock = React.memo(function BottomDock({ activeTab, onSelect }: BottomDockProps) {
   return (
     <nav className="fm-dock" aria-label="Điều hướng chính">
       {DOCK_TABS.map((t) => {
@@ -59,4 +59,4 @@ export function BottomDock({ activeTab, onSelect }: BottomDockProps) {
       })}
     </nav>
   );
-}
+});

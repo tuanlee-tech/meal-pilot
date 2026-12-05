@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { STORAGE_KEYS } from '../config/constants';
+import { PERSISTENCE_CONSTANTS, STORAGE_KEYS } from '../config/constants';
 import { ENV } from '../config/env';
 import { calculateNutritionPlan } from '../core/calculator';
 import { resolvePersistedMealImageUrl } from '../core/meal-image';
@@ -298,6 +298,122 @@ export function saveAppState(
   adapter: StorageAdapter = browserStorageAdapter,
 ): void {
   adapter.setItem(STORAGE_KEYS.APP_STATE_V1, JSON.stringify(state));
+}
+
+export interface MainThreadYieldHost {
+  scheduler?: {
+    yield?: () => Promise<void>;
+  };
+  setTimeout?: (callback: () => void, ms?: number) => unknown;
+  clearTimeout?: (handle: unknown) => void;
+}
+
+export interface DeferredStatePersister {
+  scheduleSave: (state: PersistedAppState) => Promise<void>;
+  flushNow: () => void;
+  hasPendingSave: () => boolean;
+}
+
+/**
+ * Nhường luồng chính qua `scheduler.yield()` nếu trình duyệt hỗ trợ, fallback về `setTimeout(..., 0)`.
+ */
+export function yieldToMainThread(
+  host: MainThreadYieldHost = globalThis as unknown as MainThreadYieldHost,
+  onTimerHandle?: (handle: unknown) => void,
+): Promise<void> {
+  const yieldFn = host.scheduler?.yield;
+  if (typeof yieldFn === 'function') {
+    return yieldFn.call(host.scheduler);
+  }
+  const setTimeoutFn = host.setTimeout ?? ((cb: () => void, ms?: number) => globalThis.setTimeout(cb, ms));
+  return new Promise<void>((resolve) => {
+    const handle = setTimeoutFn(() => resolve(), PERSISTENCE_CONSTANTS.FALLBACK_YIELD_DELAY_MS);
+    onTimerHandle?.(handle);
+  });
+}
+
+/**
+ * Tạo bộ lập lịch ghi trạng thái không chặn luồng (INP), tự gộp nhiều cập nhật liên tiếp
+ * và hỗ trợ xả đồng bộ tức thì khi ẩn trang hoặc đóng phiên.
+ */
+export function createDeferredStatePersister(options?: {
+  adapter?: StorageAdapter;
+  host?: MainThreadYieldHost;
+}): DeferredStatePersister {
+  const adapter = options?.adapter ?? browserStorageAdapter;
+  const host = options?.host ?? (globalThis as unknown as MainThreadYieldHost);
+
+  let pendingState: PersistedAppState | null = null;
+  let generation = 0;
+  let pendingTimerHandle: unknown = null;
+
+  const cancelPendingTimer = () => {
+    if (pendingTimerHandle !== null) {
+      const clearTimeoutFn = host.clearTimeout ?? ((id: unknown) => globalThis.clearTimeout(id as ReturnType<typeof setTimeout>));
+      clearTimeoutFn(pendingTimerHandle);
+      pendingTimerHandle = null;
+    }
+  };
+
+  const flushNow = () => {
+    cancelPendingTimer();
+    generation += 1;
+    if (!pendingState) return;
+    const snapshot = pendingState;
+    pendingState = null;
+    saveAppState(snapshot, adapter);
+  };
+
+  const scheduleSave = async (state: PersistedAppState): Promise<void> => {
+    cancelPendingTimer();
+    pendingState = state;
+    generation += 1;
+    const targetGeneration = generation;
+
+    await yieldToMainThread(host, (handle) => {
+      if (generation === targetGeneration) {
+        pendingTimerHandle = handle;
+      }
+    });
+
+    if (targetGeneration !== generation || !pendingState) {
+      return;
+    }
+
+    pendingTimerHandle = null;
+    const snapshot = pendingState;
+    pendingState = null;
+    saveAppState(snapshot, adapter);
+  };
+
+  const hasPendingSave = () => pendingState !== null;
+
+  return {
+    scheduleSave,
+    flushNow,
+    hasPendingSave,
+  };
+}
+
+const defaultStatePersister = createDeferredStatePersister();
+
+export function scheduleSaveAppState(state: PersistedAppState): Promise<void> {
+  return defaultStatePersister.scheduleSave(state);
+}
+
+export function flushPendingAppState(): void {
+  defaultStatePersister.flushNow();
+}
+
+if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      flushPendingAppState();
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    flushPendingAppState();
+  });
 }
 
 export const GOOGLE_APPS_SCRIPT_TEMPLATE = `/**

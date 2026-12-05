@@ -1,6 +1,7 @@
 /* Meal plan (Thực đơn) */
 .fm-search-wrap {
   padding: 0 16px 6px;
+  transform-origin: top center;
 }
 
 .fm-search-box {
@@ -95,6 +96,7 @@ button.fm-day-picker-bar,
 .fm-day-grid-drawer {
   overflow: hidden;
   padding-top: 8px;
+  transform-origin: top center;
 }
 
 .fm-day-grid {

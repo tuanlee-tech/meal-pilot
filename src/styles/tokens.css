@@ -84,3 +84,14 @@ html.dark {
   --fm-dock-active-ink: #0b0d10;
 }
 
+@media (max-width: 520px) {
+  :root {
+    --fm-topbar-bg: rgba(246, 245, 241, 0.96);
+  }
+
+  .dark,
+  html.dark {
+    --fm-topbar-bg: rgba(11, 13, 16, 0.95);
+  }
+}
+

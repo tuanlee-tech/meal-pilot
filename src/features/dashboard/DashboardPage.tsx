@@ -1,6 +1,7 @@
 import React from 'react';
-import { f7, Page } from 'framework7-react';
+import { f7 } from 'framework7-react';
 import { motion } from 'motion/react';
+import { IsolatedTabPage } from '../../components/layout/IsolatedTabPage';
 import {
   ArrowUpRightIcon,
   CheckPopIcon,
@@ -14,11 +15,12 @@ import {
 } from '../../components/ui';
 import { MEAL_IMAGE_CONSTANTS } from '../../config/constants';
 import {
+  PROGRESS_SPRING_TRANSITION,
   WIDGET_TAP,
   widgetContainerVariants,
   widgetItemVariants,
 } from '../../config/motion';
-import { useAppStore } from '../../store/useAppStore';
+import { clampUnitRatio } from '../../core/calculator';
 import type { MealSlotType } from '../../types/domain';
 import { MealThumbnail } from '../meal-plan/MealThumbnail';
 import { MetricSheetModal } from './MetricSheetModal';
@@ -38,10 +40,20 @@ const SLOT_SHORT_TIME: Record<MealSlotType, string> = {
 };
 
 export function DashboardPage({ isActive = true, onGoToMealPlan }: DashboardPageProps) {
-  const themeMode = useAppStore((s) => s.themeMode);
-  const setThemeMode = useAppStore((s) => s.setThemeMode);
-  const toggleMealEaten = useAppStore((s) => s.toggleMealEaten);
+  return (
+    <IsolatedTabPage pageName="dashboard" isActive={isActive}>
+      {(active) => <DashboardTabContent isActive={active} onGoToMealPlan={onGoToMealPlan} />}
+    </IsolatedTabPage>
+  );
+}
 
+function DashboardTabContent({
+  isActive,
+  onGoToMealPlan,
+}: {
+  isActive: boolean;
+  onGoToMealPlan: () => void;
+}) {
   const {
     startWeightKg,
     targetWeightKg,
@@ -52,20 +64,24 @@ export function DashboardPage({ isActive = true, onGoToMealPlan }: DashboardPage
     weightDelta,
     activeDay,
     eatenStats,
+    themeMode,
+    setThemeMode,
+    toggleMealEaten,
     profileSheetOpen,
     setProfileSheetOpen,
     metricSheetOpen,
     setMetricSheetOpen,
     updateProfileAndRecalculate,
     addBodyMetric,
-  } = useDashboard();
+  } = useDashboard({ isActive });
 
   const remainingCalories = Math.max(0, plan.targetCalories - eatenStats.calories);
-  const calRatio = Math.min(1, eatenStats.calories / Math.max(1, plan.targetCalories));
+  const calRatio = clampUnitRatio(eatenStats.calories, plan.targetCalories);
   const calPct = Math.round(calRatio * 100);
-  const proPct = Math.min(100, Math.round((eatenStats.protein / Math.max(1, plan.proteinGrams)) * 100));
-  const carbPct = Math.min(100, Math.round((eatenStats.carbs / Math.max(1, plan.carbsGrams)) * 100));
-  const fatPct = Math.min(100, Math.round((eatenStats.fat / Math.max(1, plan.fatGrams)) * 100));
+  const proRatio = clampUnitRatio(eatenStats.protein, plan.proteinGrams);
+  const proPct = Math.round(proRatio * 100);
+  const carbRatio = clampUnitRatio(eatenStats.carbs, plan.carbsGrams);
+  const fatRatio = clampUnitRatio(eatenStats.fat, plan.fatGrams);
 
   const ringRadius = 56;
   const ringCircumference = 2 * Math.PI * ringRadius;
@@ -87,7 +103,7 @@ export function DashboardPage({ isActive = true, onGoToMealPlan }: DashboardPage
   };
 
   return (
-    <Page name="dashboard" noNavbar>
+    <>
       <header className="fm-topbar">
         <div>
           <div className="fm-eyebrow">
@@ -125,7 +141,7 @@ export function DashboardPage({ isActive = true, onGoToMealPlan }: DashboardPage
         className="fm-page-end"
         variants={widgetContainerVariants}
         initial="hidden"
-        animate={isActive ? 'visible' : 'hidden'}
+        animate="visible"
       >
         {/* TẦNG 1: ASYMMETRIC BENTO 60 / 40 (HERO CALO TRÁI + 2 TILE PHẢI) */}
         <section className="fm-bento-hero-grid">
@@ -259,10 +275,10 @@ export function DashboardPage({ isActive = true, onGoToMealPlan }: DashboardPage
               <div className="fm-macro-track" style={{ height: '7px', marginTop: 0 }}>
                 <motion.div
                   className="fm-macro-fill"
-                  style={{ background: '#2e90fa' }}
-                  initial={{ width: 0 }}
-                  animate={{ width: `${proPct}%` }}
-                  transition={{ type: 'spring', stiffness: 160, damping: 24 }}
+                  style={{ background: '#2e90fa', transform: `scaleX(${proRatio})` }}
+                  initial={false}
+                  animate={{ scaleX: proRatio }}
+                  transition={PROGRESS_SPRING_TRANSITION}
                 />
               </div>
             </div>
@@ -285,10 +301,10 @@ export function DashboardPage({ isActive = true, onGoToMealPlan }: DashboardPage
                 <div className="fm-macro-track" style={{ marginTop: 0 }}>
                   <motion.div
                     className="fm-macro-fill"
-                    style={{ background: '#12b76a' }}
-                    initial={{ width: 0 }}
-                    animate={{ width: `${carbPct}%` }}
-                    transition={{ type: 'spring', stiffness: 160, damping: 24, delay: 0.04 }}
+                    style={{ background: '#12b76a', transform: `scaleX(${carbRatio})` }}
+                    initial={false}
+                    animate={{ scaleX: carbRatio }}
+                    transition={{ ...PROGRESS_SPRING_TRANSITION, delay: 0.04 }}
                   />
                 </div>
               </div>
@@ -307,10 +323,10 @@ export function DashboardPage({ isActive = true, onGoToMealPlan }: DashboardPage
                 <div className="fm-macro-track" style={{ marginTop: 0 }}>
                   <motion.div
                     className="fm-macro-fill"
-                    style={{ background: '#f79009' }}
-                    initial={{ width: 0 }}
-                    animate={{ width: `${fatPct}%` }}
-                    transition={{ type: 'spring', stiffness: 160, damping: 24, delay: 0.08 }}
+                    style={{ background: '#f79009', transform: `scaleX(${fatRatio})` }}
+                    initial={false}
+                    animate={{ scaleX: fatRatio }}
+                    transition={{ ...PROGRESS_SPRING_TRANSITION, delay: 0.08 }}
                   />
                 </div>
               </div>
@@ -469,6 +485,6 @@ export function DashboardPage({ isActive = true, onGoToMealPlan }: DashboardPage
         latestMetricDate={latestMetric?.date}
         onAddMetric={addBodyMetric}
       />
-    </Page>
+    </>
   );
 }

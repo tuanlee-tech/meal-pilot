@@ -3,6 +3,7 @@ import { BlockTitle } from 'framework7-react';
 import { motion } from 'motion/react';
 import { SubpageHeader, type SubpageRouterLike } from '../../components/layout/LazySubpage';
 import { PlusTinyIcon, TrashIcon } from '../../components/ui';
+import { LAYOUT_PERF_CONSTANTS } from '../../config/constants';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
 import { MetricSheetModal } from './MetricSheetModal';
 import { useDashboard } from './useDashboard';
@@ -60,8 +61,15 @@ export function MetricsHistoryPage({ f7router }: MetricsHistoryPageProps) {
         <motion.div variants={widgetItemVariants}>
           <BlockTitle>Các lần đo gần đây</BlockTitle>
           <div className="fm-grocery-card">
-            {[...metrics].reverse().map((m) => (
-              <div key={m.id} className="fm-metric-row">
+            {[...metrics].reverse().map((m, rowIdx) => (
+              <div
+                key={m.id}
+                className={
+                  rowIdx >= LAYOUT_PERF_CONSTANTS.METRICS_DEFERRED_ROW_START_INDEX
+                    ? 'fm-metric-row fm-deferred-metric-row'
+                    : 'fm-metric-row'
+                }
+              >
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
                     <span className="tabular-nums" style={{ fontSize: '15.5px', fontWeight: 700 }}>

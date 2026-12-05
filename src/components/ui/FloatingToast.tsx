@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import type { ToastMessage } from '../../store/useAppStore';
+import { UI_TIMING_CONSTANTS } from '../../config/constants';
+import { useAppStore, type ToastMessage } from '../../store/useAppStore';
 
 interface FloatingToastProps {
   toast: ToastMessage | null;
@@ -35,4 +36,18 @@ export function FloatingToast({ toast }: FloatingToastProps) {
       </AnimatePresence>
     </div>
   );
+}
+
+/** Vùng đăng ký toast độc lập để thay đổi toast không làm re-render toàn bộ App shell. */
+export function FloatingToastHost() {
+  const toast = useAppStore((s) => s.toast);
+  const clearToast = useAppStore((s) => s.clearToast);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => clearToast(), UI_TIMING_CONSTANTS.TOAST_AUTO_DISMISS_MS);
+    return () => window.clearTimeout(timer);
+  }, [toast, clearToast]);
+
+  return <FloatingToast toast={toast} />;
 }

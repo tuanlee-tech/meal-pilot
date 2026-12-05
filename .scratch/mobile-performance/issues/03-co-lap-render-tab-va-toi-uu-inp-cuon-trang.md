@@ -4,7 +4,7 @@
 
 **Blocked by:** mobile-performance/issues/02-thu-gon-bundle-khoi-dong-va-tach-chunk-trang-con.md
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Ngăn các tab không hoạt động tính toán lại dữ liệu dẫn xuất nặng và re-render toàn bộ cây giao diện khi người dùng thao tác ở tab đang mở.
 - [ ] Loại bỏ việc chạy lại chuỗi animation stagger `hidden <-> visible` trên toàn bộ thẻ mỗi lần chuyển đổi qua lại giữa 4 tab chính.

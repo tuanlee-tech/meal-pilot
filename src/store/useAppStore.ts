@@ -1,3 +1,4 @@
+import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { ERROR_CODES } from '../config/constants';
 import { calculateNutritionPlan, recalculateOnMilestoneCheck } from '../core/calculator';
@@ -6,7 +7,7 @@ import { checkProAccess, redeemProUnlock, rewardAdWatch, rewardReferral } from '
 import {
   createDefaultAppState,
   loadAppState,
-  saveAppState,
+  scheduleSaveAppState,
   type BodyMetricEntry,
   type PersistedAppState,
 } from '../storage/app-storage';
@@ -85,7 +86,7 @@ function persistAndSet(
   patch: Partial<AppStore>,
 ): void {
   set(patch);
-  saveAppState(extractPersisted(get()));
+  void scheduleSaveAppState(extractPersisted(get()));
 }
 
 const initial = loadAppState();
@@ -471,3 +472,33 @@ export const useAppStore = create<AppStore>((set, get) => ({
     get().showToast('Đã khôi phục toàn bộ dữ liệu mặc định', 'info');
   },
 }));
+
+const noopUnsubscribe = () => {};
+const noopSubscribe = () => noopUnsubscribe;
+
+/**
+ * Selector chỉ đăng ký cập nhật store khi tab/màn hình đang hoạt động (`isActive = true`).
+ * Khi ẩn, giữ nguyên snapshot cuối cùng để tránh tính toán lại và re-render thừa.
+ */
+export function useActiveAppStore<T>(
+  selector: (state: AppStore) => T,
+  isActive = true,
+): T {
+  const cacheRef = useRef<{ initialized: boolean; value: T }>({
+    initialized: false,
+    value: undefined as T,
+  });
+
+  const subscribe = isActive ? useAppStore.subscribe : noopSubscribe;
+
+  const getSnapshot = useCallback(() => {
+    if (!isActive && cacheRef.current.initialized) {
+      return cacheRef.current.value;
+    }
+    const nextValue = selector(useAppStore.getState());
+    cacheRef.current = { initialized: true, value: nextValue };
+    return nextValue;
+  }, [isActive, selector]);
+
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}

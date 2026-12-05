@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { BlockTitle, Page } from 'framework7-react';
+import { BlockTitle } from 'framework7-react';
 import { motion } from 'motion/react';
+import { IsolatedTabPage } from '../../components/layout/IsolatedTabPage';
 import {
   CheckPopIcon,
   EditPenIcon,
@@ -8,7 +9,13 @@ import {
   RefreshIcon,
 } from '../../components/ui/ModernIcons';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
-import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
+import { LAYOUT_PERF_CONSTANTS } from '../../config/constants';
+import {
+  PROGRESS_SPRING_TRANSITION,
+  widgetContainerVariants,
+  widgetItemVariants,
+} from '../../config/motion';
+import { clampUnitRatio } from '../../core/calculator';
 import type { GroceryCategory, GroceryItem, GroceryMode } from '../../types/domain';
 import { AddGrocerySheetModal } from './AddGrocerySheetModal';
 import { PriceSheetModal } from './PriceSheetModal';
@@ -71,6 +78,14 @@ function formatQuantitySubtitle(item: GroceryItem, splitMode: boolean): string {
 }
 
 export function GroceryPage({ isActive = true }: { isActive?: boolean }) {
+  return (
+    <IsolatedTabPage pageName="grocery" isActive={isActive}>
+      {(active) => <GroceryTabContent isActive={active} />}
+    </IsolatedTabPage>
+  );
+}
+
+function GroceryTabContent({ isActive }: { isActive: boolean }) {
   const {
     items,
     manualGroceryItems,
@@ -88,14 +103,21 @@ export function GroceryPage({ isActive = true }: { isActive?: boolean }) {
     setCustomIngredientPrice,
     addManualGroceryItem,
     toggleManualGroceryChecked,
-  } = useGrocery();
+  } = useGrocery({ isActive });
 
   const [addSheetOpen, setAddSheetOpen] = useState(false);
   const categories = Object.keys(CATEGORY_LABELS) as GroceryCategory[];
-  const progressPct = Math.round(stats.progress * 100);
+  const progressRatio = clampUnitRatio(stats.progress, 1);
+  const renderedCategories = categories
+    .map((cat) => ({
+      cat,
+      catItems: items.filter((i) => i.groceryCategory === cat),
+      catManual: manualGroceryItems.filter((m) => m.category === cat),
+    }))
+    .filter((group) => group.catItems.length > 0 || group.catManual.length > 0);
 
   return (
-    <Page name="grocery" noNavbar>
+    <>
       <header className="fm-topbar">
         <div>
           <div className="fm-eyebrow">
@@ -174,7 +196,7 @@ export function GroceryPage({ isActive = true }: { isActive?: boolean }) {
         className="fm-page-end"
         variants={widgetContainerVariants}
         initial="hidden"
-        animate={isActive ? 'visible' : 'hidden'}
+        animate="visible"
       >
         {/* Bento Dự toán chi phí */}
         <motion.div className="fm-bento-card" variants={widgetItemVariants}>
@@ -204,10 +226,10 @@ export function GroceryPage({ isActive = true }: { isActive?: boolean }) {
           <div className="fm-macro-track" style={{ marginTop: '14px' }}>
             <motion.div
               className="fm-macro-fill"
-              style={{ background: 'var(--f7-theme-color)' }}
-              initial={{ width: 0 }}
-              animate={{ width: `${progressPct}%` }}
-              transition={{ type: 'spring', stiffness: 180, damping: 24 }}
+              style={{ background: 'var(--f7-theme-color)', transform: `scaleX(${progressRatio})` }}
+              initial={false}
+              animate={{ scaleX: progressRatio }}
+              transition={PROGRESS_SPRING_TRANSITION}
             />
           </div>
           <div style={{ marginTop: '8px', fontSize: '11.5px', color: 'var(--fm-text-muted)' }}>
@@ -232,13 +254,16 @@ export function GroceryPage({ isActive = true }: { isActive?: boolean }) {
           </motion.div>
         )}
 
-        {categories.map((cat) => {
-          const catItems = items.filter((i) => i.groceryCategory === cat);
-          const catManual = manualGroceryItems.filter((m) => m.category === cat);
-          if (catItems.length === 0 && catManual.length === 0) return null;
+        {renderedCategories.map(({ cat, catItems, catManual }, renderedCategoryIdx) => {
+          const isDeferredSection =
+            renderedCategoryIdx >= LAYOUT_PERF_CONSTANTS.GROCERY_DEFERRED_CATEGORY_START_INDEX;
 
           return (
-            <motion.div key={cat} variants={widgetItemVariants}>
+            <motion.div
+              key={cat}
+              variants={widgetItemVariants}
+              className={isDeferredSection ? 'fm-deferred-section' : undefined}
+            >
               <BlockTitle style={{ marginTop: '14px', marginBottom: '6px' }}>
                 {CATEGORY_LABELS[cat]}
               </BlockTitle>
@@ -310,7 +335,7 @@ export function GroceryPage({ isActive = true }: { isActive?: boolean }) {
                               <div className="fm-grocery-partial-track">
                                 <div
                                   className="fm-grocery-partial-fill"
-                                  style={{ width: `${partialPct}%` }}
+                                  style={{ transform: `scaleX(${clampUnitRatio(item.completionRatio, 1)})` }}
                                 />
                               </div>
                             </div>
@@ -352,6 +377,6 @@ export function GroceryPage({ isActive = true }: { isActive?: boolean }) {
         onClose={() => setAddSheetOpen(false)}
         onAdd={addManualGroceryItem}
       />
-    </Page>
+    </>
   );
 }

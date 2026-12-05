@@ -16,6 +16,16 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
+ * Chuẩn hóa tỷ lệ [0, 1] an toàn cho thanh tiến độ khi tổng <= 0 hoặc không hữu hạn.
+ */
+export function clampUnitRatio(value: number, total: number): number {
+  if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(value)) {
+    return 0;
+  }
+  return clamp(value / total, 0, 1);
+}
+
+/**
  * Ước tính tỷ lệ mỡ cơ thể (%) theo công thức Deurenberg dựa trên BMI, tuổi và giới tính
  * khi người dùng chưa đo trực tiếp Body Fat.
  */

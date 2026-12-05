@@ -60,6 +60,23 @@
   -webkit-backdrop-filter: saturate(190%) blur(24px);
   border: 1px solid var(--fm-dock-border);
   box-shadow: var(--fm-dock-shadow);
+  transform: translateZ(0);
+}
+
+@media (max-width: 520px) {
+  .fm-dock {
+    backdrop-filter: saturate(140%) blur(10px);
+    -webkit-backdrop-filter: saturate(140%) blur(10px);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .fm-dock,
+  .fm-topbar,
+  .fm-subpage-bar {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 .fm-dock-btn {

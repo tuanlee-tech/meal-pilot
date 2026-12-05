@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { App as F7App, f7, View, Views } from 'framework7-react';
 import { MotionConfig } from 'motion/react';
 import { BottomDock, type TabKey } from './components/layout/BottomDock';
-import { FeatureErrorBoundary, FloatingToast } from './components/ui';
+import { FeatureErrorBoundary, FloatingToastHost } from './components/ui';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { GroceryPage } from './features/grocery/GroceryPage';
 import { MealPlanPage } from './features/meal-plan/MealPlanPage';
@@ -12,8 +12,6 @@ import { useAppStore } from './store/useAppStore';
 
 export function App() {
   const themeMode = useAppStore((s) => s.themeMode);
-  const toast = useAppStore((s) => s.toast);
-  const clearToast = useAppStore((s) => s.clearToast);
   const isDark = themeMode === 'dark';
 
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
@@ -27,20 +25,18 @@ export function App() {
     }
   }, [isDark]);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => clearToast(), 2500);
-    return () => window.clearTimeout(timer);
-  }, [toast, clearToast]);
-
-  const switchToTab = (key: TabKey, href: string) => {
+  const switchToTab = useCallback((key: TabKey, href: string) => {
     setActiveTab(key);
     try {
       f7?.tab?.show(href);
     } catch {
       // Fallback an toàn trong test jsdom
     }
-  };
+  }, []);
+
+  const handleGoToMealPlan = useCallback(() => {
+    switchToTab('mealplan', '#view-mealplan');
+  }, [switchToTab]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -58,7 +54,7 @@ export function App() {
             <FeatureErrorBoundary featureName="Hôm nay">
               <DashboardPage
                 isActive={activeTab === 'dashboard'}
-                onGoToMealPlan={() => switchToTab('mealplan', '#view-mealplan')}
+                onGoToMealPlan={handleGoToMealPlan}
               />
             </FeatureErrorBoundary>
           </View>
@@ -100,7 +96,7 @@ export function App() {
           </View>
         </Views>
 
-        <FloatingToast toast={toast} />
+        <FloatingToastHost />
         <BottomDock activeTab={activeTab} onSelect={switchToTab} />
       </F7App>
     </MotionConfig>

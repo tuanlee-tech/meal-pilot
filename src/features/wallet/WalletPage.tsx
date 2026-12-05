@@ -1,6 +1,7 @@
 import React from 'react';
-import { BlockTitle, List, ListItem, Page, Toggle } from 'framework7-react';
+import { BlockTitle, List, ListItem, Toggle } from 'framework7-react';
 import { motion } from 'motion/react';
+import { IsolatedTabPage } from '../../components/layout/IsolatedTabPage';
 import {
   CloudSyncIcon,
   GiftShareIcon,
@@ -10,10 +11,12 @@ import {
 } from '../../components/ui';
 import { QUOTA_CONSTANTS } from '../../config/constants';
 import {
+  PROGRESS_SPRING_TRANSITION,
   WIDGET_TAP,
   widgetContainerVariants,
   widgetItemVariants,
 } from '../../config/motion';
+import { clampUnitRatio } from '../../core/calculator';
 import { useWalletSync } from './useWalletSync';
 
 const SOURCE_LABELS = {
@@ -24,6 +27,14 @@ const SOURCE_LABELS = {
 } as const;
 
 export function WalletPage({ isActive = true }: { isActive?: boolean }) {
+  return (
+    <IsolatedTabPage pageName="wallet" isActive={isActive}>
+      {(active) => <WalletTabContent isActive={active} />}
+    </IsolatedTabPage>
+  );
+}
+
+function WalletTabContent({ isActive }: { isActive: boolean }) {
   const {
     wallet,
     accessStatus,
@@ -35,15 +46,15 @@ export function WalletPage({ isActive = true }: { isActive?: boolean }) {
     unlockProWithPoints,
     toggleEarlyBirdPreview,
     setThemeMode,
-  } = useWalletSync();
+  } = useWalletSync({ isActive });
 
-  const pointsPct = Math.min(
-    100,
-    Math.round((wallet.pointsBalance / QUOTA_CONSTANTS.PRO_UNLOCK_COST_POINTS) * 100),
+  const pointsRatio = clampUnitRatio(
+    wallet.pointsBalance,
+    QUOTA_CONSTANTS.PRO_UNLOCK_COST_POINTS,
   );
 
   return (
-    <Page name="wallet" noNavbar>
+    <>
       <header className="fm-topbar">
         <div>
           <div className="fm-eyebrow">
@@ -58,7 +69,7 @@ export function WalletPage({ isActive = true }: { isActive?: boolean }) {
         className="fm-page-end"
         variants={widgetContainerVariants}
         initial="hidden"
-        animate={isActive ? 'visible' : 'hidden'}
+        animate="visible"
       >
         {/* MealPilot Metallic Emerald Pass */}
         <motion.div className="fm-wallet-pass" variants={widgetItemVariants}>
@@ -86,20 +97,13 @@ export function WalletPage({ isActive = true }: { isActive?: boolean }) {
             </span>
           </div>
 
-          <div
-            style={{
-              height: '6px',
-              borderRadius: '9999px',
-              background: 'rgba(255,255,255,0.2)',
-              marginTop: '12px',
-              overflow: 'hidden',
-            }}
-          >
+          <div className="fm-wallet-progress-track">
             <motion.div
-              style={{ height: '100%', background: '#ffffff', borderRadius: '9999px' }}
-              initial={{ width: 0 }}
-              animate={{ width: `${pointsPct}%` }}
-              transition={{ type: 'spring', stiffness: 180, damping: 24 }}
+              className="fm-wallet-progress-fill"
+              style={{ transform: `scaleX(${pointsRatio})` }}
+              initial={false}
+              animate={{ scaleX: pointsRatio }}
+              transition={PROGRESS_SPRING_TRANSITION}
             />
           </div>
 
@@ -214,6 +218,6 @@ export function WalletPage({ isActive = true }: { isActive?: boolean }) {
         </List>
         </motion.div>
       </motion.div>
-    </Page>
+    </>
   );
 }

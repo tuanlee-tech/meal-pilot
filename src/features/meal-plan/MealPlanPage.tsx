@@ -6,11 +6,11 @@ import {
   Link,
   List,
   ListItem,
-  Page,
   PageContent,
   Sheet,
 } from 'framework7-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { IsolatedTabPage } from '../../components/layout/IsolatedTabPage';
 import {
   AlertCircleIcon,
   CheckPopIcon,
@@ -24,7 +24,9 @@ import {
 } from '../../components/ui/ModernIcons';
 import { DiceRollButton } from '../../components/ui/DiceRollButton';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
+import { LAYOUT_PERF_CONSTANTS } from '../../config/constants';
 import {
+  drawerRevealVariants,
   MOTION_EASE,
   WIDGET_TAP,
   widgetContainerVariants,
@@ -37,6 +39,14 @@ import { MealThumbnail } from './MealThumbnail';
 import { useMealPlan } from './useMealPlan';
 
 export function MealPlanPage({ isActive = true }: { isActive?: boolean }) {
+  return (
+    <IsolatedTabPage pageName="mealplan" isActive={isActive}>
+      {(active) => <MealPlanTabContent isActive={active} />}
+    </IsolatedTabPage>
+  );
+}
+
+function MealPlanTabContent({ isActive }: { isActive: boolean }) {
   const {
     days,
     activeDay,
@@ -57,7 +67,7 @@ export function MealPlanPage({ isActive = true }: { isActive?: boolean }) {
     swapMealsInDay,
     toggleMealEaten,
     restoreDefaultFoodPool,
-  } = useMealPlan();
+  } = useMealPlan({ isActive });
 
   const [sortableEnabled, setSortableEnabled] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -73,7 +83,7 @@ export function MealPlanPage({ isActive = true }: { isActive?: boolean }) {
   };
 
   return (
-    <Page name="mealplan" noNavbar>
+    <>
       <header className="fm-topbar">
         <div>
           <div className="fm-eyebrow">
@@ -157,10 +167,10 @@ export function MealPlanPage({ isActive = true }: { isActive?: boolean }) {
         {searchOpen && (
           <motion.div
             className="fm-search-wrap"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.2, ease: MOTION_EASE }}
+            variants={drawerRevealVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
           >
             <div className="fm-search-box">
               <SearchGlassIcon size={16} />
@@ -192,7 +202,7 @@ export function MealPlanPage({ isActive = true }: { isActive?: boolean }) {
         className="fm-page-end"
         variants={widgetContainerVariants}
         initial="hidden"
-        animate={isActive ? 'visible' : 'hidden'}
+        animate="visible"
       >
         {emptyPoolMissingMeal ? (
           <Block strong inset style={{ textAlign: 'center', padding: '28px 18px' }}>
@@ -247,10 +257,10 @@ export function MealPlanPage({ isActive = true }: { isActive?: boolean }) {
                 {dayPickerOpen && (
                   <motion.div
                     className="fm-day-grid-drawer"
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.22, ease: MOTION_EASE }}
+                    variants={drawerRevealVariants}
+                    initial="hidden"
+                    animate="visible"
+                    exit="exit"
                   >
                     <div className="fm-day-grid">
                       {days.map((d, idx) => {
@@ -366,10 +376,10 @@ export function MealPlanPage({ isActive = true }: { isActive?: boolean }) {
                           )}
                         </div>
                       ) : (
-                        filteredMeals.map(({ meal, originalIndex: idx }) => {
+                        filteredMeals.map(({ meal, originalIndex: idx }, renderIdx) => {
                         const meta = SLOT_META[meal.slotType];
                         const chips = meal.ingredients.slice(0, 3);
-                        return (
+                        const cardNode = (
                           <motion.div
                             key={`${activeDay.dayIndex}-${meal.slotType}-${meal.foodId}-${idx}`}
                             className={`fm-meal-card ${meal.eaten ? 'is-eaten' : ''}`}
@@ -440,6 +450,19 @@ export function MealPlanPage({ isActive = true }: { isActive?: boolean }) {
                             </motion.button>
                           </motion.div>
                         );
+
+                        if (renderIdx >= LAYOUT_PERF_CONSTANTS.MEAL_PLAN_DEFERRED_CARD_START_INDEX) {
+                          return (
+                            <div
+                              key={`${activeDay.dayIndex}-${meal.slotType}-${meal.foodId}-${idx}`}
+                              className="fm-deferred-meal-slot"
+                            >
+                              {cardNode}
+                            </div>
+                          );
+                        }
+
+                        return cardNode;
                       })
                       )}
                     </div>
@@ -541,6 +564,6 @@ export function MealPlanPage({ isActive = true }: { isActive?: boolean }) {
         meal={previewMeal}
         onClose={() => setPreviewMeal(null)}
       />
-    </Page>
+    </>
   );
 }

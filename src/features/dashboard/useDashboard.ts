@@ -1,16 +1,19 @@
 import { useMemo, useState } from 'react';
 import { calculateNutritionPlan, calculateWeightMilestones } from '../../core/calculator';
-import { useAppStore } from '../../store/useAppStore';
+import { useActiveAppStore } from '../../store/useAppStore';
 
-export function useDashboard() {
-  const startWeightKg = useAppStore((s) => s.startWeightKg);
-  const profile = useAppStore((s) => s.profile);
-  const metrics = useAppStore((s) => s.metrics);
-  const days = useAppStore((s) => s.days);
-  const activeDayIndex = useAppStore((s) => s.activeDayIndex);
-  const updateProfileAndRecalculate = useAppStore((s) => s.updateProfileAndRecalculate);
-  const addBodyMetric = useAppStore((s) => s.addBodyMetric);
-  const deleteBodyMetric = useAppStore((s) => s.deleteBodyMetric);
+export function useDashboard({ isActive = true }: { isActive?: boolean } = {}) {
+  const startWeightKg = useActiveAppStore((s) => s.startWeightKg, isActive);
+  const profile = useActiveAppStore((s) => s.profile, isActive);
+  const metrics = useActiveAppStore((s) => s.metrics, isActive);
+  const days = useActiveAppStore((s) => s.days, isActive);
+  const activeDayIndex = useActiveAppStore((s) => s.activeDayIndex, isActive);
+  const themeMode = useActiveAppStore((s) => s.themeMode, isActive);
+  const setThemeMode = useActiveAppStore((s) => s.setThemeMode, isActive);
+  const toggleMealEaten = useActiveAppStore((s) => s.toggleMealEaten, isActive);
+  const updateProfileAndRecalculate = useActiveAppStore((s) => s.updateProfileAndRecalculate, isActive);
+  const addBodyMetric = useActiveAppStore((s) => s.addBodyMetric, isActive);
+  const deleteBodyMetric = useActiveAppStore((s) => s.deleteBodyMetric, isActive);
 
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [metricSheetOpen, setMetricSheetOpen] = useState(false);
@@ -78,6 +81,9 @@ export function useDashboard() {
     weightDelta,
     activeDay,
     eatenStats,
+    themeMode,
+    setThemeMode,
+    toggleMealEaten,
     profileSheetOpen,
     setProfileSheetOpen,
     metricSheetOpen,
