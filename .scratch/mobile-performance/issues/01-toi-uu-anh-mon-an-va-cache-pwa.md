@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Toàn bộ ảnh món ăn tĩnh được chuyển sang WebP gồm hai kích thước (`160x160` và `640x640`), dọn bỏ file PNG gốc quá khổ và cập nhật tham chiếu ảnh trong dữ liệu món ăn mặc định, giúp tổng dung lượng thư mục ảnh giảm tối thiểu 90%.
 - [x] Thành phần hiển thị ảnh món ăn xuất đầy đủ `srcset`, `sizes`, `width`, `height` và `decoding="async"` để tránh giật bố cục (CLS) và giảm tải giải mã trên CPU điện thoại.
