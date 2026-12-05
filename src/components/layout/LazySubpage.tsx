@@ -8,13 +8,11 @@ export interface SubpageRouterLike {
 
 export interface LazySubpageProps {
   f7router?: SubpageRouterLike;
-  [key: string]: unknown;
 }
 
 export interface LazySubpageOptions {
   pageName: string;
   title: string;
-  featureName?: string;
 }
 
 export function navigateSubpageBack(f7router?: SubpageRouterLike): void {
@@ -62,7 +60,7 @@ export function createLazySubpage<TProps extends LazySubpageProps = LazySubpageP
   loader: () => Promise<{ default: React.ComponentType<TProps> }>,
   options: LazySubpageOptions,
 ): React.FC<TProps> {
-  const { pageName, title, featureName = title } = options;
+  const { pageName, title } = options;
   const LazyContent = lazy(loader);
 
   const SubpageWrapper: React.FC<TProps> = (props: TProps) => {
@@ -78,7 +76,7 @@ export function createLazySubpage<TProps extends LazySubpageProps = LazySubpageP
 
     return (
       <Page name={pageName} noNavbar>
-        <FeatureErrorBoundary featureName={featureName}>
+        <FeatureErrorBoundary featureName={title}>
           <Suspense fallback={fallback}>
             <LazyContent {...props} />
           </Suspense>

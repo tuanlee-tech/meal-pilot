@@ -5,7 +5,6 @@ const LazyMetricsHistoryPage = createLazySubpage(
   {
     pageName: 'metrics-history',
     title: 'Xu hướng & Lịch sử',
-    featureName: 'Xu hướng & Lịch sử',
   },
 );
 
@@ -14,7 +13,6 @@ const LazyMealDetailPage = createLazySubpage(
   {
     pageName: 'meal-detail',
     title: 'Chi tiết món ăn',
-    featureName: 'Chi tiết món ăn',
   },
 );
 
@@ -23,7 +21,6 @@ const LazySheetSyncPage = createLazySubpage(
   {
     pageName: 'sheet-sync',
     title: 'Google Sheet DB',
-    featureName: 'Google Sheet DB',
   },
 );
 

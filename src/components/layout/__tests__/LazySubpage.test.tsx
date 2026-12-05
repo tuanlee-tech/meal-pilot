@@ -27,7 +27,6 @@ describe('createLazySubpage', () => {
       {
         pageName: 'meal-detail',
         title: 'Chi tiết món ăn',
-        featureName: 'Chi tiết món ăn',
       },
     );
 
@@ -77,7 +76,6 @@ describe('createLazySubpage', () => {
         {
           pageName: 'sheet-sync',
           title: 'Google Sheet DB',
-          featureName: 'Google Sheet DB',
         },
       );
 
