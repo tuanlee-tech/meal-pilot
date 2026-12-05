@@ -85,4 +85,31 @@ describe('Sao lưu & Khôi phục — Xuất Bản sao lưu JSON', () => {
 
     await screen.findByText(/Đã xuất bản sao lưu/i);
   });
+
+  it('fallback tải file .json qua blob khi navigator.share bị từ chối (non-AbortError)', async () => {
+    Object.defineProperty(navigator, 'canShare', { value: vi.fn(() => true), configurable: true });
+    Object.defineProperty(navigator, 'share', {
+      value: vi.fn().mockRejectedValue(new DOMException('Not allowed', 'NotAllowedError')),
+      configurable: true,
+    });
+
+    const createObjectUrlMock = vi.fn(() => 'blob:mealpilot-fallback-backup');
+    const revokeObjectUrlMock = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', { value: createObjectUrlMock, configurable: true });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: revokeObjectUrlMock, configurable: true });
+    const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    const { container } = render(<App />);
+    const exportBtn = await openBackupRestoreSubpage(container);
+
+    fireEvent.click(exportBtn);
+
+    await waitFor(() => {
+      expect(createObjectUrlMock).toHaveBeenCalledTimes(1);
+      expect(anchorClickSpy).toHaveBeenCalledTimes(1);
+      expect(revokeObjectUrlMock).toHaveBeenCalledWith('blob:mealpilot-fallback-backup');
+    });
+
+    await screen.findByText(/Đã xuất bản sao lưu/i);
+  });
 });

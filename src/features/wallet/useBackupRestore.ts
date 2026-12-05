@@ -10,12 +10,9 @@ export function useBackupRestore() {
     return createBackupPayload(persisted);
   }, []);
 
-  const notifyBackupExported = useCallback(
-    (_filename?: string) => {
-      showToast('Đã xuất bản sao lưu JSON!');
-    },
-    [showToast],
-  );
+  const notifyBackupExported = useCallback(() => {
+    showToast('Đã xuất bản sao lưu JSON!');
+  }, [showToast]);
 
   const notifyBackupError = useCallback(
     (message: string) => {

@@ -38,21 +38,25 @@ export function BackupRestorePage({ f7router }: BackupRestorePageProps) {
       if (canUseFileShare) {
         const file = new File([json], filename, { type: BACKUP_CONSTANTS.MIME_TYPE });
         if (navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            files: [file],
-            title: BACKUP_CONSTANTS.SHARE_TITLE,
-          });
-          notifyBackupExported(filename);
-          return;
+          try {
+            await navigator.share({
+              files: [file],
+              title: BACKUP_CONSTANTS.SHARE_TITLE,
+            });
+            notifyBackupExported();
+            return;
+          } catch (shareErr) {
+            if (shareErr instanceof Error && shareErr.name === 'AbortError') {
+              return;
+            }
+            // Fallback sang tải file qua blob nếu Web Share bị từ chối trên desktop/webview
+          }
         }
       }
 
       triggerBlobDownload(json, filename);
-      notifyBackupExported(filename);
+      notifyBackupExported();
     } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') {
-        return;
-      }
       notifyBackupError(
         `Không thể xuất bản sao lưu: ${err instanceof Error ? err.message : 'Lỗi không xác định'}`,
       );

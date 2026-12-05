@@ -20,7 +20,7 @@ Các quyết định thiết kế đã chốt của đợt này lưu tại [phas
 | 0a *(ưu tiên số 1, song song được)* | [mobile-performance/01 — Tối ưu ảnh món ăn WebP & cache PWA](mobile-performance/issues/01-toi-uu-anh-mon-an-va-cache-pwa.md) | None | `resolved` |
 | 0a *(ưu tiên số 1, song song được)* | [mobile-performance/02 — Thu gọn bundle Framework7, gỡ font & tách chunk](mobile-performance/issues/02-thu-gon-bundle-khoi-dong-va-tach-chunk-trang-con.md) | None | `resolved` |
 | 0b *(ưu tiên số 1)* | [mobile-performance/03 — Cô lập render tab, GPU & tối ưu INP/cuộn](mobile-performance/issues/03-co-lap-render-tab-va-toi-uu-inp-cuon-trang.md) | `mobile-performance/02` (resolved) | `resolved` |
-| 1 *(song song được)* | [backup-restore/01 — Xuất Bản sao lưu JSON](backup-restore/issues/01-xuat-ban-sao-luu.md) | None | `ready-for-agent` |
+| 1 *(song song được)* | [backup-restore/01 — Xuất Bản sao lưu JSON](backup-restore/issues/01-xuat-ban-sao-luu.md) | None | `resolved` |
 | 1 *(song song được)* | [cooking-video/01 — Xem Video hướng dẫn](cooking-video/issues/01-xem-video-huong-dan.md) | None | `ready-for-agent` |
 | 2 | [backup-restore/02 — Khôi phục từ Bản sao lưu JSON](backup-restore/issues/02-khoi-phuc-tu-ban-sao-luu.md) | `backup-restore/01` | `ready-for-agent` |
 | 3 | [custom-foods/01 — Thêm Món của tôi và đưa vào Thực đơn](custom-foods/issues/01-them-mon-cua-toi.md) | `backup-restore/02` | `ready-for-agent` |
