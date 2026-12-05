@@ -1,0 +1,3 @@
+# Lõi TypeScript thuần để port sang Expo
+
+Toàn bộ `src/core/`, `src/types/`, `src/config/`, `src/store/` và các headless hooks `src/features/*/use*.ts` được giữ hoàn toàn độc lập, không import DOM hay Framework7, trong khi giao diện Web PWA sử dụng Framework7 v9 (`theme="ios"`). Quyết định này cho phép phát hành nhanh bản Web PWA trước, sau đó tách lõi vào `packages/shared` để tái sử dụng 100% logic khi xây dựng app React Native (Expo) mà không phải viết lại nghiệp vụ. Chi tiết xem [docs/EXPO_MIGRATION_PLAN.md](../EXPO_MIGRATION_PLAN.md) và [docs/UI_ARCHITECTURE_GUIDE.md](../UI_ARCHITECTURE_GUIDE.md).

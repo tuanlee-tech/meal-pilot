@@ -48,9 +48,10 @@ Dựa trên phân tích kỹ thuật và hạn chế của Cloudflare Free Tier,
 
 ### Phase 1: Local-First & Tối Ưu Trải Nghiệm Client (Hiện Tại)
 - [x] Đã hoàn thành core logic (TDEE, Meal Matcher, Quota Engine, Unit Converter).
+- [ ] Tối ưu hiệu năng PWA trên điện thoại: nén ảnh món ăn WebP đa kích thước, thu gọn bundle Framework7/font, cô lập render tab ẩn và tối ưu INP/cuộn 60fps.
 - [ ] Hoàn thiện UI Framework7 v9 iOS theme cho các màn hình: Nhật ký, Tìm kiếm món, Cài đặt mục tiêu.
 - [ ] Tích hợp Youtube Player Modal tối ưu (nhúng video hướng dẫn nấu ăn không giật lag).
-- [ ] Quản lý món ăn custom và lưu trữ bền vững trên IndexedDB (Dexie.js).
+- [ ] Quản lý món ăn custom và lưu trữ bền vững trên IndexedDB (idb-keyval, xem docs/adr/0004).
 - [ ] Xuất/Nhập dữ liệu thủ công định dạng JSON (Local Backup/Restore).
 
 ### Phase 2: Cloudflare Workers + D1 Backend Foundation

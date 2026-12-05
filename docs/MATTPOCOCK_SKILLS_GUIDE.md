@@ -2,6 +2,9 @@
 
 Tài liệu này là quy chuẩn kỹ thuật và quy trình vận hành toàn diện cho bộ **19 skills** (`mattpocock/skills`) áp dụng trên Antigravity và các trợ lý AI Agent. Hướng dẫn thiết lập tư duy lập trình chuyên nghiệp, tối ưu hoá quản lý bối cảnh (context hygiene), đồng bộ trạng thái làm việc xuyên máy (cross-PC context preservation), và xây dựng hệ thống phần mềm có độ tin cậy cao dựa trên các nguyên lý kiến trúc cốt lõi (*Deep Modules*, *Clean Seams*, *Tracer Bullets*).
 
+> [!NOTE]
+> Bản skill cài đặt thực tế trong `.agents/skills/` (commit `72188b2`) là phiên bản mới hơn tài liệu gốc bên dưới và có một số thay đổi tên gọi: dùng `GLOSSARY.md` thay cho `CONTEXT.md`, `/to-spec` thay cho `/to-prd`, `/to-tickets` thay cho `/to-issues`; các nhãn triage không có tiền tố `status:` (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`); mỗi ticket local lưu tại `.scratch/<feature-slug>/issues/NN-<slug>.md`. Ngoài ra, bộ cài mới bổ sung thêm các skill `code-review`, `implement-spec`, `wayfinder`, `research`, `retro`, `pr`, `wizard`, `to-questionnaire`, `wait-what`, và skill `/handoff` lưu file bàn giao vào thư mục tạm của hệ điều hành (`%TEMP%` trên Windows / `$TMPDIR` trên Linux/macOS) thay vì `.scratch/HANDOFF.md`. Quy ước chuẩn đang áp dụng cho repo xem tại [AGENTS.md](../AGENTS.md) mục **Agent skills** và thư mục [docs/agents/](agents/).
+
 ---
 
 ## 1. Giới Thiệu Tổng Quan & Động Lực

@@ -15,3 +15,17 @@
 
 ## UI & React Native Portability Reference
 - Read [docs/UI_ARCHITECTURE_GUIDE.md](docs/UI_ARCHITECTURE_GUIDE.md) before modifying UI components or porting features to React Native (Expo). Keep `src/core/`, `src/types/`, `src/config/`, `src/store/`, and `src/features/*/use*.ts` free of DOM/Framework7 imports.
+
+## Agent skills
+
+### Issue tracker
+
+Ticket và spec lưu dạng file markdown cục bộ trong `.scratch/<feature-slug>/` (commit lên Git, không dùng GitHub Issues). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Dùng 5 nhãn mặc định: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix` (ghi ở dòng `Status:` đầu mỗi ticket). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: một `GLOSSARY.md` ở gốc repo + ADR trong `docs/adr/`. See `docs/agents/domain.md`.
