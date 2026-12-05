@@ -325,6 +325,7 @@ button.fm-btn-primary.is-done,
 
 button.fm-btn-soft,
 .fm-btn-soft {
+  box-sizing: border-box;
   width: 100% !important;
   height: 42px;
   padding: 0 14px;

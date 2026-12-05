@@ -87,6 +87,7 @@ export interface FoodItem {
   baseFat: number;
   prepNote: string;
   imageUrl?: string;
+  videoUrl?: string;
   ingredients: FoodIngredient[];
 }
 

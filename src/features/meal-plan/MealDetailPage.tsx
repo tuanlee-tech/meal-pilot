@@ -13,11 +13,15 @@ import { navigateSubpageBack, SubpageHeader, type SubpageRouterLike } from '../.
 import {
   BanCircleIcon,
   CheckPopIcon,
+  PlayVideoIcon,
   RollingDiceIcon,
+  SearchGlassIcon,
 } from '../../components/ui';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
 import { useAppStore } from '../../store/useAppStore';
 import type { MealSlotType } from '../../types/domain';
+import { CookingVideoModal } from './CookingVideoModal';
+import { useMealDetailVideo } from './useMealDetailVideo';
 
 const SLOT_NAMES: Record<MealSlotType, string> = {
   breakfast: 'Bữa Sáng (07:15)',
@@ -41,8 +45,10 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
   const rerollMeal = useAppStore((s) => s.rerollMeal);
   const excludeFoodItem = useAppStore((s) => s.excludeFoodItem);
   const [rollCount, setRollCount] = useState(0);
+  const [videoModalOpen, setVideoModalOpen] = useState(false);
 
   const meal = day?.meals[mIdx];
+  const cookingVideo = useMealDetailVideo(meal?.foodId, meal?.name);
 
   if (!day || !meal) {
     return (
@@ -144,6 +150,38 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
           </Card>
         </motion.div>
 
+        {cookingVideo && (
+          <motion.div variants={widgetItemVariants}>
+            <BlockTitle>Video hướng dẫn</BlockTitle>
+            <Card outlineIos>
+              <CardContent>
+                {cookingVideo.embedUrl ? (
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.98 }}
+                    className="fm-btn-soft"
+                    onClick={() => setVideoModalOpen(true)}
+                  >
+                    <PlayVideoIcon size={16} />
+                    <span>Xem video hướng dẫn</span>
+                  </motion.button>
+                ) : (
+                  <a
+                    href={cookingVideo.searchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="fm-btn-soft external"
+                    style={{ textDecoration: 'none' }}
+                  >
+                    <SearchGlassIcon size={16} />
+                    <span>Tìm video trên YouTube</span>
+                  </a>
+                )}
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+
         <motion.div variants={widgetItemVariants}>
           <Block style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' }}>
           <motion.button
@@ -184,6 +222,13 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
         </Block>
         </motion.div>
       </motion.div>
+
+      <CookingVideoModal
+        opened={videoModalOpen}
+        mealName={meal.name}
+        embedUrl={cookingVideo?.embedUrl ?? null}
+        onClose={() => setVideoModalOpen(false)}
+      />
     </>
   );
 }
