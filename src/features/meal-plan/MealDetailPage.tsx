@@ -4,17 +4,15 @@ import {
   BlockTitle,
   Card,
   CardContent,
-  f7,
   List,
   ListItem,
-  Page,
   PieChart,
 } from 'framework7-react';
 import { motion } from 'motion/react';
+import { navigateSubpageBack, SubpageHeader, type SubpageRouterLike } from '../../components/layout/LazySubpage';
 import {
   BanCircleIcon,
   CheckPopIcon,
-  ChevronLeftIcon,
   DiceSparkIcon,
 } from '../../components/ui';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
@@ -31,7 +29,7 @@ const SLOT_NAMES: Record<MealSlotType, string> = {
 interface MealDetailPageProps {
   dayIndex?: string;
   mealIndex?: string;
-  f7router?: { back: () => void };
+  f7router?: SubpageRouterLike;
 }
 
 export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: MealDetailPageProps) {
@@ -46,38 +44,20 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
 
   const meal = day?.meals[mIdx];
 
-  const goBack = () => {
-    if (f7router) {
-      f7router.back();
-    } else {
-      f7?.views?.current?.router?.back();
-    }
-  };
-
   if (!day || !meal) {
     return (
-      <Page name="meal-detail" noNavbar>
-        <header className="fm-subpage-bar">
-          <button type="button" aria-label="Quay lại" className="fm-back-btn" onClick={goBack}>
-            <ChevronLeftIcon />
-          </button>
-          <h1 className="fm-subpage-title">Chi tiết món ăn</h1>
-        </header>
+      <>
+        <SubpageHeader title="Chi tiết món ăn" f7router={f7router} />
         <Block strong inset>
           Không tìm thấy thông tin món ăn.
         </Block>
-      </Page>
+      </>
     );
   }
 
   return (
-    <Page name="meal-detail" noNavbar>
-      <header className="fm-subpage-bar">
-        <button type="button" aria-label="Quay lại" className="fm-back-btn" onClick={goBack}>
-          <ChevronLeftIcon />
-        </button>
-        <h1 className="fm-subpage-title">Chi tiết món ăn</h1>
-      </header>
+    <>
+      <SubpageHeader title="Chi tiết món ăn" f7router={f7router} />
 
       <motion.div
         className="fm-page-end"
@@ -202,7 +182,7 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
               className="fm-btn-danger-soft"
               onClick={() => {
                 excludeFoodItem(meal.foodId);
-                goBack();
+                navigateSubpageBack(f7router);
               }}
             >
               <BanCircleIcon size={15} />
@@ -212,6 +192,8 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
         </Block>
         </motion.div>
       </motion.div>
-    </Page>
+    </>
   );
 }
+
+export default MealDetailPage;

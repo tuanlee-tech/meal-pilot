@@ -423,3 +423,41 @@ button.fm-btn-danger-soft,
   text-overflow: ellipsis;
 }
 
+/* Fallback nhẹ cho trang con tải lười (LazySubpage) - chỉ vận hành trên compositor (opacity). */
+.fm-subpage-fallback {
+  display: flex;
+  flex-direction: column;
+}
+.fm-subpage-skeleton-wrap {
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.fm-subpage-skeleton-card {
+  height: 132px;
+  border-radius: 20px;
+  background: var(--fm-surface);
+  border: 1px solid var(--fm-border);
+  animation: fmSubpagePulse 1.2s ease-in-out infinite;
+}
+.fm-subpage-skeleton-card.is-short {
+  height: 84px;
+}
+@keyframes fmSubpagePulse {
+  0% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fm-subpage-skeleton-card {
+    animation: none;
+  }
+}
+

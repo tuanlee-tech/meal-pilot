@@ -5,6 +5,45 @@ import { defineConfig } from 'vitest/config';
 import { PWA_CACHE_CONSTANTS } from './src/config/constants';
 import { buildMealImagesUrlPattern } from './src/core/meal-image';
 
+const REACT_VENDOR_PACKAGES = new Set(['react', 'react-dom', 'scheduler', 'zustand', 'zod']);
+const F7_VENDOR_PACKAGES = new Set([
+  'framework7',
+  'framework7-react',
+  'dom7',
+  'ssr-window',
+  'skeleton-elements',
+]);
+const MOTION_VENDOR_PACKAGES = new Set([
+  'motion',
+  'framer-motion',
+  'motion-dom',
+  'motion-utils',
+  'tslib',
+]);
+
+function extractPackageName(id: string): string | null {
+  const normalized = id.replace(/\\/g, '/');
+  const marker = '/node_modules/';
+  const idx = normalized.lastIndexOf(marker);
+  if (idx === -1) return null;
+  const rest = normalized.slice(idx + marker.length);
+  const parts = rest.split('/');
+  if (parts.length === 0 || !parts[0]) return null;
+  if (parts[0].startsWith('@') && parts.length > 1) {
+    return `${parts[0]}/${parts[1]}`;
+  }
+  return parts[0];
+}
+
+function resolveVendorChunk(id: string): string | undefined {
+  const pkg = extractPackageName(id);
+  if (!pkg) return undefined;
+  if (REACT_VENDOR_PACKAGES.has(pkg)) return 'vendor-react';
+  if (F7_VENDOR_PACKAGES.has(pkg)) return 'vendor-f7';
+  if (MOTION_VENDOR_PACKAGES.has(pkg)) return 'vendor-motion';
+  return undefined;
+}
+
 export default defineConfig({
   plugins: [
     react(),
@@ -56,14 +95,9 @@ export default defineConfig({
     },
   },
   build: {
-    chunkSizeWarningLimit: 900,
     rollupOptions: {
       output: {
-        manualChunks: {
-          'vendor-react': ['react', 'react-dom', 'zustand', 'zod'],
-          'vendor-f7': ['framework7', 'framework7-react'],
-          'vendor-motion': ['motion'],
-        },
+        manualChunks: resolveVendorChunk,
       },
     },
   },

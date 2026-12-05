@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest",
     "test:run": "vitest run",
-    "verify": "tsc --noEmit && vitest run && vite build"
+    "verify": "tsc --noEmit && vitest run && vite build && node scripts/check-bundle-budget.mjs"
   },
   "dependencies": {
     "framework7": "^9.4.0",

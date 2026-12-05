@@ -53,7 +53,7 @@ Nguyên tắc cốt lõi của MealPilot là **UI chỉ là lớp vỏ mỏng (t
    - Luôn dùng bộ icon SVG nét `1.75px–1.9px` đồng bộ trong `src/components/ui/ModernIcons.tsx` (hoặc export qua barrel `src/components/ui/index.ts`).
 3. **Hệ thống nút & Header đồng nhất**:
    - Trang chính (4 tab) dùng `<Page noNavbar>` + `<header className="fm-topbar">` (eyebrow + `.fm-page-heading` + `.fm-top-actions`).
-   - Trang con (`MealDetailPage`, `MetricsHistoryPage`, `SheetSyncPage`) dùng `<Page noNavbar>` + `<header className="fm-subpage-bar">` với `.fm-back-btn` + `.fm-subpage-title`.
+   - Trang con (`MealDetailPage`, `MetricsHistoryPage`, `SheetSyncPage`) tải lười qua `createLazySubpage` (`<Page noNavbar>`) kết hợp `SubpageHeader` (`<header className="fm-subpage-bar">` với `.fm-back-btn` + `.fm-subpage-title`).
    - Bộ nút hành động: `.fm-btn-primary`, `.fm-btn-soft`, `.fm-btn-danger-soft`, `.fm-cta-pill`, `.fm-secondary-btn`, `.fm-icon-btn`.
 4. **Đơn vị & Tiền tệ thân thiện đời thường**:
    - Không bao giờ bắt người dùng nhập đơn giá theo `1g` hoặc `1ml`.
@@ -90,6 +90,6 @@ Nguyên tắc cốt lõi của MealPilot là **UI chỉ là lớp vỏ mỏng (t
 
 ## 5. Quy Trình Kiểm Chứng Bắt Buộc Cho Agent Mới
 
-1. Chạy `npm run verify` (`tsc --noEmit && vitest run && vite build`) — phải thoát mã `0` với **0 lỗi TypeScript** và **toàn bộ test PASS**.
+1. Chạy `npm run verify` (`tsc --noEmit && vitest run && vite build && node scripts/check-bundle-budget.mjs`) — phải thoát mã `0` với **0 lỗi TypeScript**, **toàn bộ test PASS** và **đạt ngưỡng ngân sách bundle**.
 2. Kiểm tra trực quan trên trình duyệt ở cả **Mobile (`390×844`)** và **Desktop (`1280×820`)** (Light + Dark mode), mở xem ảnh chụp thực tế trước khi báo cáo hoàn thành.
 3. Mọi hiệu ứng xuất hiện của widget dùng chung preset tại `src/config/motion.ts` (`MOTION_EASE`, `widgetContainerVariants`, `widgetItemVariants`, `WIDGET_TAP`), truyền `isActive` theo tab để stagger mượt mà không remount DOM.

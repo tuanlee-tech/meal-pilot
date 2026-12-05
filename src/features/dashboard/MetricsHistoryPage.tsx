@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
-import { BlockTitle, f7, Page } from 'framework7-react';
+import { BlockTitle } from 'framework7-react';
 import { motion } from 'motion/react';
-import { ChevronLeftIcon, PlusTinyIcon, TrashIcon } from '../../components/ui';
+import { SubpageHeader, type SubpageRouterLike } from '../../components/layout/LazySubpage';
+import { PlusTinyIcon, TrashIcon } from '../../components/ui';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
 import { MetricSheetModal } from './MetricSheetModal';
 import { useDashboard } from './useDashboard';
 import { WeightTrendChart } from './WeightTrendChart';
 
 interface MetricsHistoryPageProps {
-  f7router?: { back: () => void };
+  f7router?: SubpageRouterLike;
 }
 
 export function MetricsHistoryPage({ f7router }: MetricsHistoryPageProps) {
@@ -24,21 +25,9 @@ export function MetricsHistoryPage({ f7router }: MetricsHistoryPageProps) {
   const [logSheetOpen, setLogSheetOpen] = useState(false);
   const chartData = metrics.slice(-14);
 
-  const goBack = () => {
-    if (f7router) {
-      f7router.back();
-    } else {
-      f7?.views?.current?.router?.back();
-    }
-  };
-
   return (
-    <Page name="metrics-history" noNavbar>
-      <header className="fm-subpage-bar">
-        <button type="button" aria-label="Quay lại" className="fm-back-btn" onClick={goBack}>
-          <ChevronLeftIcon />
-        </button>
-        <h1 className="fm-subpage-title">Xu hướng & Lịch sử</h1>
+    <>
+      <SubpageHeader title="Xu hướng & Lịch sử" f7router={f7router}>
         <div className="fm-top-actions">
           <button
             type="button"
@@ -53,7 +42,7 @@ export function MetricsHistoryPage({ f7router }: MetricsHistoryPageProps) {
             Xuất CSV
           </button>
         </div>
-      </header>
+      </SubpageHeader>
 
       <motion.div
         className="fm-page-end"
@@ -109,6 +98,8 @@ export function MetricsHistoryPage({ f7router }: MetricsHistoryPageProps) {
         latestMetricDate={latestMetric?.date}
         onAddMetric={addBodyMetric}
       />
-    </Page>
+    </>
   );
 }
+
+export default MetricsHistoryPage;
