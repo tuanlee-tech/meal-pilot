@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** resolved
 
 # Tối ưu hiệu năng PWA trên điện thoại (Mobile Performance)
 
