@@ -1,0 +1,9 @@
+# Co giãn nguyên liệu có chọn lọc theo Cấu trúc bữa ăn và mở trực tiếp Liên kết công thức
+
+MealPilot phân bổ calo của **Kế hoạch dinh dưỡng** vào 2, 3 hoặc 4 khung bữa theo **Cấu trúc bữa ăn**, kết hợp ghép tổ hợp món tất định trên thiết bị và **Co giãn có chọn lọc** không giới hạn trần (chỉ điều chỉnh định lượng thịt cá, cơm/tinh bột củ sợi, trứng nguyên quả theo bước làm tròn thực tế, giữ cố định thành phần đóng gói và gia vị, rồi cộng ngược tổng Calo/Đạm/Tinh bột/Chất béo trực tiếp từ các **Nguyên liệu** sau điều chỉnh). Khi một **Bữa** bị bỏ trống do ăn ngoài, ngân sách của bữa đó được chừa riêng thay vì dồn sang bữa khác; khi đầy đủ các bữa, phần chênh lệch từ món cố định hoặc bữa người dùng tự chỉnh tay được san sẻ tự động sang các bữa chưa ăn còn lại để tổng ngày khớp 100% mục tiêu mà vẫn bảo toàn các món đã xếp khi cập nhật **Hồ sơ cơ thể** hoặc chạy **Hiệu chỉnh sinh học**. Các **Liên kết công thức** tiếp tục mở trực tiếp ra trình duyệt hoặc ứng dụng ngoài thay vì nhúng trình phát nội bộ để hoạt động ổn định với nguồn video Facebook Reel và TikTok.
+
+## Considered Options
+
+- **Khóa cứng 1 khẩu phần chuẩn cố định (ADR-0005 cũ)**: Đã dùng ở giai đoạn trước để tránh làm lẻ nguyên liệu đếm chiếc, nhưng bỏ qua `targetCalories` của từng **Hồ sơ cơ thể** khiến người cần 1200 kcal và người cần 2500 kcal nhận cùng một mức năng lượng thực đơn cố định.
+- **Co giãn tuyến tính đồng loạt mọi nguyên liệu (`targetCalories / 1750`) và nhúng modal `youtube-nocookie.com`**: Đã thử ở bản đầu và loại bỏ vì làm lẻ các đơn vị đóng gói/đếm chiếc (*5 cái Mandu*, *1 lát phô mai*, *1 hộp sữa chua*), gây lệch giữa tổng bữa ăn với tổng nguyên liệu thành phần, và không mở được bộ video gốc trên Facebook Reel.
+- **Dùng AI/LLM sinh và cân chỉnh thực đơn động**: Loại bỏ vì tốn chi phí hạ tầng, cần kết nối mạng, vi phạm kiến trúc local-first \$0/tháng (ADR-0001, ADR-0003) và tiềm ẩn sai số cộng dồn giữa thực đơn với danh sách đi chợ.
