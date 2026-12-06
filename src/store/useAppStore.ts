@@ -96,6 +96,10 @@ function persistAndSet(
   void scheduleSaveAppState(extractPersistedState(get()));
 }
 
+function getMergedFoodPool(customFoods: readonly FoodItem[]): FoodItem[] {
+  return mergeFoodPool(defaultFoodDb as FoodItem[], customFoods);
+}
+
 const initial = loadAppState();
 
 export const useAppStore = create<AppStore>((set, get) => ({
@@ -112,7 +116,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       targetCalories: plan.targetCalories,
       cookingStyle: state.cookingStyle,
       excludedFoodIds: state.excludedFoodIds,
-      foodDatabase: mergeFoodPool(defaultFoodDb as FoodItem[], state.customFoods),
+      foodDatabase: getMergedFoodPool(state.customFoods),
     });
     persistAndSet(set, get, {
       profile: nextProfile,
@@ -156,7 +160,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       targetCalories: check.updatedPlan.targetCalories,
       cookingStyle: state.cookingStyle,
       excludedFoodIds: state.excludedFoodIds,
-      foodDatabase: mergeFoodPool(defaultFoodDb as FoodItem[], state.customFoods),
+      foodDatabase: getMergedFoodPool(state.customFoods),
     });
 
     persistAndSet(set, get, {
@@ -207,7 +211,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       targetCalories: plan.targetCalories,
       cookingStyle: style,
       excludedFoodIds: state.excludedFoodIds,
-      foodDatabase: mergeFoodPool(defaultFoodDb as FoodItem[], state.customFoods),
+      foodDatabase: getMergedFoodPool(state.customFoods),
     });
     persistAndSet(set, get, {
       cookingStyle: style,
@@ -230,7 +234,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       targetCalories: plan.targetCalories,
       cookingStyle: state.cookingStyle,
       excludedFoodIds: state.excludedFoodIds,
-      foodDatabase: mergeFoodPool(defaultFoodDb as FoodItem[], state.customFoods),
+      foodDatabase: getMergedFoodPool(state.customFoods),
     });
     persistAndSet(set, get, {
       days: result.status === 'OK' ? result.days : state.days,
@@ -257,7 +261,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
             targetCalories: plan.targetCalories,
             cookingStyle: state.cookingStyle,
             excludedFoodIds: state.excludedFoodIds,
-            foodDatabase: mergeFoodPool(defaultFoodDb as FoodItem[], state.customFoods),
+            foodDatabase: getMergedFoodPool(state.customFoods),
           })
         : d,
     );
@@ -295,7 +299,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       targetCalories: plan.targetCalories,
       cookingStyle: state.cookingStyle,
       excludedFoodIds: nextExcluded,
-      foodDatabase: mergeFoodPool(defaultFoodDb as FoodItem[], state.customFoods),
+      foodDatabase: getMergedFoodPool(state.customFoods),
     });
     persistAndSet(set, get, {
       excludedFoodIds: nextExcluded,
@@ -312,7 +316,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       targetCalories: plan.targetCalories,
       cookingStyle: 'all',
       excludedFoodIds: [],
-      foodDatabase: mergeFoodPool(defaultFoodDb as FoodItem[], state.customFoods),
+      foodDatabase: getMergedFoodPool(state.customFoods),
     });
     persistAndSet(set, get, {
       cookingStyle: 'all',

@@ -4,15 +4,15 @@
 
 **Blocked by:** backup-restore/issues/02-khoi-phuc-tu-ban-sao-luu.md
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Model tier:** Mạnh — mở rộng schema trạng thái lưu trữ và xuyên 3 tầng (schema → store → UI thực đơn).
 
-- [ ] Trong tab **Tài khoản** → nhóm **Cài đặt & Đồng bộ** có mục **"Món ăn của tôi"** mở trang quản lý mới (hiển thị trạng thái rỗng nếu chưa có món nào, bật `mediaList` nếu `ListItem` có `subtitle`).
-- [ ] Biểu mẫu tạo **Món của tôi** kiểm tra hợp lệ: tên không rỗng và ≤ 80 ký tự, chọn ≥ 1 **Bữa**, calo từ 50–2000, đạm/tinh bột/béo ≥ 0, gán id tiền tố `custom_`; tính năng mở cho mọi người dùng (không khóa sau **Quyền Pro**).
-- [ ] Lưu danh sách **Món của tôi** trong trường `customFoods` (mặc định `[]` qua `.optional().default([])`, không tăng `SCHEMA_VERSION`); dữ liệu cũ thiếu trường này vẫn tải lên bình thường.
-- [ ] **Kho món** gộp kho mặc định và **Món của tôi** ở mọi luồng sinh **Thực đơn tuần** và **Đổi món**; món mới có thể xuất hiện đúng theo **Bữa** đã chọn.
-- [ ] Xuất **Bản sao lưu** chứa đầy đủ **Món của tôi** và **Khôi phục** lại đúng nguyên vẹn.
-- [ ] Viết test trước (red → green) cho validation, gộp **Kho món**, action store và luồng UI tạo mới, đảm bảo `npm run verify` xanh 100%.
-- [ ] Không dùng magic number hoặc magic string — giới hạn calo/tên món và tiền tố id đặt ở module hằng số trung tâm.
-- [ ] Giữ lớp lõi (`core`, `types`, `config`, `store`, headless hooks) hoàn toàn không import DOM hoặc Framework7.
+- [x] Trong tab **Tài khoản** → nhóm **Cài đặt & Đồng bộ** có mục **"Món ăn của tôi"** mở trang quản lý mới (hiển thị trạng thái rỗng nếu chưa có món nào, bật `mediaList` nếu `ListItem` có `subtitle`).
+- [x] Biểu mẫu tạo **Món của tôi** kiểm tra hợp lệ: tên không rỗng và ≤ 80 ký tự, chọn ≥ 1 **Bữa**, calo từ 50–2000, đạm/tinh bột/béo ≥ 0, gán id tiền tố `custom_`; tính năng mở cho mọi người dùng (không khóa sau **Quyền Pro**).
+- [x] Lưu danh sách **Món của tôi** trong trường `customFoods` (mặc định `[]` qua `.optional().default([])`, không tăng `SCHEMA_VERSION`); dữ liệu cũ thiếu trường này vẫn tải lên bình thường.
+- [x] **Kho món** gộp kho mặc định và **Món của tôi** ở mọi luồng sinh **Thực đơn tuần** và **Đổi món**; món mới có thể xuất hiện đúng theo **Bữa** đã chọn.
+- [x] Xuất **Bản sao lưu** chứa đầy đủ **Món của tôi** và **Khôi phục** lại đúng nguyên vẹn.
+- [x] Viết test trước (red → green) cho validation, gộp **Kho món**, action store và luồng UI tạo mới, đảm bảo `npm run verify` xanh 100%.
+- [x] Không dùng magic number hoặc magic string — giới hạn calo/tên món và tiền tố id đặt ở module hằng số trung tâm.
+- [x] Giữ lớp lõi (`core`, `types`, `config`, `store`, headless hooks) hoàn toàn không import DOM hoặc Framework7.

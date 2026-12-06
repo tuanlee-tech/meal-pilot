@@ -33,6 +33,10 @@ function toggleSelection<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 }
 
+function parseOptionalNumber(raw: string, fallback: number): number {
+  return raw.trim() === '' ? fallback : Number(raw);
+}
+
 export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
   const { customFoods, addCustomFood } = useCustomFoods();
   const [sheetOpened, setSheetOpened] = useState(false);
@@ -76,10 +80,10 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
   };
 
   const handleSave = () => {
-    const parsedCalories = caloriesInput.trim() === '' ? Number.NaN : Number(caloriesInput);
-    const parsedProtein = proteinInput.trim() === '' ? 0 : Number(proteinInput);
-    const parsedCarbs = carbsInput.trim() === '' ? 0 : Number(carbsInput);
-    const parsedFat = fatInput.trim() === '' ? 0 : Number(fatInput);
+    const parsedCalories = parseOptionalNumber(caloriesInput, Number.NaN);
+    const parsedProtein = parseOptionalNumber(proteinInput, 0);
+    const parsedCarbs = parseOptionalNumber(carbsInput, 0);
+    const parsedFat = parseOptionalNumber(fatInput, 0);
 
     const result = addCustomFood({
       name,
