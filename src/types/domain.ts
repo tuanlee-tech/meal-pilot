@@ -65,11 +65,13 @@ export type GroceryCategory =
   | 'carbs_snacks'
   | 'sauces_spices';
 
+export type IngredientUnit = 'g' | 'ml' | 'piece';
+
 export interface FoodIngredient {
   ingredientId: string;
   name: string;
   baseAmount: number;
-  unit: 'g' | 'ml' | 'piece';
+  unit: IngredientUnit;
   unitCategory: IngredientUnitCategory;
   groceryCategory: GroceryCategory;
   pricePerUnitVnd: number;
@@ -154,7 +156,7 @@ export interface GroceryItem {
   name: string;
   batch: 1 | 2;
   totalAmount: number;
-  unit: 'g' | 'ml' | 'piece';
+  unit: IngredientUnit;
   friendlyDisplay: string;
   groceryCategory: GroceryCategory;
   unitPriceVnd: number;

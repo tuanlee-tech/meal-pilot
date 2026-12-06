@@ -5,6 +5,7 @@ import type {
   CookingStyle,
   FoodItem,
   GroceryCategory,
+  IngredientUnit,
   IngredientUnitCategory,
   MealSlotType,
 } from '../../types/domain';
@@ -22,7 +23,7 @@ export const COOKING_STYLE_OPTIONS: ReadonlyArray<{ id: CookingStyle; label: str
   { id: 'convenience', label: 'Siêu thị' },
 ];
 
-export const INGREDIENT_UNIT_OPTIONS: ReadonlyArray<{ id: 'g' | 'ml' | 'piece'; label: string }> = [
+export const INGREDIENT_UNIT_OPTIONS: ReadonlyArray<{ id: IngredientUnit; label: string }> = [
   { id: 'g', label: 'Gram (g)' },
   { id: 'ml', label: 'Mililít (ml)' },
   { id: 'piece', label: 'Quả / cái' },
@@ -52,6 +53,28 @@ const MEAL_SLOT_LABEL_MAP: Record<MealSlotType, string> = {
   dinner: 'Tối',
 };
 
+export function getIngredientMarketUnitMeta(unit: IngredientUnit) {
+  if (unit === 'g') {
+    return {
+      multiplier: 1000,
+      inputLabel: 'Đơn giá mỗi 1 kg (VNĐ)',
+      unitSuffix: 'kg',
+    };
+  }
+  if (unit === 'ml') {
+    return {
+      multiplier: 1000,
+      inputLabel: 'Đơn giá mỗi 1 lít (VNĐ)',
+      unitSuffix: 'lít',
+    };
+  }
+  return {
+    multiplier: 1,
+    inputLabel: 'Đơn giá mỗi 1 quả (VNĐ)',
+    unitSuffix: 'quả',
+  };
+}
+
 export function formatCustomFoodSubtitle(item: FoodItem): string {
   const macroSummary = `P ${formatMacroGrams(item.baseProtein)}g / C ${formatMacroGrams(item.baseCarbs)}g / F ${formatMacroGrams(item.baseFat)}g`;
   const slots = item.mealTypes.map((slot) => MEAL_SLOT_LABEL_MAP[slot]).join(', ');
@@ -60,10 +83,13 @@ export function formatCustomFoodSubtitle(item: FoodItem): string {
 
 export function formatCustomIngredientSubtitle(ing: CustomIngredientDraft): string {
   const friendly =
-    ing.unit === 'ml' && ing.unitCategory === 'other'
-      ? `${ing.baseAmount}ml`
+    (ing.unit === 'ml' || ing.unit === 'piece') &&
+    (ing.unitCategory === 'other' || ing.unitCategory === 'veggie')
+      ? formatIngredientAmount(ing.baseAmount, ing.unit)
       : formatFriendlyUnit(ing.baseAmount, ing.unitCategory);
-  return `${formatIngredientAmount(ing.baseAmount, ing.unit)} (${friendly}) | ${ing.pricePerUnitVnd.toLocaleString('vi-VN')}đ`;
+  const meta = getIngredientMarketUnitMeta(ing.unit);
+  const marketPrice = Math.round(ing.pricePerUnitVnd * meta.multiplier).toLocaleString('vi-VN');
+  return `${formatIngredientAmount(ing.baseAmount, ing.unit)} (${friendly}) | ${marketPrice}đ/${meta.unitSuffix}`;
 }
 
 export function useCustomFoods() {

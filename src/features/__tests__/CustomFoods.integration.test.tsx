@@ -397,7 +397,7 @@ describe('Món ăn của tôi (Custom Foods) — Luồng UI & Thực đơn', () 
 
     fireEvent.input(ingNameInput, { target: { value: 'Ức gà tự chọn' } });
     fireEvent.input(ingAmountInput, { target: { value: '180' } });
-    fireEvent.input(ingPriceInput, { target: { value: '110' } });
+    fireEvent.input(ingPriceInput, { target: { value: '110000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Gram (g)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Thịt / cá (lòng bàn tay)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Thịt & Hải sản' }));
@@ -406,7 +406,7 @@ describe('Món ăn của tôi (Custom Foods) — Luồng UI & Thực đơn', () 
     // Thêm nguyên liệu 2 rồi xóa đi để test thao tác xóa
     fireEvent.input(ingNameInput, { target: { value: 'Rau muống thừa' } });
     fireEvent.input(ingAmountInput, { target: { value: '100' } });
-    fireEvent.input(ingPriceInput, { target: { value: '20' } });
+    fireEvent.input(ingPriceInput, { target: { value: '20000' } });
     fireEvent.click(screen.getByRole('button', { name: /Thêm nguyên liệu/i }));
 
     expect(screen.getByText('Ức gà tự chọn')).toBeInTheDocument();
@@ -419,7 +419,7 @@ describe('Món ăn của tôi (Custom Foods) — Luồng UI & Thực đơn', () 
     // Thêm nguyên liệu 3: Cơm trắng (150g, Cơm / tinh bột -> chén cơm)
     fireEvent.input(ingNameInput, { target: { value: 'Cơm trắng nấu sẵn' } });
     fireEvent.input(ingAmountInput, { target: { value: '150' } });
-    fireEvent.input(ingPriceInput, { target: { value: '30' } });
+    fireEvent.input(ingPriceInput, { target: { value: '30000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cơm / tinh bột (chén)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Tinh bột & Bữa xế' }));
     fireEvent.click(screen.getByRole('button', { name: /Thêm nguyên liệu/i }));
@@ -433,7 +433,9 @@ describe('Món ăn của tôi (Custom Foods) — Luồng UI & Thực đơn', () 
     const savedFood = useAppStore.getState().customFoods[0];
     expect(savedFood.ingredients).toHaveLength(2);
     expect(savedFood.ingredients[0].name).toBe('Ức gà tự chọn');
+    expect(savedFood.ingredients[0].pricePerUnitVnd).toBe(110);
     expect(savedFood.ingredients[1].name).toBe('Cơm trắng nấu sẵn');
+    expect(savedFood.ingredients[1].pricePerUnitVnd).toBe(30);
 
     // Mở lại sheet chỉnh sửa để kiểm tra pre-fill nguyên liệu
     const customFoodsPage = container.querySelector('.page[data-name="custom-foods"]') as HTMLElement;

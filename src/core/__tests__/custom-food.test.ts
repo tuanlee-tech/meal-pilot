@@ -304,6 +304,31 @@ describe('custom-food core module', () => {
     expect(res2.ok).toBe(true);
     if (!res2.ok) return;
     expect(res2.item.ingredients[0].ingredientId).toBe(res1.item.ingredients[1].ingredientId);
+
+    // Duplicate ingredients resolving to the same canonical id within one dish are rejected
+    const dupRes = validateCustomFoodInput(
+      makeValidDraft({
+        ingredients: [
+          {
+            name: 'Ức gà nhà mua',
+            baseAmount: 100,
+            unit: 'g',
+            unitCategory: 'protein_meat',
+            groceryCategory: 'meat_seafood',
+            pricePerUnitVnd: 120,
+          },
+          {
+            name: 'ức gà nhà mua',
+            baseAmount: 50,
+            unit: 'g',
+            unitCategory: 'protein_meat',
+            groceryCategory: 'meat_seafood',
+            pricePerUnitVnd: 120,
+          },
+        ],
+      }),
+    );
+    expect(dupRes.ok).toBe(false);
   });
 });
 
