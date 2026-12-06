@@ -11,7 +11,7 @@ import type {
   ScaledIngredient,
   WeeklyPlanResult,
 } from '../types/domain';
-import { formatFriendlyUnit, roundMacroToTenth } from './unit-converter';
+import { formatFriendlyUnit, formatIngredientAmount, roundMacroToTenth } from './unit-converter';
 
 const DAY_LABELS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ Nhật'] as const;
 const MEAL_SLOTS: readonly MealSlotType[] = ['breakfast', 'lunch', 'snack', 'dinner'];
@@ -32,9 +32,8 @@ function createRng(seed?: number): () => number {
 function buildPlannedMeal(food: FoodItem, slotType: MealSlotType): PlannedMeal {
   const ingredients: ScaledIngredient[] = food.ingredients.map((ing) => {
     const scaledAmount = ing.baseAmount;
-    const unitSuffix = ing.unit === 'piece' ? ' quả' : ing.unit;
     const friendlyDisplay = ing.portionNote
-      ? `${ing.portionNote} (${scaledAmount}${unitSuffix})`
+      ? `${ing.portionNote} (${formatIngredientAmount(scaledAmount, ing.unit)})`
       : ing.unit === 'ml' && ing.unitCategory === 'other'
         ? `${scaledAmount}ml`
         : formatFriendlyUnit(scaledAmount, ing.unitCategory);

@@ -17,7 +17,7 @@ import {
   RollingDiceIcon,
 } from '../../components/ui';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
-import { formatMacroGrams } from '../../core/unit-converter';
+import { formatIngredientAmount, formatMacroGrams } from '../../core/unit-converter';
 import { useAppStore } from '../../store/useAppStore';
 import type { MealSlotType, ScaledIngredient } from '../../types/domain';
 import { useMealDetailVideo } from './useMealDetailVideo';
@@ -147,7 +147,7 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
                 key={ing.ingredientId}
                 title={ing.name}
                 subtitle={formatIngredientSubtitle(ing)}
-                after={`${ing.scaledAmount}${ing.unit === 'piece' ? ' quả' : ing.unit}`}
+                after={formatIngredientAmount(ing.scaledAmount, ing.unit)}
               />
             ))}
           </List>

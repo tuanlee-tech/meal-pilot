@@ -19,6 +19,13 @@ export function formatMacroGrams(value: number): string {
   return roundMacroToTenth(value).toFixed(1);
 }
 
+/**
+ * Định dạng khối lượng/số lượng nguyên liệu kèm đơn vị chuẩn (`g`, `ml`, `quả`).
+ */
+export function formatIngredientAmount(amount: number, unit: 'g' | 'ml' | 'piece'): string {
+  return `${amount}${unit === 'piece' ? ' quả' : unit}`;
+}
+
 function formatHalfStep(value: number): string {
   const stepped = Math.max(0.5, Math.round(value * 2) / 2);
   return Number.isInteger(stepped) ? String(stepped) : stepped.toFixed(1);
