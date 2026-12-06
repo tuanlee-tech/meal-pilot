@@ -9,6 +9,7 @@ export function useWalletSync({ isActive = true }: { isActive?: boolean } = {}) 
   const gasUrl = useActiveAppStore((s) => s.gasUrl, isActive);
   const themeMode = useActiveAppStore((s) => s.themeMode, isActive);
   const osTheme = useActiveAppStore((s) => s.osTheme, isActive);
+  const customFoodsCount = useActiveAppStore((s) => s.customFoods.length, isActive);
 
   const watchAdForPoints = useActiveAppStore((s) => s.watchAdForPoints, isActive);
   const claimReferralBonus = useActiveAppStore((s) => s.claimReferralBonus, isActive);
@@ -71,6 +72,7 @@ export function useWalletSync({ isActive = true }: { isActive?: boolean } = {}) 
     gasUrl,
     themeMode,
     osTheme,
+    customFoodsCount,
     isSyncing,
     watchAdForPoints,
     claimReferralBonus,

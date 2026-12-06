@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PERSISTENCE_CONSTANTS, STORAGE_KEYS } from '../config/constants';
+import { CUSTOM_FOOD_CONSTANTS, PERSISTENCE_CONSTANTS, STORAGE_KEYS } from '../config/constants';
 import { ENV } from '../config/env';
 import { calculateNutritionPlan } from '../core/calculator';
 import { resolvePersistedMealImageUrl } from '../core/meal-image';
@@ -9,6 +9,7 @@ import type {
   BodyProfileInput,
   CookingStyleFilter,
   DayMealPlan,
+  FoodItem,
   GroceryCategory,
   GroceryMode,
   MealSlotType,
@@ -48,6 +49,7 @@ export interface PersistedAppState {
   metrics: BodyMetricEntry[];
   cookingStyle: CookingStyleFilter;
   excludedFoodIds: string[];
+  customFoods: FoodItem[];
   days: DayMealPlan[];
   activeDayIndex: number;
   emptyPoolMissingMeal: MealSlotType | null;
@@ -62,6 +64,46 @@ export interface PersistedAppState {
   themeMode: 'dark' | 'light';
   osTheme: 'ios' | 'material';
 }
+
+const FoodIngredientSchema = z.object({
+  ingredientId: z.string(),
+  name: z.string(),
+  baseAmount: z.number().nonnegative(),
+  unit: z.enum(['g', 'ml', 'piece']),
+  unitCategory: z.enum(['protein_meat', 'carb_rice', 'egg', 'fat_oil', 'veggie', 'other']),
+  groceryCategory: z.enum([
+    'meat_seafood',
+    'eggs_dairy_tofu',
+    'veggies_mushrooms',
+    'carbs_snacks',
+    'sauces_spices',
+  ]),
+  pricePerUnitVnd: z.number().nonnegative(),
+  portionNote: z.string().optional(),
+  calories: z.number().optional(),
+  proteinGrams: z.number().optional(),
+  carbsGrams: z.number().optional(),
+  fatGrams: z.number().optional(),
+});
+
+const CustomFoodItemSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(CUSTOM_FOOD_CONSTANTS.MAX_NAME_LENGTH),
+  mealTypes: z.array(z.enum(['breakfast', 'lunch', 'snack', 'dinner'])).min(1),
+  cookingStyles: z.array(z.enum(['quick_10m', 'vietnamese_trad', 'convenience'])),
+  isDryForLunch: z.boolean(),
+  baseCalories: z
+    .number()
+    .min(CUSTOM_FOOD_CONSTANTS.MIN_CALORIES)
+    .max(CUSTOM_FOOD_CONSTANTS.MAX_CALORIES),
+  baseProtein: z.number().min(CUSTOM_FOOD_CONSTANTS.MIN_MACRO_GRAMS),
+  baseCarbs: z.number().min(CUSTOM_FOOD_CONSTANTS.MIN_MACRO_GRAMS),
+  baseFat: z.number().min(CUSTOM_FOOD_CONSTANTS.MIN_MACRO_GRAMS),
+  prepNote: z.string(),
+  imageUrl: z.string().optional(),
+  videoUrl: z.string().optional(),
+  ingredients: z.array(FoodIngredientSchema),
+});
 
 const ScaledIngredientSchema = z.object({
   ingredientId: z.string(),
@@ -137,6 +179,7 @@ export const AppStateSchema = z.object({
   ),
   cookingStyle: z.enum(['all', 'quick_10m', 'vietnamese_trad', 'convenience']),
   excludedFoodIds: z.array(z.string()),
+  customFoods: z.array(CustomFoodItemSchema).optional().default([]),
   days: z.array(DayMealPlanSchema),
   activeDayIndex: z.number().int().min(0).max(6),
   emptyPoolMissingMeal: z.enum(['breakfast', 'lunch', 'snack', 'dinner']).nullable(),
@@ -240,6 +283,7 @@ export function createDefaultAppState(now: Date = new Date()): PersistedAppState
     ],
     cookingStyle: 'all',
     excludedFoodIds: [],
+    customFoods: [],
     days: generated.status === 'OK' ? generated.days : [],
     activeDayIndex: 0,
     emptyPoolMissingMeal: null,

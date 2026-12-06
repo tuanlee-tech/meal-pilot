@@ -1,0 +1,352 @@
+import React, { useState } from 'react';
+import {
+  Block,
+  BlockTitle,
+  f7,
+  List,
+  ListInput,
+  ListItem,
+  PageContent,
+  Sheet,
+  Toggle,
+} from 'framework7-react';
+import { motion } from 'motion/react';
+import { SubpageHeader, type SubpageRouterLike } from '../../components/layout/LazySubpage';
+import { CloseXIcon, MenuPlateIcon, PlusTinyIcon } from '../../components/ui';
+import { CUSTOM_FOOD_CONSTANTS } from '../../config/constants';
+import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
+import type { CookingStyle, MealSlotType } from '../../types/domain';
+import {
+  COOKING_STYLE_OPTIONS,
+  formatCustomFoodSubtitle,
+  MEAL_SLOT_OPTIONS,
+  useCustomFoods,
+} from './useCustomFoods';
+
+interface CustomFoodsPageProps {
+  f7router?: SubpageRouterLike;
+}
+
+const SHEET_SELECTOR = '.fm-add-custom-food-sheet';
+
+function toggleSelection<T>(list: T[], value: T): T[] {
+  return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+}
+
+export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
+  const { customFoods, addCustomFood } = useCustomFoods();
+  const [sheetOpened, setSheetOpened] = useState(false);
+
+  const [name, setName] = useState('');
+  const [mealTypes, setMealTypes] = useState<MealSlotType[]>([]);
+  const [cookingStyles, setCookingStyles] = useState<CookingStyle[]>([]);
+  const [isDryForLunch, setIsDryForLunch] = useState(false);
+  const [caloriesInput, setCaloriesInput] = useState('');
+  const [proteinInput, setProteinInput] = useState('');
+  const [carbsInput, setCarbsInput] = useState('');
+  const [fatInput, setFatInput] = useState('');
+  const [prepNote, setPrepNote] = useState('');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const resetForm = () => {
+    setName('');
+    setMealTypes([]);
+    setCookingStyles([]);
+    setIsDryForLunch(false);
+    setCaloriesInput('');
+    setProteinInput('');
+    setCarbsInput('');
+    setFatInput('');
+    setPrepNote('');
+    setErrorMessage(null);
+  };
+
+  const handleOpenSheet = () => {
+    setErrorMessage(null);
+    setSheetOpened(true);
+  };
+
+  const handleCloseSheet = () => {
+    try {
+      f7?.sheet?.close(SHEET_SELECTOR);
+    } catch {
+      // Ignore in test environment
+    }
+    setSheetOpened(false);
+  };
+
+  const handleSave = () => {
+    const parsedCalories = caloriesInput.trim() === '' ? Number.NaN : Number(caloriesInput);
+    const parsedProtein = proteinInput.trim() === '' ? 0 : Number(proteinInput);
+    const parsedCarbs = carbsInput.trim() === '' ? 0 : Number(carbsInput);
+    const parsedFat = fatInput.trim() === '' ? 0 : Number(fatInput);
+
+    const result = addCustomFood({
+      name,
+      mealTypes,
+      cookingStyles,
+      isDryForLunch,
+      baseCalories: parsedCalories,
+      baseProtein: parsedProtein,
+      baseCarbs: parsedCarbs,
+      baseFat: parsedFat,
+      prepNote,
+    });
+
+    if (!result.ok) {
+      setErrorMessage(result.error);
+      return;
+    }
+
+    resetForm();
+    handleCloseSheet();
+  };
+
+  return (
+    <>
+      <SubpageHeader title="Món ăn của tôi" f7router={f7router}>
+        {customFoods.length > 0 && (
+          <button
+            type="button"
+            className="fm-icon-btn"
+            aria-label="Thêm món mới"
+            onClick={handleOpenSheet}
+            style={{ marginLeft: 'auto' }}
+          >
+            <PlusTinyIcon size={16} />
+          </button>
+        )}
+      </SubpageHeader>
+
+      <motion.div
+        className="fm-page-end"
+        variants={widgetContainerVariants}
+        initial="hidden"
+        animate="visible"
+      >
+        {customFoods.length === 0 ? (
+          <motion.div variants={widgetItemVariants}>
+            <div className="fm-bento-card" style={{ textAlign: 'center', padding: '28px 20px' }}>
+              <div
+                className="fm-bento-mini-icon"
+                style={{
+                  margin: '0 auto 12px',
+                  background: 'rgba(10, 132, 255, 0.14)',
+                  color: '#0a84ff',
+                }}
+              >
+                <MenuPlateIcon size={18} />
+              </div>
+              <div
+                style={{
+                  fontSize: 'var(--fm-text-title)',
+                  fontWeight: 600,
+                  color: 'var(--fm-text-primary)',
+                }}
+              >
+                Chưa có món ăn của tôi
+              </div>
+              <p
+                style={{
+                  fontSize: 'var(--fm-text-caption)',
+                  color: 'var(--fm-text-muted)',
+                  margin: '8px 0 18px',
+                  lineHeight: 1.5,
+                }}
+              >
+                Tự thêm món ăn quen thuộc hằng ngày để hệ thống đưa vào Thực đơn tuần và Đổi món.
+              </p>
+              <button
+                type="button"
+                className="button button-fill button-round button-large"
+                onClick={handleOpenSheet}
+              >
+                Thêm món mới
+              </button>
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div variants={widgetItemVariants}>
+            <BlockTitle>Danh sách món ({customFoods.length})</BlockTitle>
+            <List mediaList strongIos outlineIos insetIos dividersIos>
+              {customFoods.map((item) => (
+                <ListItem
+                  key={item.id}
+                  title={item.name}
+                  after={`${item.baseCalories} kcal`}
+                  subtitle={formatCustomFoodSubtitle(item)}
+                />
+              ))}
+            </List>
+            <Block style={{ marginTop: '12px' }}>
+              <button
+                type="button"
+                className="button button-fill button-round button-large"
+                onClick={handleOpenSheet}
+              >
+                Thêm món mới
+              </button>
+            </Block>
+          </motion.div>
+        )}
+      </motion.div>
+
+      <Sheet
+        className="fm-add-custom-food-sheet"
+        opened={sheetOpened}
+        onSheetClosed={() => setSheetOpened(false)}
+        backdrop
+        closeByBackdropClick
+        style={{
+          height: 'auto',
+          maxHeight: '88vh',
+          borderTopLeftRadius: '28px',
+          borderTopRightRadius: '28px',
+        }}
+      >
+        <div className="fm-sheet-handle" />
+        <div className="fm-sheet-head">
+          <h2 className="fm-sheet-title">Thêm món ăn mới</h2>
+          <button
+            type="button"
+            aria-label="Đóng thêm món ăn"
+            className="fm-sheet-close"
+            onClick={handleCloseSheet}
+          >
+            <CloseXIcon />
+          </button>
+        </div>
+
+        <PageContent style={{ paddingTop: 0, paddingBottom: '28px' }}>
+          {errorMessage && (
+            <div
+              role="alert"
+              style={{
+                margin: '0 16px 12px',
+                padding: '10px 14px',
+                borderRadius: '12px',
+                background: 'rgba(239, 68, 68, 0.14)',
+                color: '#ef4444',
+                fontSize: 'var(--fm-text-caption)',
+                fontWeight: 600,
+              }}
+            >
+              {errorMessage}
+            </div>
+          )}
+
+          <List strongIos outlineIos insetIos dividersIos>
+            <ListInput
+              inputId="custom-food-name"
+              label="Tên món"
+              type="text"
+              maxlength={CUSTOM_FOOD_CONSTANTS.MAX_NAME_LENGTH}
+              placeholder="VD: Ức gà áp chảo nhà làm"
+              value={name}
+              onInput={(e) => setName((e.target as HTMLInputElement).value)}
+            />
+            <ListInput
+              inputId="custom-food-calories"
+              label="Calo (kcal)"
+              type="number"
+              inputmode="numeric"
+              placeholder={`${CUSTOM_FOOD_CONSTANTS.MIN_CALORIES} - ${CUSTOM_FOOD_CONSTANTS.MAX_CALORIES}`}
+              value={caloriesInput}
+              onInput={(e) => setCaloriesInput((e.target as HTMLInputElement).value)}
+            />
+            <ListInput
+              inputId="custom-food-protein"
+              label="Đạm (g)"
+              type="number"
+              inputmode="decimal"
+              placeholder="0"
+              value={proteinInput}
+              onInput={(e) => setProteinInput((e.target as HTMLInputElement).value)}
+            />
+            <ListInput
+              inputId="custom-food-carbs"
+              label="Tinh bột (g)"
+              type="number"
+              inputmode="decimal"
+              placeholder="0"
+              value={carbsInput}
+              onInput={(e) => setCarbsInput((e.target as HTMLInputElement).value)}
+            />
+            <ListInput
+              inputId="custom-food-fat"
+              label="Chất béo (g)"
+              type="number"
+              inputmode="decimal"
+              placeholder="0"
+              value={fatInput}
+              onInput={(e) => setFatInput((e.target as HTMLInputElement).value)}
+            />
+            <ListInput
+              inputId="custom-food-prep-note"
+              label="Ghi chú chế biến"
+              type="text"
+              placeholder="Ghi chú cách sơ chế hoặc nấu nhanh"
+              value={prepNote}
+              onInput={(e) => setPrepNote((e.target as HTMLInputElement).value)}
+            />
+            <ListItem title="Món khô bữa trưa">
+              <Toggle
+                slot="after"
+                checked={isDryForLunch}
+                onToggleChange={(checked: boolean) => setIsDryForLunch(checked)}
+              />
+            </ListItem>
+          </List>
+
+          <BlockTitle style={{ marginTop: '6px', marginBottom: '8px' }}>Bữa phù hợp</BlockTitle>
+          <div className="fm-cat-chip-grid">
+            {MEAL_SLOT_OPTIONS.map((opt) => {
+              const active = mealTypes.includes(opt.id);
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={active ? 'fm-day-toggle-pill is-active' : 'fm-day-toggle-pill'}
+                  onClick={() => setMealTypes((prev) => toggleSelection(prev, opt.id))}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <BlockTitle style={{ marginTop: '14px', marginBottom: '8px' }}>
+            Phong cách nấu (tùy chọn)
+          </BlockTitle>
+          <div className="fm-cat-chip-grid">
+            {COOKING_STYLE_OPTIONS.map((opt) => {
+              const active = cookingStyles.includes(opt.id);
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={active ? 'fm-day-toggle-pill is-active' : 'fm-day-toggle-pill'}
+                  onClick={() => setCookingStyles((prev) => toggleSelection(prev, opt.id))}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <Block style={{ marginTop: '16px' }}>
+            <button
+              type="button"
+              className="button button-fill button-round button-large"
+              onClick={handleSave}
+            >
+              Lưu món ăn
+            </button>
+          </Block>
+        </PageContent>
+      </Sheet>
+    </>
+  );
+}
+
+export default CustomFoodsPage;

@@ -119,3 +119,11 @@ export const RECIPE_BOOKMARK_CONSTANTS = {
   ALLOWED_PROTOCOLS: ['https:', 'http:'] as readonly string[],
 } as const;
 
+export const CUSTOM_FOOD_CONSTANTS = {
+  ID_PREFIX: 'custom_',
+  MAX_NAME_LENGTH: 80,
+  MIN_CALORIES: 50,
+  MAX_CALORIES: 2000,
+  MIN_MACRO_GRAMS: 0,
+} as const;
+

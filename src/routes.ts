@@ -32,6 +32,14 @@ const LazyBackupRestorePage = createLazySubpage(
   },
 );
 
+const LazyCustomFoodsPage = createLazySubpage(
+  () => import('./features/custom-foods/CustomFoodsPage'),
+  {
+    pageName: 'custom-foods',
+    title: 'Món ăn của tôi',
+  },
+);
+
 export const appRoutes = [
   {
     path: '/metrics-history/',
@@ -48,5 +56,9 @@ export const appRoutes = [
   {
     path: '/backup-restore/',
     component: LazyBackupRestorePage,
+  },
+  {
+    path: '/custom-foods/',
+    component: LazyCustomFoodsPage,
   },
 ];

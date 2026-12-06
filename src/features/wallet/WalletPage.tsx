@@ -6,6 +6,7 @@ import {
   BackupArchiveIcon,
   CloudSyncIcon,
   GiftShareIcon,
+  MenuPlateIcon,
   MoonMinimalIcon,
   PlayMediaIcon,
   SparklesStarIcon,
@@ -42,6 +43,7 @@ function WalletTabContent({ isActive }: { isActive: boolean }) {
     earlyBirdFreeMode,
     gasUrl,
     themeMode,
+    customFoodsCount,
     watchAdForPoints,
     claimReferralBonus,
     unlockProWithPoints,
@@ -205,6 +207,16 @@ function WalletTabContent({ isActive }: { isActive: boolean }) {
               checked={earlyBirdFreeMode}
               onToggleChange={() => toggleEarlyBirdPreview()}
             />
+          </ListItem>
+
+          <ListItem
+            link="/custom-foods/"
+            title="Món ăn của tôi"
+            after={`${customFoodsCount} món`}
+          >
+            <div slot="media" className="fm-ios-icon-box" style={{ background: '#10b981' }}>
+              <MenuPlateIcon size={16} />
+            </div>
           </ListItem>
 
           <ListItem

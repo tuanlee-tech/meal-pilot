@@ -2,8 +2,10 @@ import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { ERROR_CODES } from '../config/constants';
 import { calculateNutritionPlan, recalculateOnMilestoneCheck } from '../core/calculator';
+import { mergeFoodPool, validateCustomFoodInput, type CustomFoodDraft } from '../core/custom-food';
 import { generateWeeklyPlan, rerollSingleMeal, swapMealSlots } from '../core/meal-matcher';
 import { checkProAccess, redeemProUnlock, rewardAdWatch, rewardReferral } from '../core/quota-engine';
+import defaultFoodDb from '../data/food-database.json';
 import {
   createDefaultAppState,
   flushPendingAppState,
@@ -27,7 +29,6 @@ export interface ToastMessage {
 }
 
 interface AppStore extends PersistedAppState {
-  customFoods?: FoodItem[];
   toast: ToastMessage | null;
   clearToast: () => void;
   showToast: (text: string, tone?: ToastMessage['tone']) => void;
@@ -42,6 +43,7 @@ interface AppStore extends PersistedAppState {
   toggleMealEaten: (dayIndex: number, mealIndex: number) => void;
   excludeFoodItem: (foodId: string) => void;
   restoreDefaultFoodPool: () => void;
+  addCustomFood: (draft: CustomFoodDraft) => { ok: true; item: FoodItem } | { ok: false; error: string };
   setGroceryMode: (mode: GroceryMode) => void;
   toggleCustomGroceryDay: (dayIndex: number) => void;
   toggleGroceryChecked: (groceryKey: string, dayIndices?: number[]) => void;
@@ -68,6 +70,7 @@ export function extractPersistedState(state: AppStore): PersistedAppState {
     metrics: state.metrics,
     cookingStyle: state.cookingStyle,
     excludedFoodIds: state.excludedFoodIds,
+    customFoods: state.customFoods,
     days: state.days,
     activeDayIndex: state.activeDayIndex,
     emptyPoolMissingMeal: state.emptyPoolMissingMeal,
@@ -97,7 +100,6 @@ const initial = loadAppState();
 
 export const useAppStore = create<AppStore>((set, get) => ({
   ...initial,
-  customFoods: [],
   toast: null,
 
   clearToast: () => set({ toast: null }),
@@ -110,6 +112,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       targetCalories: plan.targetCalories,
       cookingStyle: state.cookingStyle,
       excludedFoodIds: state.excludedFoodIds,
+      foodDatabase: mergeFoodPool(defaultFoodDb as FoodItem[], state.customFoods),
     });
     persistAndSet(set, get, {
       profile: nextProfile,
@@ -153,6 +156,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       targetCalories: check.updatedPlan.targetCalories,
       cookingStyle: state.cookingStyle,
       excludedFoodIds: state.excludedFoodIds,
+      foodDatabase: mergeFoodPool(defaultFoodDb as FoodItem[], state.customFoods),
     });
 
     persistAndSet(set, get, {
@@ -203,6 +207,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       targetCalories: plan.targetCalories,
       cookingStyle: style,
       excludedFoodIds: state.excludedFoodIds,
+      foodDatabase: mergeFoodPool(defaultFoodDb as FoodItem[], state.customFoods),
     });
     persistAndSet(set, get, {
       cookingStyle: style,
@@ -225,6 +230,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       targetCalories: plan.targetCalories,
       cookingStyle: state.cookingStyle,
       excludedFoodIds: state.excludedFoodIds,
+      foodDatabase: mergeFoodPool(defaultFoodDb as FoodItem[], state.customFoods),
     });
     persistAndSet(set, get, {
       days: result.status === 'OK' ? result.days : state.days,
@@ -251,6 +257,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
             targetCalories: plan.targetCalories,
             cookingStyle: state.cookingStyle,
             excludedFoodIds: state.excludedFoodIds,
+            foodDatabase: mergeFoodPool(defaultFoodDb as FoodItem[], state.customFoods),
           })
         : d,
     );
@@ -288,6 +295,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       targetCalories: plan.targetCalories,
       cookingStyle: state.cookingStyle,
       excludedFoodIds: nextExcluded,
+      foodDatabase: mergeFoodPool(defaultFoodDb as FoodItem[], state.customFoods),
     });
     persistAndSet(set, get, {
       excludedFoodIds: nextExcluded,
@@ -304,6 +312,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       targetCalories: plan.targetCalories,
       cookingStyle: 'all',
       excludedFoodIds: [],
+      foodDatabase: mergeFoodPool(defaultFoodDb as FoodItem[], state.customFoods),
     });
     persistAndSet(set, get, {
       cookingStyle: 'all',
@@ -312,6 +321,19 @@ export const useAppStore = create<AppStore>((set, get) => ({
       emptyPoolMissingMeal: null,
     });
     get().showToast('Đã khôi phục toàn bộ kho món ăn mặc định!');
+  },
+
+  addCustomFood: (draft) => {
+    const validated = validateCustomFoodInput(draft);
+    if (!validated.ok) {
+      return validated;
+    }
+    const state = get();
+    persistAndSet(set, get, {
+      customFoods: [validated.item, ...state.customFoods],
+    });
+    get().showToast(`Đã thêm "${validated.item.name}" vào Món ăn của tôi!`);
+    return { ok: true, item: validated.item };
   },
 
   setGroceryMode: (mode) => {
@@ -472,14 +494,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   restoreFromBackup: (nextState) => {
-    persistAndSet(set, get, { ...nextState, customFoods: [] });
+    persistAndSet(set, get, nextState);
     flushPendingAppState();
     get().showToast('Đã khôi phục dữ liệu từ bản sao lưu!');
   },
 
   resetAllData: () => {
     const fresh = createDefaultAppState();
-    persistAndSet(set, get, { ...fresh, customFoods: [] });
+    persistAndSet(set, get, fresh);
     get().showToast('Đã khôi phục toàn bộ dữ liệu mặc định', 'info');
   },
 }));

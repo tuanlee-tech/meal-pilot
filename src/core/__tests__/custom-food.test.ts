@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest';
+import { CUSTOM_FOOD_CONSTANTS } from '../../config/constants';
+import { createBackupPayload, parseBackupPayload } from '../backup';
+import { mergeFoodPool, validateCustomFoodInput, type CustomFoodDraft } from '../custom-food';
+import { createDefaultAppState, hydratePersistedAppState } from '../../storage/app-storage';
+import type { FoodItem } from '../../types/domain';
+
+function makeValidDraft(overrides: Partial<CustomFoodDraft> = {}): CustomFoodDraft {
+  return {
+    name: 'Ức gà áp chảo nhà làm',
+    mealTypes: ['lunch', 'dinner'],
+    cookingStyles: ['quick_10m'],
+    isDryForLunch: true,
+    baseCalories: 420,
+    baseProtein: 45.24,
+    baseCarbs: 12.36,
+    baseFat: 18.14,
+    prepNote: 'Áp chảo 5 phút mỗi mặt với ít dầu ô liu.',
+    ...overrides,
+  };
+}
+
+describe('custom-food core module', () => {
+  it('validates a valid custom food draft, rounds macros to 0.1g, and assigns custom_ id prefix', () => {
+    const result = validateCustomFoodInput(makeValidDraft(), () => 'abc123');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.item.id).toBe(`${CUSTOM_FOOD_CONSTANTS.ID_PREFIX}abc123`);
+    expect(result.item.name).toBe('Ức gà áp chảo nhà làm');
+    expect(result.item.mealTypes).toEqual(['lunch', 'dinner']);
+    expect(result.item.cookingStyles).toEqual(['quick_10m']);
+    expect(result.item.isDryForLunch).toBe(true);
+    expect(result.item.baseCalories).toBe(420);
+    expect(result.item.baseProtein).toBe(45.2);
+    expect(result.item.baseCarbs).toBe(12.4);
+    expect(result.item.baseFat).toBe(18.1);
+    expect(result.item.ingredients).toEqual([]);
+  });
+
+  it('rejects empty or whitespace-only name and names exceeding 80 characters', () => {
+    const emptyRes = validateCustomFoodInput(makeValidDraft({ name: '   ' }));
+    expect(emptyRes.ok).toBe(false);
+
+    const tooLongRes = validateCustomFoodInput(
+      makeValidDraft({ name: 'a'.repeat(CUSTOM_FOOD_CONSTANTS.MAX_NAME_LENGTH + 1) }),
+    );
+    expect(tooLongRes.ok).toBe(false);
+
+    const maxOkRes = validateCustomFoodInput(
+      makeValidDraft({ name: `  ${'a'.repeat(CUSTOM_FOOD_CONSTANTS.MAX_NAME_LENGTH)}  ` }),
+    );
+    expect(maxOkRes.ok).toBe(true);
+  });
+
+  it('rejects empty mealTypes list', () => {
+    const res = validateCustomFoodInput(makeValidDraft({ mealTypes: [] }));
+    expect(res.ok).toBe(false);
+  });
+
+  it('rejects calories outside 50..2000 or non-finite values, and accepts boundaries 50 and 2000', () => {
+    expect(validateCustomFoodInput(makeValidDraft({ baseCalories: 49 })).ok).toBe(false);
+    expect(validateCustomFoodInput(makeValidDraft({ baseCalories: 2001 })).ok).toBe(false);
+    expect(validateCustomFoodInput(makeValidDraft({ baseCalories: Number.NaN })).ok).toBe(false);
+    expect(validateCustomFoodInput(makeValidDraft({ baseCalories: Number.POSITIVE_INFINITY })).ok).toBe(false);
+
+    expect(validateCustomFoodInput(makeValidDraft({ baseCalories: 50 })).ok).toBe(true);
+    expect(validateCustomFoodInput(makeValidDraft({ baseCalories: 2000 })).ok).toBe(true);
+  });
+
+  it('rejects negative or non-finite macros and allows 0g macros', () => {
+    expect(validateCustomFoodInput(makeValidDraft({ baseProtein: -0.1 })).ok).toBe(false);
+    expect(validateCustomFoodInput(makeValidDraft({ baseCarbs: -1 })).ok).toBe(false);
+    expect(validateCustomFoodInput(makeValidDraft({ baseFat: Number.NaN })).ok).toBe(false);
+
+    const zeroMacros = validateCustomFoodInput(
+      makeValidDraft({ baseProtein: 0, baseCarbs: 0, baseFat: 0 }),
+    );
+    expect(zeroMacros.ok).toBe(true);
+  });
+
+  it('merges customFoods before defaultFoods when non-empty and returns copy of defaultFoods when empty', () => {
+    const defaultFoods: FoodItem[] = [
+      {
+        id: 'default_1',
+        name: 'Phở gà',
+        mealTypes: ['breakfast'],
+        cookingStyles: ['vietnamese_trad'],
+        isDryForLunch: false,
+        baseCalories: 400,
+        baseProtein: 30,
+        baseCarbs: 50,
+        baseFat: 8,
+        prepNote: '',
+        ingredients: [],
+      },
+    ];
+    const customFoods: FoodItem[] = [
+      {
+        id: `${CUSTOM_FOOD_CONSTANTS.ID_PREFIX}1`,
+        name: 'Trứng ốp la',
+        mealTypes: ['breakfast'],
+        cookingStyles: ['quick_10m'],
+        isDryForLunch: false,
+        baseCalories: 250,
+        baseProtein: 18,
+        baseCarbs: 2,
+        baseFat: 18,
+        prepNote: '',
+        ingredients: [],
+      },
+    ];
+
+    expect(mergeFoodPool(defaultFoods, [])).toEqual(defaultFoods);
+    expect(mergeFoodPool(defaultFoods, [])).not.toBe(defaultFoods);
+
+    const merged = mergeFoodPool(defaultFoods, customFoods);
+    expect(merged).toHaveLength(2);
+    expect(merged[0].id).toBe(`${CUSTOM_FOOD_CONSTANTS.ID_PREFIX}1`);
+    expect(merged[1].id).toBe('default_1');
+  });
+});
+
+describe('customFoods storage hydration and backup round-trip', () => {
+  it('hydrates legacy state without customFoods as empty array', () => {
+    const defaultState = createDefaultAppState(new Date('2026-04-01T00:00:00.000Z'));
+    const { customFoods: _omitted, ...legacyWithoutCustomFoods } = defaultState;
+
+    const hydrated = hydratePersistedAppState(legacyWithoutCustomFoods);
+    expect(hydrated).not.toBeNull();
+    expect(hydrated?.customFoods).toEqual([]);
+  });
+
+  it('preserves customFoods across backup export and restore parse round-trip', () => {
+    const validated = validateCustomFoodInput(makeValidDraft(), () => 'roundtrip_1');
+    expect(validated.ok).toBe(true);
+    if (!validated.ok) return;
+
+    const state = createDefaultAppState(new Date('2026-04-01T00:00:00.000Z'));
+    state.customFoods = [validated.item];
+
+    const payload = createBackupPayload(state, '2026-04-01T10:00:00.000Z');
+    const parsed = parseBackupPayload(payload.json);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    expect(parsed.state.customFoods).toHaveLength(1);
+    expect(parsed.state.customFoods[0]).toEqual(validated.item);
+  });
+});
