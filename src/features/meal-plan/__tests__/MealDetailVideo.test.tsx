@@ -134,4 +134,78 @@ describe('MealDetailPage — Liên kết công thức (Bookmark)', () => {
     expect(screen.queryByText(/Liên kết công thức/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Xem video \/ công thức gốc/i })).not.toBeInTheDocument();
   });
+
+  it('hiển thị chính xác macro thập phân 1 chữ số, mediaList nguyên liệu (ước lượng + Kcal/P/C/F) và ẩn link cho Bữa xế', () => {
+    useAppStore.getState().resetAllData();
+    const vienUcGa = (defaultFoodDb as FoodItem[]).find(
+      (f) => f.id === 'food_bf_vien_uc_ga_khoai_tay',
+    )!;
+    const currentDays = useAppStore.getState().days;
+    act(() => {
+      useAppStore.setState({
+        days: [
+          {
+            ...currentDays[0],
+            meals: [
+              {
+                ...currentDays[0].meals[0],
+                foodId: vienUcGa.id,
+                name: vienUcGa.name,
+                calories: vienUcGa.baseCalories,
+                proteinGrams: vienUcGa.baseProtein,
+                carbsGrams: vienUcGa.baseCarbs,
+                fatGrams: vienUcGa.baseFat,
+                prepNote: vienUcGa.prepNote,
+                ingredients: vienUcGa.ingredients.map((ing) => ({
+                  ...ing,
+                  scaledAmount: ing.baseAmount,
+                  friendlyDisplay: `${ing.portionNote} (${ing.baseAmount}${ing.unit})`,
+                })),
+              },
+              ...currentDays[0].meals.slice(1),
+            ],
+          },
+          ...currentDays.slice(1),
+        ],
+      });
+    });
+
+    const { container } = render(
+      <F7App theme="ios">
+        <View>
+          <Page name="meal-detail">
+            <MealDetailPage dayIndex="0" mealIndex="0" />
+          </Page>
+        </View>
+      </F7App>,
+    );
+
+    expect(screen.getByText('400 kcal')).toBeInTheDocument();
+    expect(screen.getByText('39.0g')).toBeInTheDocument();
+    expect(screen.getByText('47.2g')).toBeInTheDocument();
+    expect(screen.getByText('4.9g')).toBeInTheDocument();
+
+    expect(container.querySelector('.media-list')).not.toBeNull();
+    expect(screen.getByText('Ức gà phi lê (sống)')).toBeInTheDocument();
+    expect(screen.getByText('150g')).toBeInTheDocument();
+    expect(screen.getByText(/~1,2 lòng bàn tay/)).toBeInTheDocument();
+    expect(screen.getByText(/173 kcal \/ P 34\.5g \/ C 0\.0g \/ F 2\.3g/)).toBeInTheDocument();
+
+    const bookmarkLink = screen.getByRole('link', { name: /Xem video \/ công thức gốc/i });
+    expect(bookmarkLink).toHaveAttribute('href', vienUcGa.videoUrl);
+
+    cleanup();
+
+    render(
+      <F7App theme="ios">
+        <View>
+          <Page name="meal-detail">
+            <MealDetailPage dayIndex="0" mealIndex="2" />
+          </Page>
+        </View>
+      </F7App>,
+    );
+    expect(screen.queryByText(/Liên kết công thức/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Xem video \/ công thức gốc/i })).not.toBeInTheDocument();
+  });
 });

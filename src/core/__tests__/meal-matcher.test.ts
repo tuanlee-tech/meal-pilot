@@ -8,7 +8,7 @@ const FOOD_DATABASE = rawFoodDatabase as FoodItem[];
 
 describe('meal-matcher (TC-10 .. TC-13)', () => {
   it('TC-10: sinh thực đơn 7 ngày lọc theo sở thích, loại bỏ món bị ẩn, ưu tiên món khô bữa trưa và không lặp 3 ngày liền', () => {
-    const excludedId = 'food_ln_bo_hanh_tay';
+    const excludedId = 'food_ln_suon_cot_let';
     const result = generateWeeklyPlan({
       targetCalories: NUTRITION_CONSTANTS.REFERENCE_BASE_CALORIES,
       cookingStyle: 'quick_10m',
@@ -124,5 +124,104 @@ describe('meal-matcher (TC-10 .. TC-13)', () => {
     const updatedItem = groceryWithCustomPrice.find((g) => g.ingredientId === firstIngId);
     expect(updatedItem?.unitPriceVnd).toBe(customUnitPrice);
     expect(updatedItem?.estimatedCostVnd).toBe(Math.round(updatedItem!.totalAmount * customUnitPrice));
+  });
+
+  it('bộ dữ liệu chuẩn có đủ 24 món (21 món chính gắn Reel + 3 món xế) và mọi ingredientId thống nhất đơn vị', () => {
+    expect(FOOD_DATABASE).toHaveLength(24);
+    expect(FOOD_DATABASE.filter((f) => f.mealTypes.includes('breakfast'))).toHaveLength(7);
+    expect(FOOD_DATABASE.filter((f) => f.mealTypes.includes('lunch'))).toHaveLength(7);
+    expect(FOOD_DATABASE.filter((f) => f.mealTypes.includes('snack'))).toHaveLength(3);
+    expect(FOOD_DATABASE.filter((f) => f.mealTypes.includes('dinner'))).toHaveLength(7);
+
+    const withVideo = FOOD_DATABASE.filter((f) => Boolean(f.videoUrl));
+    expect(withVideo).toHaveLength(21);
+    for (const item of withVideo) {
+      expect(item.videoUrl).toMatch(/^https:\/\/www\.facebook\.com\/reel\/\d+$/);
+    }
+
+    const snacks = FOOD_DATABASE.filter((f) => f.mealTypes.includes('snack'));
+    for (const snack of snacks) {
+      expect(snack.videoUrl).toBeUndefined();
+    }
+
+    const unitByIngredientId = new Map<string, string>();
+    for (const dish of FOOD_DATABASE) {
+      for (const ing of dish.ingredients) {
+        const prev = unitByIngredientId.get(ing.ingredientId);
+        if (prev) {
+          expect(ing.unit).toBe(prev);
+        } else {
+          unitByIngredientId.set(ing.ingredientId, ing.unit);
+        }
+      }
+    }
+  });
+
+  it('mọi CookingStyleFilter đều sinh được thực đơn 7 ngày × 4 bữa và có ít nhất 3 món trưa khô', () => {
+    const filters = ['all', 'quick_10m', 'vietnamese_trad', 'convenience'] as const;
+    for (const cookingStyle of filters) {
+      const result = generateWeeklyPlan({
+        targetCalories: NUTRITION_CONSTANTS.REFERENCE_BASE_CALORIES,
+        cookingStyle,
+        excludedFoodIds: [],
+        foodDatabase: FOOD_DATABASE,
+        seed: 12,
+      });
+      expect(result.status).toBe('OK');
+      if (result.status !== 'OK') continue;
+      expect(result.days).toHaveLength(7);
+      for (const day of result.days) {
+        expect(day.meals).toHaveLength(4);
+      }
+
+      if (cookingStyle !== 'all') {
+        const dryLunchCount = FOOD_DATABASE.filter(
+          (f) =>
+            f.mealTypes.includes('lunch') &&
+            f.isDryForLunch &&
+            f.cookingStyles.includes(cookingStyle),
+        ).length;
+        expect(dryLunchCount).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it('ADR 0005: giữ cố định 1 khẩu phần chuẩn và macro thập phân chính xác dù targetCalories là 1400 hay 2200', () => {
+    const sampleDish = FOOD_DATABASE.find((f) => f.id === 'food_bf_vien_uc_ga_khoai_tay')!;
+    expect(sampleDish).toBeDefined();
+
+    for (const targetCalories of [1400, 2200]) {
+      const plan = generateWeeklyPlan({
+        targetCalories,
+        cookingStyle: 'all',
+        excludedFoodIds: [],
+        foodDatabase: [
+          sampleDish,
+          FOOD_DATABASE.find((f) => f.id === 'food_ln_suon_cot_let')!,
+          FOOD_DATABASE.find((f) => f.id === 'food_sn_khoai_sua_chua')!,
+          FOOD_DATABASE.find((f) => f.id === 'food_dn_tom_tomyum')!,
+        ],
+        seed: 1,
+      });
+      expect(plan.status).toBe('OK');
+      if (plan.status !== 'OK') continue;
+
+      const breakfast = plan.days[0].meals[0];
+      expect(breakfast.calories).toBe(400);
+      expect(breakfast.proteinGrams).toBe(39.0);
+      expect(breakfast.carbsGrams).toBe(47.2);
+      expect(breakfast.fatGrams).toBe(4.9);
+      breakfast.ingredients.forEach((ing, idx) => {
+        expect(ing.scaledAmount).toBe(sampleDish.ingredients[idx].baseAmount);
+        expect(ing.portionNote).toBe(sampleDish.ingredients[idx].portionNote);
+        expect(ing.calories).toBe(sampleDish.ingredients[idx].calories);
+      });
+
+      const dinner = plan.days[0].meals[3];
+      expect(dinner.calories).toBe(336);
+      expect(dinner.proteinGrams).toBe(41.0);
+      expect(dinner.carbsGrams).toBe(16.3);
+      expect(dinner.fatGrams).toBe(12.2);
+    }
   });
 });

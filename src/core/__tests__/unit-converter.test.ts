@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { NUTRITION_CONSTANTS, UNIT_CONSTANTS } from '../../config/constants';
-import { formatFriendlyUnit, scalePortionByCalories } from '../unit-converter';
+import {
+  formatFriendlyUnit,
+  formatMacroGrams,
+  roundMacroToTenth,
+  scalePortionByCalories,
+} from '../unit-converter';
 
 describe('unit-converter (TC-06 .. TC-09)', () => {
   it('TC-06: co giãn khẩu phần thịt theo targetCalories, làm tròn bội số MEAT_ROUND_STEP_G và khóa sàn MIN_MEAT_GRAMS', () => {
@@ -62,5 +67,15 @@ describe('unit-converter (TC-06 .. TC-09)', () => {
     expect(oilText).toContain(`${UNIT_CONSTANTS.FAT_SPOON_STEP_ML * 2}ml`);
     expect(scaledOil % UNIT_CONSTANTS.FAT_SPOON_STEP_ML).toBe(0);
     expect(scaledOil).toBeGreaterThanOrEqual(UNIT_CONSTANTS.FAT_SPOON_STEP_ML);
+  });
+
+  it('làm tròn và định dạng macro chính xác tới 1 chữ số thập phân (tránh nhiễu float IEEE-754)', () => {
+    expect(UNIT_CONSTANTS.MACRO_DECIMAL_FACTOR).toBe(10);
+    expect(roundMacroToTenth(39.0 + 47.2 + 35.7)).toBe(121.9);
+    expect(roundMacroToTenth(4.94)).toBe(4.9);
+    expect(roundMacroToTenth(4.95)).toBe(5);
+    expect(formatMacroGrams(39)).toBe('39.0');
+    expect(formatMacroGrams(47.24)).toBe('47.2');
+    expect(formatMacroGrams(4.95)).toBe('5.0');
   });
 });

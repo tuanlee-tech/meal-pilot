@@ -66,9 +66,10 @@ describe('TabIsolation & Stagger De-Replay', () => {
       attributes: true,
     });
 
+    const firstIngId = useAppStore.getState().days[0].meals[0].ingredients[0].ingredientId;
     act(() => {
       useAppStore.getState().toggleMealEaten(0, 0);
-      useAppStore.getState().toggleGroceryChecked('ing_chicken_breast', [0]);
+      useAppStore.getState().toggleGroceryChecked(firstIngId, [0]);
       useAppStore.getState().watchAdForPoints();
     });
 

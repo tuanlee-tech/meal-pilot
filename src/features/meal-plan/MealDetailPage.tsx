@@ -17,9 +17,23 @@ import {
   RollingDiceIcon,
 } from '../../components/ui';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
+import { formatMacroGrams } from '../../core/unit-converter';
 import { useAppStore } from '../../store/useAppStore';
-import type { MealSlotType } from '../../types/domain';
+import type { MealSlotType, ScaledIngredient } from '../../types/domain';
 import { useMealDetailVideo } from './useMealDetailVideo';
+
+function formatIngredientSubtitle(ing: ScaledIngredient): string | undefined {
+  const parts: string[] = [];
+  if (ing.portionNote) {
+    parts.push(ing.portionNote);
+  }
+  if (ing.calories !== undefined) {
+    parts.push(
+      `${ing.calories} kcal / P ${formatMacroGrams(ing.proteinGrams ?? 0)}g / C ${formatMacroGrams(ing.carbsGrams ?? 0)}g / F ${formatMacroGrams(ing.fatGrams ?? 0)}g`,
+    );
+  }
+  return parts.length > 0 ? parts.join(' / ') : undefined;
+}
 
 const SLOT_NAMES: Record<MealSlotType, string> = {
   breakfast: 'Bữa Sáng (07:15)',
@@ -104,19 +118,19 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
                 <div>
                   <div style={{ fontSize: '11px', color: '#0a84ff' }}>Đạm</div>
                   <strong style={{ fontSize: '16px', color: '#0a84ff' }} className="tabular-nums">
-                    {meal.proteinGrams}g
+                    {formatMacroGrams(meal.proteinGrams)}g
                   </strong>
                 </div>
                 <div>
                   <div style={{ fontSize: '11px', color: '#12b76a' }}>Tinh bột</div>
                   <strong style={{ fontSize: '16px', color: '#12b76a' }} className="tabular-nums">
-                    {meal.carbsGrams}g
+                    {formatMacroGrams(meal.carbsGrams)}g
                   </strong>
                 </div>
                 <div>
                   <div style={{ fontSize: '11px', color: '#f79009' }}>Chất béo</div>
                   <strong style={{ fontSize: '16px', color: '#f79009' }} className="tabular-nums">
-                    {meal.fatGrams}g
+                    {formatMacroGrams(meal.fatGrams)}g
                   </strong>
                 </div>
               </div>
@@ -126,13 +140,14 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
         </motion.div>
 
         <motion.div variants={widgetItemVariants}>
-          <BlockTitle>Định lượng đơn vị thân thuộc</BlockTitle>
-          <List strongIos outlineIos insetIos dividersIos>
+          <BlockTitle>Định lượng &amp; Macro nguyên liệu</BlockTitle>
+          <List mediaList strongIos outlineIos insetIos dividersIos>
             {meal.ingredients.map((ing) => (
               <ListItem
                 key={ing.ingredientId}
                 title={ing.name}
-                after={ing.friendlyDisplay}
+                subtitle={formatIngredientSubtitle(ing)}
+                after={`${ing.scaledAmount}${ing.unit === 'piece' ? ' quả' : ing.unit}`}
               />
             ))}
           </List>

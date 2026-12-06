@@ -21,7 +21,15 @@ describe('Compositor GPU & Below-the-Fold CSS Containment', () => {
 
   it('thanh tiến độ dùng transform: scaleX thay vì width và drawer dùng transform/opacity thay vì height', () => {
     useAppStore.getState().resetAllData();
-    useAppStore.getState().toggleGroceryChecked('ing_chicken_breast', [0]);
+    const days = useAppStore.getState().days;
+    const day0IngIds = new Set(days[0].meals.flatMap((m) => m.ingredients.map((i) => i.ingredientId)));
+    const otherDaysIngIds = new Set(
+      days.slice(1).flatMap((d) => d.meals.flatMap((m) => m.ingredients.map((i) => i.ingredientId))),
+    );
+    const partialIngId =
+      Array.from(day0IngIds).find((id) => otherDaysIngIds.has(id)) ??
+      days[0].meals[0].ingredients[0].ingredientId;
+    useAppStore.getState().toggleGroceryChecked(partialIngId, [0]);
     useAppStore.getState().setGroceryMode('weekly_1');
     flushPendingAppState();
 

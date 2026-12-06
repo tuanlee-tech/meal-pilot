@@ -77,6 +77,11 @@ const ScaledIngredientSchema = z.object({
     'sauces_spices',
   ]),
   pricePerUnitVnd: z.number(),
+  portionNote: z.string().optional(),
+  calories: z.number().optional(),
+  proteinGrams: z.number().optional(),
+  carbsGrams: z.number().optional(),
+  fatGrams: z.number().optional(),
   scaledAmount: z.number(),
   friendlyDisplay: z.string(),
 });

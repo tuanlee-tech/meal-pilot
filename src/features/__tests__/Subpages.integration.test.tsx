@@ -36,7 +36,7 @@ describe('Subpages điều hướng tải lười (React.lazy trên lite-bundle)
     const mealCard = container.querySelector('.fm-meal-card');
     expect(mealCard).not.toBeNull();
     fireEvent.click(mealCard!);
-    await screen.findByText('Định lượng đơn vị thân thuộc');
+    await screen.findByText('Định lượng & Macro nguyên liệu');
     await waitFor(() => expect(container.querySelectorAll('.pie-chart svg path').length).toBe(3));
     const mealBackBtn = container.querySelector('.page[data-name="meal-detail"] button.fm-back-btn');
     expect(mealBackBtn).not.toBeNull();

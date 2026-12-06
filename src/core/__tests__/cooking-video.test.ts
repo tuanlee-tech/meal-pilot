@@ -73,8 +73,13 @@ describe('cooking-video (Recipe Bookmark URL normalizer & food pool lookup)', ()
       id: 'custom_invalid_url',
       videoUrl: 'javascript:alert(1)',
     };
+    const noBookmarkFood: FoodItem = {
+      ...baseFood,
+      id: 'custom_no_url',
+      videoUrl: undefined,
+    };
 
     expect(resolveMealRecipeBookmark('custom_invalid_url', [invalidBookmarkFood])).toBeNull();
-    expect(resolveMealRecipeBookmark(baseFood.id, [baseFood])).toBeNull();
+    expect(resolveMealRecipeBookmark('custom_no_url', [noBookmarkFood])).toBeNull();
   });
 });

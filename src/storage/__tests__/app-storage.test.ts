@@ -68,4 +68,26 @@ describe('app-storage (Zod Schema Versioning)', () => {
     const loaded = loadAppState(adapter);
     expect(loaded.days[0].meals[0].imageUrl).toBe('/meals/food_bf_banh_cuon_ga_6b654223-160w.webp');
   });
+
+  it('tương thích ngược dữ liệu cũ không có portionNote/macro nguyên liệu và lưu được các trường mới', () => {
+    const adapter = createMemoryAdapter();
+    const state = createDefaultAppState();
+    const firstIng = state.days[0].meals[0].ingredients[0];
+    state.days[0].meals[0].ingredients[0] = {
+      ...firstIng,
+      portionNote: '~1,2 lòng bàn tay',
+      calories: 173,
+      proteinGrams: 34.5,
+      carbsGrams: 0,
+      fatGrams: 2.3,
+    };
+    saveAppState(state, adapter);
+
+    const loaded = loadAppState(adapter);
+    expect(loaded.days[0].meals[0].ingredients[0].portionNote).toBe('~1,2 lòng bàn tay');
+    expect(loaded.days[0].meals[0].ingredients[0].calories).toBe(173);
+    expect(loaded.days[0].meals[0].ingredients[0].proteinGrams).toBe(34.5);
+    expect(loaded.days[0].meals[0].ingredients[0].carbsGrams).toBe(0);
+    expect(loaded.days[0].meals[0].ingredients[0].fatGrams).toBe(2.3);
+  });
 });

@@ -1,4 +1,4 @@
-import { ERROR_CODES, NUTRITION_CONSTANTS } from '../config/constants';
+import { ERROR_CODES } from '../config/constants';
 import defaultFoodDb from '../data/food-database.json';
 import type {
   BuildGroceryOptions,
@@ -11,7 +11,7 @@ import type {
   ScaledIngredient,
   WeeklyPlanResult,
 } from '../types/domain';
-import { formatFriendlyUnit, scalePortionByCalories } from './unit-converter';
+import { formatFriendlyUnit, roundMacroToTenth } from './unit-converter';
 
 const DAY_LABELS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ Nhật'] as const;
 const MEAL_SLOTS: readonly MealSlotType[] = ['breakfast', 'lunch', 'snack', 'dinner'];
@@ -29,18 +29,16 @@ function createRng(seed?: number): () => number {
   };
 }
 
-function buildPlannedMeal(
-  food: FoodItem,
-  slotType: MealSlotType,
-  targetCalories: number,
-): PlannedMeal {
-  const ratio = targetCalories / NUTRITION_CONSTANTS.REFERENCE_BASE_CALORIES;
+function buildPlannedMeal(food: FoodItem, slotType: MealSlotType): PlannedMeal {
   const ingredients: ScaledIngredient[] = food.ingredients.map((ing) => {
-    const scaledAmount = scalePortionByCalories(ing.baseAmount, ing.unitCategory, targetCalories);
-    const friendlyDisplay =
-      ing.unit === 'ml' && ing.unitCategory === 'other'
+    const scaledAmount = ing.baseAmount;
+    const unitSuffix = ing.unit === 'piece' ? ' quả' : ing.unit;
+    const friendlyDisplay = ing.portionNote
+      ? `${ing.portionNote} (${scaledAmount}${unitSuffix})`
+      : ing.unit === 'ml' && ing.unitCategory === 'other'
         ? `${scaledAmount}ml`
         : formatFriendlyUnit(scaledAmount, ing.unitCategory);
+
     return {
       ...ing,
       scaledAmount,
@@ -53,10 +51,10 @@ function buildPlannedMeal(
     foodId: food.id,
     name: food.name,
     isDryForLunch: food.isDryForLunch,
-    calories: Math.round(food.baseCalories * ratio),
-    proteinGrams: Math.round(food.baseProtein * ratio),
-    carbsGrams: Math.round(food.baseCarbs * ratio),
-    fatGrams: Math.round(food.baseFat * ratio),
+    calories: Math.round(food.baseCalories),
+    proteinGrams: roundMacroToTenth(food.baseProtein),
+    carbsGrams: roundMacroToTenth(food.baseCarbs),
+    fatGrams: roundMacroToTenth(food.baseFat),
     prepNote: food.prepNote,
     ...(food.imageUrl ? { imageUrl: food.imageUrl } : {}),
     ingredients,
@@ -125,7 +123,7 @@ export function generateWeeklyPlan(options: GenerateWeeklyPlanOptions): WeeklyPl
       const picked = candidates[Math.floor(rng() * candidates.length)];
 
       history[slotType].push(picked.id);
-      return buildPlannedMeal(picked, slotType, options.targetCalories);
+      return buildPlannedMeal(picked, slotType);
     });
 
     return {
@@ -160,7 +158,7 @@ export function rerollSingleMeal(
   const picked = candidates[Math.floor(rng() * candidates.length)];
 
   const nextMeals = [...dayPlan.meals];
-  nextMeals[mealIndex] = buildPlannedMeal(picked, current.slotType, options.targetCalories);
+  nextMeals[mealIndex] = buildPlannedMeal(picked, current.slotType);
   return { ...dayPlan, meals: nextMeals };
 }
 

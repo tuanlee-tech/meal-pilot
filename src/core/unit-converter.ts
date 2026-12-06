@@ -5,6 +5,20 @@ function roundToStep(value: number, step: number): number {
   return Math.round(value / step) * step;
 }
 
+/**
+ * Làm tròn chỉ số macro tới 1 chữ số thập phân để khớp bảng chuẩn và tránh sai số float IEEE-754.
+ */
+export function roundMacroToTenth(value: number): number {
+  return Math.round(value * UNIT_CONSTANTS.MACRO_DECIMAL_FACTOR) / UNIT_CONSTANTS.MACRO_DECIMAL_FACTOR;
+}
+
+/**
+ * Định dạng chỉ số macro (gram) cố định 1 chữ số thập phân (ví dụ "39.0", "47.2").
+ */
+export function formatMacroGrams(value: number): string {
+  return roundMacroToTenth(value).toFixed(1);
+}
+
 function formatHalfStep(value: number): string {
   const stepped = Math.max(0.5, Math.round(value * 2) / 2);
   return Number.isInteger(stepped) ? String(stepped) : stepped.toFixed(1);

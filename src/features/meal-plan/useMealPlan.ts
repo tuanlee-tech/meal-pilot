@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { roundMacroToTenth } from '../../core/unit-converter';
 import { useActiveAppStore } from '../../store/useAppStore';
 
 function normalizeSearchText(value: string): string {
@@ -46,7 +47,7 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
 
   const dayTotals = useMemo(() => {
     const meals = activeDay?.meals ?? [];
-    return meals.reduce(
+    const raw = meals.reduce(
       (acc, m) => ({
         calories: acc.calories + m.calories,
         protein: acc.protein + m.proteinGrams,
@@ -55,6 +56,12 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
       }),
       { calories: 0, protein: 0, carbs: 0, fat: 0 },
     );
+    return {
+      calories: raw.calories,
+      protein: roundMacroToTenth(raw.protein),
+      carbs: roundMacroToTenth(raw.carbs),
+      fat: roundMacroToTenth(raw.fat),
+    };
   }, [activeDay]);
 
   return {

@@ -1,600 +1,1121 @@
 [
   {
-    "id": "food_bf_banh_cuon_ga",
-    "name": "Bánh cuốn ức gà xay + Trứng ốp la",
-    "mealTypes": [
-      "breakfast"
-    ],
-    "cookingStyles": [
-      "vietnamese_trad",
-      "quick_10m"
-    ],
-    "isDryForLunch": false,
-    "baseCalories": 410,
-    "baseProtein": 34,
-    "baseCarbs": 42,
-    "baseFat": 11,
-    "prepNote": "Xào nhân gà mộc nhĩ, cuốn bánh tráng hấp 5 phút kèm trứng ốp la.",
-    "ingredients": [
-      {
-        "ingredientId": "ing_chicken_breast",
-        "name": "Ức gà phi lê",
-        "baseAmount": 100,
-        "unit": "g",
-        "unitCategory": "protein_meat",
-        "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 110
-      },
-      {
-        "ingredientId": "ing_egg",
-        "name": "Trứng gà nguyên lòng đỏ",
-        "baseAmount": 1,
-        "unit": "piece",
-        "unitCategory": "egg",
-        "groceryCategory": "eggs_dairy_tofu",
-        "pricePerUnitVnd": 3500
-      },
-      {
-        "ingredientId": "ing_rice_paper",
-        "name": "Bánh tráng mỏng",
-        "baseAmount": 30,
-        "unit": "g",
-        "unitCategory": "other",
-        "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 120
-      },
-      {
-        "ingredientId": "ing_olive_oil",
-        "name": "Dầu ăn thực vật",
-        "baseAmount": 5,
-        "unit": "ml",
-        "unitCategory": "fat_oil",
-        "groceryCategory": "sauces_spices",
-        "pricePerUnitVnd": 100
-      }
-    ],
-    "imageUrl": "/meals/food_bf_banh_cuon_ga_6b654223-160w.webp"
-  },
-  {
-    "id": "food_bf_ha_cao_tom_ga",
-    "name": "Há cảo tôm gà hấp + Sữa tươi không đường",
-    "mealTypes": [
-      "breakfast"
-    ],
-    "cookingStyles": [
-      "vietnamese_trad",
-      "convenience"
-    ],
-    "isDryForLunch": false,
-    "baseCalories": 410,
-    "baseProtein": 35,
-    "baseCarbs": 44,
-    "baseFat": 10,
-    "prepNote": "Cuốn nhân tôm gà bằng bánh tráng hấp nóng 8 phút, uống kèm sữa tươi.",
-    "ingredients": [
-      {
-        "ingredientId": "ing_shrimp",
-        "name": "Tôm thẻ tươi",
-        "baseAmount": 80,
-        "unit": "g",
-        "unitCategory": "protein_meat",
-        "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 220
-      },
-      {
-        "ingredientId": "ing_chicken_breast",
-        "name": "Ức gà phi lê",
-        "baseAmount": 80,
-        "unit": "g",
-        "unitCategory": "protein_meat",
-        "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 110
-      },
-      {
-        "ingredientId": "ing_fresh_milk",
-        "name": "Sữa tươi không đường",
-        "baseAmount": 150,
-        "unit": "ml",
-        "unitCategory": "other",
-        "groceryCategory": "eggs_dairy_tofu",
-        "pricePerUnitVnd": 40
-      }
-    ],
-    "imageUrl": "/meals/food_bf_ha_cao_tom_ga_66d334c5-160w.webp"
-  },
-  {
-    "id": "food_bf_banh_canh_tom",
-    "name": "Bánh canh tôm trứng cút & Rau cải xanh",
-    "mealTypes": [
-      "breakfast",
-      "dinner"
-    ],
-    "cookingStyles": [
-      "vietnamese_trad"
-    ],
-    "isDryForLunch": false,
-    "baseCalories": 420,
-    "baseProtein": 32,
-    "baseCarbs": 52,
-    "baseFat": 9,
-    "prepNote": "Món nước ăn nóng tại nhà, xào đầu tôm đun nước dùng ngọt thanh.",
-    "ingredients": [
-      {
-        "ingredientId": "ing_shrimp",
-        "name": "Tôm thẻ tươi",
-        "baseAmount": 110,
-        "unit": "g",
-        "unitCategory": "protein_meat",
-        "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 220
-      },
-      {
-        "ingredientId": "ing_egg",
-        "name": "Trứng gà/trứng cút quy đổi",
-        "baseAmount": 1,
-        "unit": "piece",
-        "unitCategory": "egg",
-        "groceryCategory": "eggs_dairy_tofu",
-        "pricePerUnitVnd": 3500
-      },
-      {
-        "ingredientId": "ing_greens",
-        "name": "Rau cải xanh",
-        "baseAmount": 120,
-        "unit": "g",
-        "unitCategory": "veggie",
-        "groceryCategory": "veggies_mushrooms",
-        "pricePerUnitVnd": 40
-      }
-    ],
-    "imageUrl": "/meals/food_bf_banh_canh_tom_a45c3c11-160w.webp"
-  },
-  {
-    "id": "food_bf_trung_chung_dau_hu",
-    "name": "Trứng chưng đậu hũ non tôm hành lá + Cơm",
+    "id": "food_bf_vien_uc_ga_khoai_tay",
+    "name": "Viên Ức Gà Khoai Tây",
     "mealTypes": [
       "breakfast"
     ],
     "cookingStyles": [
       "quick_10m",
-      "vietnamese_trad"
+      "convenience"
     ],
     "isDryForLunch": false,
     "baseCalories": 400,
-    "baseProtein": 30,
-    "baseCarbs": 42,
-    "baseFat": 12,
-    "prepNote": "Chưng nóng lửa nhỏ 8 phút, rắc tiêu và hành lá ăn nóng.",
+    "baseProtein": 39.0,
+    "baseCarbs": 47.2,
+    "baseFat": 4.9,
+    "prepNote": "Xay/băm ức gà trộn khoai tây luộc 5p nghiền, bột bắp, gia vị; vo viên nướng NCKD 10p/mặt. Ăn kèm dưa leo, tương ớt.",
+    "videoUrl": "https://www.facebook.com/reel/1720320839012979",
     "ingredients": [
-      {
-        "ingredientId": "ing_egg",
-        "name": "Trứng gà nguyên lòng đỏ",
-        "baseAmount": 2,
-        "unit": "piece",
-        "unitCategory": "egg",
-        "groceryCategory": "eggs_dairy_tofu",
-        "pricePerUnitVnd": 3500
-      },
-      {
-        "ingredientId": "ing_shrimp",
-        "name": "Tôm thẻ tươi",
-        "baseAmount": 60,
-        "unit": "g",
-        "unitCategory": "protein_meat",
-        "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 220
-      },
-      {
-        "ingredientId": "ing_white_rice",
-        "name": "Cơm trắng",
-        "baseAmount": 130,
-        "unit": "g",
-        "unitCategory": "carb_rice",
-        "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 30
-      }
-    ],
-    "imageUrl": "/meals/food_bf_trung_chung_dau_hu_661069f8-160w.webp"
-  },
-  {
-    "id": "food_bf_mi_tom_trung",
-    "name": "Mì không chiên trộn tôm trứng ốp la",
-    "mealTypes": [
-      "breakfast"
-    ],
-    "cookingStyles": [
-      "quick_10m",
-      "convenience"
-    ],
-    "isDryForLunch": false,
-    "baseCalories": 430,
-    "baseProtein": 34,
-    "baseCarbs": 48,
-    "baseFat": 11,
-    "prepNote": "Trụng mì không chiên và cải thìa 5 phút, tôm áp chảo săn ngọt.",
-    "ingredients": [
-      {
-        "ingredientId": "ing_shrimp",
-        "name": "Tôm thẻ tươi",
-        "baseAmount": 110,
-        "unit": "g",
-        "unitCategory": "protein_meat",
-        "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 220
-      },
-      {
-        "ingredientId": "ing_egg",
-        "name": "Trứng gà nguyên lòng đỏ",
-        "baseAmount": 1,
-        "unit": "piece",
-        "unitCategory": "egg",
-        "groceryCategory": "eggs_dairy_tofu",
-        "pricePerUnitVnd": 3500
-      },
-      {
-        "ingredientId": "ing_olive_oil",
-        "name": "Dầu ăn thực vật",
-        "baseAmount": 5,
-        "unit": "ml",
-        "unitCategory": "fat_oil",
-        "groceryCategory": "sauces_spices",
-        "pricePerUnitVnd": 100
-      }
-    ],
-    "imageUrl": "/meals/food_bf_mi_tom_trung_634bee83-160w.webp"
-  },
-  {
-    "id": "food_bf_2trung_khoai_ga",
-    "name": "2 Trứng ốp la + Khoai tây & Ức gà áp chảo",
-    "mealTypes": [
-      "breakfast"
-    ],
-    "cookingStyles": [
-      "quick_10m",
-      "convenience"
-    ],
-    "isDryForLunch": false,
-    "baseCalories": 420,
-    "baseProtein": 36,
-    "baseCarbs": 38,
-    "baseFat": 14,
-    "prepNote": "Áp chảo nhanh 10 phút, giữ no lâu suốt buổi sáng.",
-    "ingredients": [
-      {
-        "ingredientId": "ing_egg",
-        "name": "Trứng gà nguyên lòng đỏ",
-        "baseAmount": 2,
-        "unit": "piece",
-        "unitCategory": "egg",
-        "groceryCategory": "eggs_dairy_tofu",
-        "pricePerUnitVnd": 3500
-      },
       {
         "ingredientId": "ing_chicken_breast",
-        "name": "Ức gà phi lê",
-        "baseAmount": 80,
+        "name": "Ức gà phi lê (sống)",
+        "portionNote": "~1,2 lòng bàn tay",
+        "baseAmount": 150,
         "unit": "g",
         "unitCategory": "protein_meat",
         "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 110
+        "pricePerUnitVnd": 110,
+        "calories": 173,
+        "proteinGrams": 34.5,
+        "carbsGrams": 0.0,
+        "fatGrams": 2.3
       },
       {
         "ingredientId": "ing_potato",
-        "name": "Khoai tây",
-        "baseAmount": 150,
+        "name": "Khoai tây (sống)",
+        "portionNote": "1 củ vừa",
+        "baseAmount": 180,
         "unit": "g",
         "unitCategory": "other",
         "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 35
-      }
-    ],
-    "imageUrl": "/meals/food_bf_2trung_khoai_ga_5f62ec05-160w.webp"
-  },
-  {
-    "id": "food_ln_bo_hanh_tay",
-    "name": "Cơm Bò xào hành tây + Trứng luộc & Cải thìa",
-    "mealTypes": [
-      "lunch",
-      "dinner"
-    ],
-    "cookingStyles": [
-      "vietnamese_trad",
-      "quick_10m"
-    ],
-    "isDryForLunch": true,
-    "baseCalories": 560,
-    "baseProtein": 52,
-    "baseCarbs": 52,
-    "baseFat": 15,
-    "prepNote": "Xào bò khô ráo tiêu tỏi với cải thìa luộc và trứng chín kỹ.",
-    "ingredients": [
-      {
-        "ingredientId": "ing_lean_beef",
-        "name": "Thịt bò nạc thăn",
-        "baseAmount": 180,
-        "unit": "g",
-        "unitCategory": "protein_meat",
-        "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 300
+        "pricePerUnitVnd": 30,
+        "calories": 139,
+        "proteinGrams": 3.6,
+        "carbsGrams": 30.6,
+        "fatGrams": 0.2
       },
       {
-        "ingredientId": "ing_egg",
-        "name": "Trứng gà nguyên lòng đỏ",
-        "baseAmount": 1,
-        "unit": "piece",
-        "unitCategory": "egg",
-        "groceryCategory": "eggs_dairy_tofu",
-        "pricePerUnitVnd": 3500
-      },
-      {
-        "ingredientId": "ing_white_rice",
-        "name": "Cơm trắng",
-        "baseAmount": 160,
+        "ingredientId": "ing_cornstarch",
+        "name": "Bột bắp",
+        "portionNote": "1 mc gạt",
+        "baseAmount": 10,
         "unit": "g",
-        "unitCategory": "carb_rice",
-        "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 30
-      },
-      {
-        "ingredientId": "ing_greens",
-        "name": "Cải thìa",
-        "baseAmount": 150,
-        "unit": "g",
-        "unitCategory": "veggie",
-        "groceryCategory": "veggies_mushrooms",
-        "pricePerUnitVnd": 40
-      }
-    ],
-    "imageUrl": "/meals/food_ln_bo_hanh_tay_6caa085f-160w.webp"
-  },
-  {
-    "id": "food_ln_uc_ga_bap_bo",
-    "name": "Cơm Ức gà xào bắp Mỹ bơ tỏi + Bông cải xanh",
-    "mealTypes": [
-      "lunch",
-      "dinner"
-    ],
-    "cookingStyles": [
-      "quick_10m",
-      "convenience"
-    ],
-    "isDryForLunch": true,
-    "baseCalories": 540,
-    "baseProtein": 48,
-    "baseCarbs": 58,
-    "baseFat": 13,
-    "prepNote": "Áp chảo ức gà săn ráo với bắp Mỹ bơ tỏi, đóng hộp mang đi gọn nhẹ.",
-    "ingredients": [
-      {
-        "ingredientId": "ing_chicken_breast",
-        "name": "Ức gà phi lê",
-        "baseAmount": 170,
-        "unit": "g",
-        "unitCategory": "protein_meat",
-        "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 110
-      },
-      {
-        "ingredientId": "ing_white_rice",
-        "name": "Cơm trắng",
-        "baseAmount": 180,
-        "unit": "g",
-        "unitCategory": "carb_rice",
-        "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 30
-      },
-      {
-        "ingredientId": "ing_olive_oil",
-        "name": "Bơ lạt / Dầu ăn",
-        "baseAmount": 5,
-        "unit": "ml",
-        "unitCategory": "fat_oil",
+        "unitCategory": "other",
         "groceryCategory": "sauces_spices",
-        "pricePerUnitVnd": 100
+        "pricePerUnitVnd": 60,
+        "calories": 36,
+        "proteinGrams": 0.0,
+        "carbsGrams": 9.0,
+        "fatGrams": 0.0
       },
       {
-        "ingredientId": "ing_broccoli",
-        "name": "Bông cải xanh",
-        "baseAmount": 120,
-        "unit": "g",
-        "unitCategory": "veggie",
-        "groceryCategory": "veggies_mushrooms",
-        "pricePerUnitVnd": 50
-      }
-    ],
-    "imageUrl": "/meals/Chicken_with_corn_and_rice_a97d37ea-160w.webp"
-  },
-  {
-    "id": "food_ln_suon_cot_let",
-    "name": "Cơm Sườn cốt lết Teriyaki + Salad mè rang",
-    "mealTypes": [
-      "lunch"
-    ],
-    "cookingStyles": [
-      "quick_10m",
-      "vietnamese_trad"
-    ],
-    "isDryForLunch": true,
-    "baseCalories": 560,
-    "baseProtein": 42,
-    "baseCarbs": 60,
-    "baseFat": 16,
-    "prepNote": "Nướng NCKD 180°C 12 phút, thịt heo đậm vị đóng hộp tiện lợi.",
-    "ingredients": [
-      {
-        "ingredientId": "ing_pork_loin",
-        "name": "Cốt lết heo lọc mỡ",
-        "baseAmount": 160,
-        "unit": "g",
-        "unitCategory": "protein_meat",
-        "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 175
-      },
-      {
-        "ingredientId": "ing_white_rice",
-        "name": "Cơm trắng",
-        "baseAmount": 180,
-        "unit": "g",
-        "unitCategory": "carb_rice",
-        "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 30
-      },
-      {
-        "ingredientId": "ing_salad_mix",
-        "name": "Xà lách & Cà chua",
-        "baseAmount": 120,
-        "unit": "g",
-        "unitCategory": "veggie",
-        "groceryCategory": "veggies_mushrooms",
-        "pricePerUnitVnd": 45
-      }
-    ],
-    "imageUrl": "/meals/food_ln_suon_cot_let_9044976b-160w.webp"
-  },
-  {
-    "id": "food_ln_bo_nam_nuoc_tuong",
-    "name": "Cơm Bò xào nấm đùi gà nước tương + Cải thìa",
-    "mealTypes": [
-      "lunch"
-    ],
-    "cookingStyles": [
-      "vietnamese_trad",
-      "quick_10m"
-    ],
-    "isDryForLunch": true,
-    "baseCalories": 550,
-    "baseProtein": 44,
-    "baseCarbs": 60,
-    "baseFat": 15,
-    "prepNote": "Xào săn bò và nấm đùi gà với nước tương pha, khô ráo không ra nước.",
-    "ingredients": [
-      {
-        "ingredientId": "ing_lean_beef",
-        "name": "Thịt bò nạc thăn",
-        "baseAmount": 160,
-        "unit": "g",
-        "unitCategory": "protein_meat",
-        "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 300
-      },
-      {
-        "ingredientId": "ing_mushroom",
-        "name": "Nấm đùi gà",
+        "ingredientId": "ing_cucumber",
+        "name": "Dưa leo",
+        "portionNote": "1 quả nhỏ",
         "baseAmount": 100,
         "unit": "g",
         "unitCategory": "veggie",
         "groceryCategory": "veggies_mushrooms",
-        "pricePerUnitVnd": 90
+        "pricePerUnitVnd": 25,
+        "calories": 15,
+        "proteinGrams": 0.7,
+        "carbsGrams": 3.6,
+        "fatGrams": 0.1
       },
       {
-        "ingredientId": "ing_white_rice",
-        "name": "Cơm trắng",
-        "baseAmount": 180,
+        "ingredientId": "ing_chili_sauce_oil_spray",
+        "name": "Tương ớt + gia vị + dầu xịt",
+        "portionNote": "1 mc tương ớt + 1/2 mcf dầu",
+        "baseAmount": 20,
         "unit": "g",
-        "unitCategory": "carb_rice",
-        "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 30
-      }
-    ],
-    "imageUrl": "/meals/food_ln_bo_nam_nuoc_tuong_b5378aa9-160w.webp"
-  },
-  {
-    "id": "food_ln_bo_pepper_lunch",
-    "name": "Cơm Bò Pepper Lunch (Bắp Mỹ + Tiêu đen)",
-    "mealTypes": [
-      "lunch"
-    ],
-    "cookingStyles": [
-      "quick_10m",
-      "convenience"
-    ],
-    "isDryForLunch": true,
-    "baseCalories": 560,
-    "baseProtein": 44,
-    "baseCarbs": 60,
-    "baseFat": 16,
-    "prepNote": "Đảo nóng cơm, bò, bắp và tiêu đen 8 phút, thơm ngon gọn nhẹ.",
-    "ingredients": [
-      {
-        "ingredientId": "ing_lean_beef",
-        "name": "Thịt bò nạc thăn",
-        "baseAmount": 160,
-        "unit": "g",
-        "unitCategory": "protein_meat",
-        "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 300
-      },
-      {
-        "ingredientId": "ing_white_rice",
-        "name": "Cơm trắng",
-        "baseAmount": 180,
-        "unit": "g",
-        "unitCategory": "carb_rice",
-        "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 30
-      },
-      {
-        "ingredientId": "ing_olive_oil",
-        "name": "Bơ lạt / Dầu ăn",
-        "baseAmount": 5,
-        "unit": "ml",
-        "unitCategory": "fat_oil",
+        "unitCategory": "other",
         "groceryCategory": "sauces_spices",
-        "pricePerUnitVnd": 100
+        "pricePerUnitVnd": 120,
+        "calories": 37,
+        "proteinGrams": 0.2,
+        "carbsGrams": 4.0,
+        "fatGrams": 2.3
       }
     ]
   },
   {
-    "id": "food_ln_ga_ham_nam",
-    "name": "Ức gà hầm nấm đông cô cà rốt + Cơm trắng",
+    "id": "food_bf_mandu_kim_chi",
+    "name": "Mandu Kim Chi",
     "mealTypes": [
-      "lunch",
-      "dinner"
+      "breakfast"
+    ],
+    "cookingStyles": [
+      "quick_10m",
+      "convenience"
+    ],
+    "isDryForLunch": false,
+    "baseCalories": 454,
+    "baseProtein": 21.9,
+    "baseCarbs": 59.6,
+    "baseFat": 13.9,
+    "prepNote": "Nấu hoặc hấp Mandu cùng kim chi, nấm kim châm, đậu hũ non, 1 mcf tương ớt Hàn, rắc hành lá.",
+    "imageUrl": "/meals/food_sn_mandu_kimchi_8bd05bcb-160w.webp",
+    "videoUrl": "https://www.facebook.com/reel/1617095820001238",
+    "ingredients": [
+      {
+        "ingredientId": "ing_mandu",
+        "name": "Mandu đông lạnh (nhân thịt/gà)",
+        "portionNote": "5 cái",
+        "baseAmount": 175,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "carbs_snacks",
+        "pricePerUnitVnd": 140,
+        "calories": 325,
+        "proteinGrams": 12.5,
+        "carbsGrams": 45.0,
+        "fatGrams": 10.0
+      },
+      {
+        "ingredientId": "ing_silken_tofu",
+        "name": "Đậu hũ non",
+        "portionNote": "1/2 hộp/cây",
+        "baseAmount": 120,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "eggs_dairy_tofu",
+        "pricePerUnitVnd": 60,
+        "calories": 66,
+        "proteinGrams": 6.0,
+        "carbsGrams": 2.4,
+        "fatGrams": 3.4
+      },
+      {
+        "ingredientId": "ing_kimchi",
+        "name": "Kim chi cải thảo",
+        "portionNote": "1 chén nhỏ",
+        "baseAmount": 80,
+        "unit": "g",
+        "unitCategory": "veggie",
+        "groceryCategory": "veggies_mushrooms",
+        "pricePerUnitVnd": 90,
+        "calories": 18,
+        "proteinGrams": 1.0,
+        "carbsGrams": 3.2,
+        "fatGrams": 0.2
+      },
+      {
+        "ingredientId": "ing_enoki_scallion",
+        "name": "Nấm kim châm + hành lá",
+        "portionNote": "1/2 gói nấm + ít hành",
+        "baseAmount": 80,
+        "unit": "g",
+        "unitCategory": "veggie",
+        "groceryCategory": "veggies_mushrooms",
+        "pricePerUnitVnd": 80,
+        "calories": 28,
+        "proteinGrams": 2.0,
+        "carbsGrams": 5.5,
+        "fatGrams": 0.2
+      },
+      {
+        "ingredientId": "ing_gochujang",
+        "name": "Tương ớt Hàn Quốc (Gochujang)",
+        "portionNote": "1 mcf đầy",
+        "baseAmount": 8,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 220,
+        "calories": 17,
+        "proteinGrams": 0.4,
+        "carbsGrams": 3.5,
+        "fatGrams": 0.1
+      }
+    ]
+  },
+  {
+    "id": "food_bf_banh_cuon_ga",
+    "name": "Bánh Cuốn Ức Gà",
+    "mealTypes": [
+      "breakfast"
+    ],
+    "cookingStyles": [
+      "vietnamese_trad",
+      "quick_10m"
+    ],
+    "isDryForLunch": false,
+    "baseCalories": 418,
+    "baseProtein": 39.5,
+    "baseCarbs": 45.5,
+    "baseFat": 7.6,
+    "prepNote": "Xào ức gà xay, hành tím, mộc nhĩ, cà rốt, hành lá với hạt nêm, tiêu. Cuốn bánh tráng hấp 3-5p. Ăn kèm dưa leo, xà lách, nước mắm loãng.",
+    "imageUrl": "/meals/food_bf_banh_cuon_ga_6b654223-160w.webp",
+    "videoUrl": "https://www.facebook.com/reel/4396984780613849",
+    "ingredients": [
+      {
+        "ingredientId": "ing_chicken_breast",
+        "name": "Ức gà xay (sống)",
+        "portionNote": "~1,2 lòng bàn tay",
+        "baseAmount": 150,
+        "unit": "g",
+        "unitCategory": "protein_meat",
+        "groceryCategory": "meat_seafood",
+        "pricePerUnitVnd": 110,
+        "calories": 173,
+        "proteinGrams": 34.5,
+        "carbsGrams": 0.0,
+        "fatGrams": 2.3
+      },
+      {
+        "ingredientId": "ing_rice_paper",
+        "name": "Bánh tráng mỏng",
+        "portionNote": "5 lá",
+        "baseAmount": 45,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "carbs_snacks",
+        "pricePerUnitVnd": 110,
+        "calories": 146,
+        "proteinGrams": 2.2,
+        "carbsGrams": 34.2,
+        "fatGrams": 0.0
+      },
+      {
+        "ingredientId": "ing_wood_ear_carrot",
+        "name": "Mộc nhĩ (tươi/đã ngâm) + cà rốt",
+        "portionNote": "1 nắm nhỏ + 1/4 củ cà rốt",
+        "baseAmount": 60,
+        "unit": "g",
+        "unitCategory": "veggie",
+        "groceryCategory": "veggies_mushrooms",
+        "pricePerUnitVnd": 50,
+        "calories": 22,
+        "proteinGrams": 0.8,
+        "carbsGrams": 4.8,
+        "fatGrams": 0.1
+      },
+      {
+        "ingredientId": "ing_cucumber_lettuce_herbs",
+        "name": "Dưa leo + xà lách + hành tím/lá",
+        "portionNote": "1 đĩa rau vừa",
+        "baseAmount": 120,
+        "unit": "g",
+        "unitCategory": "veggie",
+        "groceryCategory": "veggies_mushrooms",
+        "pricePerUnitVnd": 35,
+        "calories": 22,
+        "proteinGrams": 1.2,
+        "carbsGrams": 4.5,
+        "fatGrams": 0.2
+      },
+      {
+        "ingredientId": "ing_oil_diluted_fish_sauce",
+        "name": "Dầu xào nhân + nước mắm pha",
+        "portionNote": "1 mcf dầu + 1 mc mắm loãng",
+        "baseAmount": 25,
+        "unit": "ml",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 120,
+        "calories": 55,
+        "proteinGrams": 0.8,
+        "carbsGrams": 2.0,
+        "fatGrams": 5.0
+      }
+    ]
+  },
+  {
+    "id": "food_bf_banh_canh_tom",
+    "name": "Bánh Canh Tôm",
+    "mealTypes": [
+      "breakfast"
+    ],
+    "cookingStyles": [
+      "vietnamese_trad"
+    ],
+    "isDryForLunch": false,
+    "baseCalories": 437,
+    "baseProtein": 35.7,
+    "baseCarbs": 52.2,
+    "baseFat": 9.1,
+    "prepNote": "Xào đầu tôm với nửa củ hành tây đun nước dùng, nấu cùng cà rốt, nấm rơm, trứng cút, bánh canh, muối, nước bột bắp, hành ngò, tiêu.",
+    "imageUrl": "/meals/food_bf_banh_canh_tom_a45c3c11-160w.webp",
+    "videoUrl": "https://www.facebook.com/reel/906968345575086",
+    "ingredients": [
+      {
+        "ingredientId": "ing_shrimp",
+        "name": "Tôm thẻ bóc vỏ (sống)",
+        "portionNote": "~10-12 con vừa",
+        "baseAmount": 120,
+        "unit": "g",
+        "unitCategory": "protein_meat",
+        "groceryCategory": "meat_seafood",
+        "pricePerUnitVnd": 260,
+        "calories": 102,
+        "proteinGrams": 24.0,
+        "carbsGrams": 0.0,
+        "fatGrams": 0.6
+      },
+      {
+        "ingredientId": "ing_banh_canh",
+        "name": "Bánh canh tươi",
+        "portionNote": "1 tô vừa",
+        "baseAmount": 150,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "carbs_snacks",
+        "pricePerUnitVnd": 35,
+        "calories": 172,
+        "proteinGrams": 3.0,
+        "carbsGrams": 39.0,
+        "fatGrams": 0.3
+      },
+      {
+        "ingredientId": "ing_quail_egg",
+        "name": "Trứng cút luộc",
+        "portionNote": "5 quả",
+        "baseAmount": 5,
+        "unit": "piece",
+        "unitCategory": "egg",
+        "groceryCategory": "eggs_dairy_tofu",
+        "pricePerUnitVnd": 1200,
+        "calories": 80,
+        "proteinGrams": 6.5,
+        "carbsGrams": 0.2,
+        "fatGrams": 5.5
+      },
+      {
+        "ingredientId": "ing_straw_mushroom_carrot_onion",
+        "name": "Nấm rơm + cà rốt + 1/2 củ hành tây",
+        "portionNote": "1 chén rau củ",
+        "baseAmount": 120,
+        "unit": "g",
+        "unitCategory": "veggie",
+        "groceryCategory": "veggies_mushrooms",
+        "pricePerUnitVnd": 60,
+        "calories": 42,
+        "proteinGrams": 2.2,
+        "carbsGrams": 8.5,
+        "fatGrams": 0.2
+      },
+      {
+        "ingredientId": "ing_cornstarch_oil_saute",
+        "name": "Bột bắp (tạo sánh) + dầu xào đầu tôm",
+        "portionNote": "1 mcf bột + 1/2 mcf dầu",
+        "baseAmount": 10,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 100,
+        "calories": 41,
+        "proteinGrams": 0.0,
+        "carbsGrams": 4.5,
+        "fatGrams": 2.5
+      }
+    ]
+  },
+  {
+    "id": "food_bf_ha_cao_tom_ga",
+    "name": "Há Cảo Tôm Gà",
+    "mealTypes": [
+      "breakfast"
     ],
     "cookingStyles": [
       "vietnamese_trad",
       "convenience"
     ],
     "isDryForLunch": false,
-    "baseCalories": 540,
-    "baseProtein": 46,
-    "baseCarbs": 60,
-    "baseFat": 12,
-    "prepNote": "Hầm mềm với gừng tỏi nhẹ nhàng, dễ ăn vào cuối tuần.",
+    "baseCalories": 368,
+    "baseProtein": 42.9,
+    "baseCarbs": 42.1,
+    "baseFat": 2.0,
+    "prepNote": "Xay ức gà, tôm, cà rốt, hành tím, hành lá, hạt nêm, tiêu; gói bằng bánh tráng mỏng rồi hấp chín 8-10p.",
+    "imageUrl": "/meals/food_bf_ha_cao_tom_ga_66d334c5-160w.webp",
+    "videoUrl": "https://www.facebook.com/reel/2630621484060306",
     "ingredients": [
       {
         "ingredientId": "ing_chicken_breast",
-        "name": "Ức gà phi lê",
+        "name": "Ức gà xay (sống)",
+        "portionNote": "~3/4 lòng bàn tay",
+        "baseAmount": 100,
+        "unit": "g",
+        "unitCategory": "protein_meat",
+        "groceryCategory": "meat_seafood",
+        "pricePerUnitVnd": 110,
+        "calories": 115,
+        "proteinGrams": 23.0,
+        "carbsGrams": 0.0,
+        "fatGrams": 1.5
+      },
+      {
+        "ingredientId": "ing_shrimp",
+        "name": "Tôm bóc vỏ băm (sống)",
+        "portionNote": "~7-8 con vừa",
+        "baseAmount": 80,
+        "unit": "g",
+        "unitCategory": "protein_meat",
+        "groceryCategory": "meat_seafood",
+        "pricePerUnitVnd": 260,
+        "calories": 68,
+        "proteinGrams": 16.0,
+        "carbsGrams": 0.0,
+        "fatGrams": 0.4
+      },
+      {
+        "ingredientId": "ing_rice_paper",
+        "name": "Bánh tráng mỏng",
+        "portionNote": "5 lá",
+        "baseAmount": 45,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "carbs_snacks",
+        "pricePerUnitVnd": 110,
+        "calories": 146,
+        "proteinGrams": 2.2,
+        "carbsGrams": 34.2,
+        "fatGrams": 0.0
+      },
+      {
+        "ingredientId": "ing_carrot_shallot_scallion",
+        "name": "Cà rốt + hành tím + hành lá",
+        "portionNote": "1/3 củ cà rốt + hành",
+        "baseAmount": 60,
+        "unit": "g",
+        "unitCategory": "veggie",
+        "groceryCategory": "veggies_mushrooms",
+        "pricePerUnitVnd": 40,
+        "calories": 24,
+        "proteinGrams": 0.7,
+        "carbsGrams": 5.4,
+        "fatGrams": 0.1
+      },
+      {
+        "ingredientId": "ing_soy_sauce_seasoning",
+        "name": "Gia vị ướp + nước tương chấm",
+        "portionNote": "1 mc nước tương + hạt nêm",
+        "baseAmount": 15,
+        "unit": "ml",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 90,
+        "calories": 15,
+        "proteinGrams": 1.0,
+        "carbsGrams": 2.5,
+        "fatGrams": 0.0
+      }
+    ]
+  },
+  {
+    "id": "food_bf_nam_bo_nuoc_tuong",
+    "name": "Nấm Bò Nước Tương (chưa cơm)",
+    "mealTypes": [
+      "breakfast"
+    ],
+    "cookingStyles": [
+      "quick_10m",
+      "vietnamese_trad"
+    ],
+    "isDryForLunch": false,
+    "baseCalories": 310,
+    "baseProtein": 40.3,
+    "baseCarbs": 15.0,
+    "baseFat": 9.2,
+    "prepNote": "Ướp thịt bò cùng nước tương pha, xếp lên nấm đùi gà thái lát và hành lá, hấp 15-20p. (Lưu ý: Món gốc không kèm tinh bột, rất ít carb; có thể ăn kèm thêm 100g cơm hoặc 1 củ khoai nhỏ nếu cần thêm năng lượng buổi sáng).",
+    "imageUrl": "/meals/food_ln_bo_nam_nuoc_tuong_b5378aa9-160w.webp",
+    "videoUrl": "https://www.facebook.com/reel/1082950694736928",
+    "ingredients": [
+      {
+        "ingredientId": "ing_lean_beef",
+        "name": "Thịt bò nạc thái lát (sống)",
+        "portionNote": "~1,3 lòng bàn tay",
         "baseAmount": 160,
         "unit": "g",
         "unitCategory": "protein_meat",
         "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 110
+        "pricePerUnitVnd": 280,
+        "calories": 224,
+        "proteinGrams": 33.6,
+        "carbsGrams": 0.0,
+        "fatGrams": 8.8
       },
       {
-        "ingredientId": "ing_mushroom",
-        "name": "Nấm đông cô",
-        "baseAmount": 80,
+        "ingredientId": "ing_king_oyster_mushroom",
+        "name": "Nấm đùi gà",
+        "portionNote": "2 cây vừa",
+        "baseAmount": 150,
         "unit": "g",
         "unitCategory": "veggie",
         "groceryCategory": "veggies_mushrooms",
-        "pricePerUnitVnd": 90
+        "pricePerUnitVnd": 90,
+        "calories": 53,
+        "proteinGrams": 4.8,
+        "carbsGrams": 9.0,
+        "fatGrams": 0.4
       },
       {
-        "ingredientId": "ing_white_rice",
-        "name": "Cơm trắng",
-        "baseAmount": 180,
+        "ingredientId": "ing_scallion_garlic_ginger",
+        "name": "Hành lá + tỏi + gừng",
+        "portionNote": "1 nắm nhỏ",
+        "baseAmount": 20,
+        "unit": "g",
+        "unitCategory": "veggie",
+        "groceryCategory": "veggies_mushrooms",
+        "pricePerUnitVnd": 60,
+        "calories": 8,
+        "proteinGrams": 0.4,
+        "carbsGrams": 1.5,
+        "fatGrams": 0.0
+      },
+      {
+        "ingredientId": "ing_sweet_soy_sauce",
+        "name": "Nước tương pha (nước tương + 1/2 mcf đường)",
+        "portionNote": "1,5 mc nước tương",
+        "baseAmount": 25,
+        "unit": "ml",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 90,
+        "calories": 25,
+        "proteinGrams": 1.5,
+        "carbsGrams": 4.5,
+        "fatGrams": 0.0
+      }
+    ]
+  },
+  {
+    "id": "food_bf_khoai_tay_sot_kem",
+    "name": "Khoai Tây Chiên NCKD Sốt Kem Phô Mai Tôm Nấm",
+    "mealTypes": [
+      "breakfast"
+    ],
+    "cookingStyles": [
+      "convenience"
+    ],
+    "isDryForLunch": false,
+    "baseCalories": 454,
+    "baseProtein": 33.7,
+    "baseCarbs": 49.1,
+    "baseFat": 13.7,
+    "prepNote": "Khoai tây cắt hạt lựu nướng NCKD 160°C 30p. Xào 100g tôm + 100g nấm rơm, nấu sốt từ sữa tươi, bột bắp và 1 lát phô mai.",
+    "videoUrl": "https://www.facebook.com/reel/27701381616227049",
+    "ingredients": [
+      {
+        "ingredientId": "ing_potato",
+        "name": "Khoai tây (sống)",
+        "portionNote": "1 củ lớn",
+        "baseAmount": 200,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "carbs_snacks",
+        "pricePerUnitVnd": 30,
+        "calories": 154,
+        "proteinGrams": 4.0,
+        "carbsGrams": 34.0,
+        "fatGrams": 0.2
+      },
+      {
+        "ingredientId": "ing_shrimp",
+        "name": "Tôm thẻ bóc vỏ (sống)",
+        "portionNote": "~8-10 con",
+        "baseAmount": 100,
+        "unit": "g",
+        "unitCategory": "protein_meat",
+        "groceryCategory": "meat_seafood",
+        "pricePerUnitVnd": 260,
+        "calories": 85,
+        "proteinGrams": 20.0,
+        "carbsGrams": 0.0,
+        "fatGrams": 0.5
+      },
+      {
+        "ingredientId": "ing_straw_mushroom",
+        "name": "Nấm rơm tươi",
+        "portionNote": "1 khay nhỏ",
+        "baseAmount": 100,
+        "unit": "g",
+        "unitCategory": "veggie",
+        "groceryCategory": "veggies_mushrooms",
+        "pricePerUnitVnd": 80,
+        "calories": 32,
+        "proteinGrams": 3.2,
+        "carbsGrams": 4.8,
+        "fatGrams": 0.3
+      },
+      {
+        "ingredientId": "ing_fresh_milk",
+        "name": "Sữa tươi không đường",
+        "portionNote": "~1/2 ly nhỏ",
+        "baseAmount": 100,
+        "unit": "ml",
+        "unitCategory": "other",
+        "groceryCategory": "eggs_dairy_tofu",
+        "pricePerUnitVnd": 40,
+        "calories": 60,
+        "proteinGrams": 3.0,
+        "carbsGrams": 4.8,
+        "fatGrams": 3.2
+      },
+      {
+        "ingredientId": "ing_cheese_slice",
+        "name": "Phô mai lát (Cheddar/Mozzarella)",
+        "portionNote": "1 lát",
+        "baseAmount": 20,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "eggs_dairy_tofu",
+        "pricePerUnitVnd": 350,
+        "calories": 60,
+        "proteinGrams": 3.5,
+        "carbsGrams": 1.0,
+        "fatGrams": 4.5
+      },
+      {
+        "ingredientId": "ing_cornstarch_oil_spray",
+        "name": "Bột bắp + dầu xào/xịt NCKD",
+        "portionNote": "1 mcf bột + 1 mcf dầu",
+        "baseAmount": 10,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 120,
+        "calories": 63,
+        "proteinGrams": 0.0,
+        "carbsGrams": 4.5,
+        "fatGrams": 5.0
+      }
+    ]
+  },
+  {
+    "id": "food_ln_suon_cot_let",
+    "name": "Cơm Sườn Sốt Teriyaki",
+    "mealTypes": [
+      "lunch"
+    ],
+    "cookingStyles": [
+      "convenience",
+      "vietnamese_trad"
+    ],
+    "isDryForLunch": true,
+    "baseCalories": 517,
+    "baseProtein": 38.0,
+    "baseCarbs": 53.5,
+    "baseFat": 15.1,
+    "prepNote": "Áp chảo/nướng cốt lết heo, rim cùng 20ml sốt Teriyaki + 20ml nước lọc. Ăn kèm cơm và salad sốt mè.",
+    "imageUrl": "/meals/food_ln_suon_cot_let_9044976b-160w.webp",
+    "videoUrl": "https://www.facebook.com/reel/1535112831160831",
+    "ingredients": [
+      {
+        "ingredientId": "ing_pork_chop",
+        "name": "Cốt lết heo lọc viền mỡ (sống)",
+        "portionNote": "1 miếng vừa",
+        "baseAmount": 150,
+        "unit": "g",
+        "unitCategory": "protein_meat",
+        "groceryCategory": "meat_seafood",
+        "pricePerUnitVnd": 150,
+        "calories": 218,
+        "proteinGrams": 31.5,
+        "carbsGrams": 0.0,
+        "fatGrams": 9.0
+      },
+      {
+        "ingredientId": "ing_cooked_rice",
+        "name": "Cơm trắng (chín)",
+        "portionNote": "1 chén vừa",
+        "baseAmount": 150,
         "unit": "g",
         "unitCategory": "carb_rice",
         "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 30
+        "pricePerUnitVnd": 20,
+        "calories": 195,
+        "proteinGrams": 4.0,
+        "carbsGrams": 42.0,
+        "fatGrams": 0.5
+      },
+      {
+        "ingredientId": "ing_teriyaki_sauce",
+        "name": "Sốt Teriyaki",
+        "portionNote": "20 ml",
+        "baseAmount": 20,
+        "unit": "ml",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 200,
+        "calories": 26,
+        "proteinGrams": 1.0,
+        "carbsGrams": 5.5,
+        "fatGrams": 0.0
+      },
+      {
+        "ingredientId": "ing_salad_lettuce_tomato",
+        "name": "Salad rau xà lách + cà chua",
+        "portionNote": "1 chén rau",
+        "baseAmount": 100,
+        "unit": "g",
+        "unitCategory": "veggie",
+        "groceryCategory": "veggies_mushrooms",
+        "pricePerUnitVnd": 40,
+        "calories": 18,
+        "proteinGrams": 1.0,
+        "carbsGrams": 3.5,
+        "fatGrams": 0.1
+      },
+      {
+        "ingredientId": "ing_sesame_dressing",
+        "name": "Sốt mè rang",
+        "portionNote": "1 mc",
+        "baseAmount": 15,
+        "unit": "ml",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 250,
+        "calories": 60,
+        "proteinGrams": 0.5,
+        "carbsGrams": 2.5,
+        "fatGrams": 5.5
       }
-    ],
-    "imageUrl": "/meals/food_ln_ga_ham_nam_db27f943-160w.webp"
+    ]
   },
   {
-    "id": "food_ln_ga_luoc_tien_loi",
-    "name": "Cơm Gạo lứt Ức gà xé đóng hộp + Dưa leo",
+    "id": "food_ln_trung_chien_tom",
+    "name": "Cơm Trứng Chiên Tôm Sốt Teriyaki",
+    "mealTypes": [
+      "lunch"
+    ],
+    "cookingStyles": [
+      "quick_10m",
+      "convenience"
+    ],
+    "isDryForLunch": true,
+    "baseCalories": 528,
+    "baseProtein": 41.3,
+    "baseCarbs": 49.9,
+    "baseFat": 17.1,
+    "prepNote": "Chiên trứng cùng tôm và hành lá, rưới sốt 20ml Teriyaki + 20ml nước lọc + 1 mcf mayonnaise, ăn cùng cơm trắng.",
+    "videoUrl": "https://www.facebook.com/reel/1068594635616441",
+    "ingredients": [
+      {
+        "ingredientId": "ing_shrimp",
+        "name": "Tôm thẻ bóc vỏ (sống)",
+        "portionNote": "~10-12 con",
+        "baseAmount": 120,
+        "unit": "g",
+        "unitCategory": "protein_meat",
+        "groceryCategory": "meat_seafood",
+        "pricePerUnitVnd": 260,
+        "calories": 102,
+        "proteinGrams": 24.0,
+        "carbsGrams": 0.0,
+        "fatGrams": 0.6
+      },
+      {
+        "ingredientId": "ing_egg",
+        "name": "Trứng gà nguyên quả",
+        "portionNote": "2 quả (100g)",
+        "baseAmount": 2,
+        "unit": "piece",
+        "unitCategory": "egg",
+        "groceryCategory": "eggs_dairy_tofu",
+        "pricePerUnitVnd": 3500,
+        "calories": 144,
+        "proteinGrams": 12.0,
+        "carbsGrams": 1.0,
+        "fatGrams": 10.0
+      },
+      {
+        "ingredientId": "ing_cooked_rice",
+        "name": "Cơm trắng (chín)",
+        "portionNote": "1 chén vừa",
+        "baseAmount": 150,
+        "unit": "g",
+        "unitCategory": "carb_rice",
+        "groceryCategory": "carbs_snacks",
+        "pricePerUnitVnd": 20,
+        "calories": 195,
+        "proteinGrams": 4.0,
+        "carbsGrams": 42.0,
+        "fatGrams": 0.5
+      },
+      {
+        "ingredientId": "ing_teriyaki_sauce",
+        "name": "Sốt Teriyaki",
+        "portionNote": "20 ml",
+        "baseAmount": 20,
+        "unit": "ml",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 200,
+        "calories": 26,
+        "proteinGrams": 1.0,
+        "carbsGrams": 5.5,
+        "fatGrams": 0.0
+      },
+      {
+        "ingredientId": "ing_mayo_frying_oil",
+        "name": "Mayonnaise + dầu chiên",
+        "portionNote": "1 mcf mayo (5g) + 1/2 mcf dầu",
+        "baseAmount": 8,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 200,
+        "calories": 56,
+        "proteinGrams": 0.0,
+        "carbsGrams": 0.4,
+        "fatGrams": 6.0
+      },
+      {
+        "ingredientId": "ing_scallion",
+        "name": "Hành lá",
+        "portionNote": "1 nắm nhỏ",
+        "baseAmount": 15,
+        "unit": "g",
+        "unitCategory": "veggie",
+        "groceryCategory": "veggies_mushrooms",
+        "pricePerUnitVnd": 40,
+        "calories": 5,
+        "proteinGrams": 0.3,
+        "carbsGrams": 1.0,
+        "fatGrams": 0.0
+      }
+    ]
+  },
+  {
+    "id": "food_ln_mi_tron_tom_trung",
+    "name": "Mì Trộn Tôm Trứng",
+    "mealTypes": [
+      "lunch"
+    ],
+    "cookingStyles": [
+      "quick_10m",
+      "convenience"
+    ],
+    "isDryForLunch": true,
+    "baseCalories": 463,
+    "baseProtein": 39.8,
+    "baseCarbs": 53.6,
+    "baseFat": 9.3,
+    "prepNote": "Trụng mì và cải thìa; áp chảo tôm, chiên trứng. Trộn sốt đun sôi gồm 2 mcf nước tương, 1/2 mcf dầu hào, 1 mcf tương ớt, 1/2 quả chanh.",
+    "imageUrl": "/meals/food_bf_mi_tom_trung_634bee83-160w.webp",
+    "videoUrl": "https://www.facebook.com/reel/2190245244872789",
+    "ingredients": [
+      {
+        "ingredientId": "ing_dry_noodle",
+        "name": "Mì không chiên (khô)",
+        "portionNote": "1 vắt",
+        "baseAmount": 65,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "carbs_snacks",
+        "pricePerUnitVnd": 90,
+        "calories": 225,
+        "proteinGrams": 7.0,
+        "carbsGrams": 46.0,
+        "fatGrams": 1.0
+      },
+      {
+        "ingredientId": "ing_shrimp",
+        "name": "Tôm thẻ bóc vỏ (sống)",
+        "portionNote": "~10-12 con",
+        "baseAmount": 120,
+        "unit": "g",
+        "unitCategory": "protein_meat",
+        "groceryCategory": "meat_seafood",
+        "pricePerUnitVnd": 260,
+        "calories": 102,
+        "proteinGrams": 24.0,
+        "carbsGrams": 0.0,
+        "fatGrams": 0.6
+      },
+      {
+        "ingredientId": "ing_egg",
+        "name": "Trứng gà",
+        "portionNote": "1 quả (50g)",
+        "baseAmount": 1,
+        "unit": "piece",
+        "unitCategory": "egg",
+        "groceryCategory": "eggs_dairy_tofu",
+        "pricePerUnitVnd": 3500,
+        "calories": 72,
+        "proteinGrams": 6.0,
+        "carbsGrams": 0.5,
+        "fatGrams": 5.0
+      },
+      {
+        "ingredientId": "ing_bok_choy",
+        "name": "Rau cải thìa",
+        "portionNote": "1 bó nhỏ",
+        "baseAmount": 120,
+        "unit": "g",
+        "unitCategory": "veggie",
+        "groceryCategory": "veggies_mushrooms",
+        "pricePerUnitVnd": 35,
+        "calories": 18,
+        "proteinGrams": 1.8,
+        "carbsGrams": 2.6,
+        "fatGrams": 0.2
+      },
+      {
+        "ingredientId": "ing_noodle_mixing_sauce",
+        "name": "Sốt trộn + dầu chiên trứng",
+        "portionNote": "2 mcf nước tương, 1/2 mcf dầu hào, 1 mcf tương ớt, 1/2 chanh, 1/2 mcf dầu",
+        "baseAmount": 25,
+        "unit": "ml",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 120,
+        "calories": 46,
+        "proteinGrams": 1.0,
+        "carbsGrams": 4.5,
+        "fatGrams": 2.5
+      }
+    ]
+  },
+  {
+    "id": "food_ln_uc_ga_bap_bo",
+    "name": "Ức Gà Xào Bắp Bơ",
+    "mealTypes": [
+      "lunch"
+    ],
+    "cookingStyles": [
+      "quick_10m",
+      "vietnamese_trad"
+    ],
+    "isDryForLunch": true,
+    "baseCalories": 564,
+    "baseProtein": 47.2,
+    "baseCarbs": 70.9,
+    "baseFat": 9.7,
+    "prepNote": "Ức gà thái mỏng ướp muối, tiêu, bột bắp áp chảo. Phi tỏi xào bắp với bơ lạt, hành lá; rưới sốt 2 mcf mắm, 1 mcf tương ớt, 1 mcf đường, tiêu, ớt bột. Ăn kèm cơm và bông cải xanh.",
+    "imageUrl": "/meals/Chicken_with_corn_and_rice_a97d37ea-160w.webp",
+    "videoUrl": "https://www.facebook.com/reel/2299454610892370",
+    "ingredients": [
+      {
+        "ingredientId": "ing_chicken_breast",
+        "name": "Ức gà thái mỏng (sống)",
+        "portionNote": "~1,3 lòng bàn tay",
+        "baseAmount": 160,
+        "unit": "g",
+        "unitCategory": "protein_meat",
+        "groceryCategory": "meat_seafood",
+        "pricePerUnitVnd": 110,
+        "calories": 184,
+        "proteinGrams": 36.8,
+        "carbsGrams": 0.0,
+        "fatGrams": 2.4
+      },
+      {
+        "ingredientId": "ing_cooked_rice",
+        "name": "Cơm trắng (chín)",
+        "portionNote": "1 chén vừa",
+        "baseAmount": 150,
+        "unit": "g",
+        "unitCategory": "carb_rice",
+        "groceryCategory": "carbs_snacks",
+        "pricePerUnitVnd": 20,
+        "calories": 195,
+        "proteinGrams": 4.0,
+        "carbsGrams": 42.0,
+        "fatGrams": 0.5
+      },
+      {
+        "ingredientId": "ing_corn",
+        "name": "Hạt bắp Mỹ",
+        "portionNote": "~4 mc đầy",
+        "baseAmount": 60,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "carbs_snacks",
+        "pricePerUnitVnd": 40,
+        "calories": 52,
+        "proteinGrams": 2.0,
+        "carbsGrams": 11.5,
+        "fatGrams": 0.7
+      },
+      {
+        "ingredientId": "ing_broccoli",
+        "name": "Bông cải xanh",
+        "portionNote": "1 chén đầy",
+        "baseAmount": 120,
+        "unit": "g",
+        "unitCategory": "veggie",
+        "groceryCategory": "veggies_mushrooms",
+        "pricePerUnitVnd": 60,
+        "calories": 41,
+        "proteinGrams": 3.4,
+        "carbsGrams": 7.9,
+        "fatGrams": 0.4
+      },
+      {
+        "ingredientId": "ing_butter",
+        "name": "Bơ lạt",
+        "portionNote": "1 mcf đầy",
+        "baseAmount": 7,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "eggs_dairy_tofu",
+        "pricePerUnitVnd": 300,
+        "calories": 50,
+        "proteinGrams": 0.0,
+        "carbsGrams": 0.0,
+        "fatGrams": 5.7
+      },
+      {
+        "ingredientId": "ing_cornstarch_fish_chili_sauce",
+        "name": "Bột bắp + sốt mắm đường tương ớt",
+        "portionNote": "1/2 mcf bột + 1 mcf đường + mắm, tương ớt",
+        "baseAmount": 25,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 100,
+        "calories": 42,
+        "proteinGrams": 1.0,
+        "carbsGrams": 9.5,
+        "fatGrams": 0.0
+      }
+    ]
+  },
+  {
+    "id": "food_ln_ga_sot_teriyaki",
+    "name": "Gà Sốt Teriyaki (Má Đùi)",
+    "mealTypes": [
+      "lunch"
+    ],
+    "cookingStyles": [
+      "convenience",
+      "vietnamese_trad"
+    ],
+    "isDryForLunch": true,
+    "baseCalories": 499,
+    "baseProtein": 37.7,
+    "baseCarbs": 53.5,
+    "baseFat": 13.3,
+    "prepNote": "Áp chảo/nướng má đùi gà, rim với 20ml sốt Teriyaki + 20ml nước lọc. Ăn kèm cơm và salad sốt mè.",
+    "videoUrl": "https://www.facebook.com/reel/2510639779441155",
+    "ingredients": [
+      {
+        "ingredientId": "ing_chicken_thigh",
+        "name": "Má đùi gà bỏ da (sống)",
+        "portionNote": "1 miếng lớn",
+        "baseAmount": 160,
+        "unit": "g",
+        "unitCategory": "protein_meat",
+        "groceryCategory": "meat_seafood",
+        "pricePerUnitVnd": 120,
+        "calories": 200,
+        "proteinGrams": 31.2,
+        "carbsGrams": 0.0,
+        "fatGrams": 7.2
+      },
+      {
+        "ingredientId": "ing_cooked_rice",
+        "name": "Cơm trắng (chín)",
+        "portionNote": "1 chén vừa",
+        "baseAmount": 150,
+        "unit": "g",
+        "unitCategory": "carb_rice",
+        "groceryCategory": "carbs_snacks",
+        "pricePerUnitVnd": 20,
+        "calories": 195,
+        "proteinGrams": 4.0,
+        "carbsGrams": 42.0,
+        "fatGrams": 0.5
+      },
+      {
+        "ingredientId": "ing_teriyaki_sauce",
+        "name": "Sốt Teriyaki",
+        "portionNote": "20 ml",
+        "baseAmount": 20,
+        "unit": "ml",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 200,
+        "calories": 26,
+        "proteinGrams": 1.0,
+        "carbsGrams": 5.5,
+        "fatGrams": 0.0
+      },
+      {
+        "ingredientId": "ing_salad_greens",
+        "name": "Salad rau xanh",
+        "portionNote": "1 chén rau",
+        "baseAmount": 100,
+        "unit": "g",
+        "unitCategory": "veggie",
+        "groceryCategory": "veggies_mushrooms",
+        "pricePerUnitVnd": 40,
+        "calories": 18,
+        "proteinGrams": 1.0,
+        "carbsGrams": 3.5,
+        "fatGrams": 0.1
+      },
+      {
+        "ingredientId": "ing_sesame_dressing",
+        "name": "Sốt mè rang",
+        "portionNote": "1 mc",
+        "baseAmount": 15,
+        "unit": "ml",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 250,
+        "calories": 60,
+        "proteinGrams": 0.5,
+        "carbsGrams": 2.5,
+        "fatGrams": 5.5
+      }
+    ]
+  },
+  {
+    "id": "food_ln_com_ga_oyakodon",
+    "name": "Cơm Gà OyakoDon",
     "mealTypes": [
       "lunch"
     ],
@@ -602,42 +1123,175 @@
       "convenience",
       "quick_10m"
     ],
-    "isDryForLunch": true,
-    "baseCalories": 530,
-    "baseProtein": 47,
-    "baseCarbs": 56,
-    "baseFat": 12,
-    "prepNote": "Ức gà ăn liền siêu thị + cơm đóng hộp quay lò vi sóng 2 phút.",
+    "isDryForLunch": false,
+    "baseCalories": 562,
+    "baseProtein": 45.1,
+    "baseCarbs": 53.1,
+    "baseFat": 16.9,
+    "prepNote": "Nấu má đùi gà không da với hành tây trong nước dùng nước tương nhạt, đổ trứng đánh tan nấu chín mềm, rắc hành lá, chan lên cơm nóng.",
+    "videoUrl": "https://www.facebook.com/reel/4279232012384484",
     "ingredients": [
       {
-        "ingredientId": "ing_chicken_breast",
-        "name": "Ức gà phi lê",
-        "baseAmount": 170,
+        "ingredientId": "ing_chicken_thigh",
+        "name": "Má đùi gà không da (sống)",
+        "portionNote": "1 miếng vừa",
+        "baseAmount": 140,
         "unit": "g",
         "unitCategory": "protein_meat",
         "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 110
+        "pricePerUnitVnd": 120,
+        "calories": 175,
+        "proteinGrams": 27.3,
+        "carbsGrams": 0.0,
+        "fatGrams": 6.3
       },
       {
-        "ingredientId": "ing_white_rice",
-        "name": "Cơm trắng/gạo lứt",
-        "baseAmount": 170,
+        "ingredientId": "ing_egg",
+        "name": "Trứng gà",
+        "portionNote": "2 quả (100g)",
+        "baseAmount": 2,
+        "unit": "piece",
+        "unitCategory": "egg",
+        "groceryCategory": "eggs_dairy_tofu",
+        "pricePerUnitVnd": 3500,
+        "calories": 144,
+        "proteinGrams": 12.0,
+        "carbsGrams": 1.0,
+        "fatGrams": 10.0
+      },
+      {
+        "ingredientId": "ing_cooked_rice",
+        "name": "Cơm trắng (chín)",
+        "portionNote": "1 chén vừa",
+        "baseAmount": 150,
         "unit": "g",
         "unitCategory": "carb_rice",
         "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 30
+        "pricePerUnitVnd": 20,
+        "calories": 195,
+        "proteinGrams": 4.0,
+        "carbsGrams": 42.0,
+        "fatGrams": 0.5
       },
       {
-        "ingredientId": "ing_olive_oil",
-        "name": "Dầu mè",
-        "baseAmount": 5,
+        "ingredientId": "ing_onion_scallion",
+        "name": "Hành tây + hành lá",
+        "portionNote": "1/2 củ hành tây + ít hành lá",
+        "baseAmount": 70,
+        "unit": "g",
+        "unitCategory": "veggie",
+        "groceryCategory": "veggies_mushrooms",
+        "pricePerUnitVnd": 35,
+        "calories": 28,
+        "proteinGrams": 0.8,
+        "carbsGrams": 6.3,
+        "fatGrams": 0.1
+      },
+      {
+        "ingredientId": "ing_oyakodon_broth_sauce",
+        "name": "Gia vị nước dùng (nước tương, ít đường)",
+        "portionNote": "1 mc nước tương + 1/2 mcf đường",
+        "baseAmount": 20,
         "unit": "ml",
-        "unitCategory": "fat_oil",
+        "unitCategory": "other",
         "groceryCategory": "sauces_spices",
-        "pricePerUnitVnd": 100
+        "pricePerUnitVnd": 90,
+        "calories": 20,
+        "proteinGrams": 1.0,
+        "carbsGrams": 3.8,
+        "fatGrams": 0.0
       }
+    ]
+  },
+  {
+    "id": "food_ln_bo_pepper_lunch",
+    "name": "Cơm Bò Pepper Lunch",
+    "mealTypes": [
+      "lunch"
     ],
-    "imageUrl": "/meals/food_ln_ga_luoc_tien_loi_b1dc4559-160w.webp"
+    "cookingStyles": [
+      "quick_10m",
+      "convenience"
+    ],
+    "isDryForLunch": true,
+    "baseCalories": 533,
+    "baseProtein": 39.3,
+    "baseCarbs": 65.5,
+    "baseFat": 12.1,
+    "prepNote": "Đảo nóng cơm trắng, thịt bò, bắp Mỹ, hành tây, ớt chuông, hành lá cùng sốt (2 mcf nước tương, 1 mcf dầu hào, 1 mcf tương ớt, 1/2 mcf mật ong, 1/2 mcf giấm, 1 mcf tỏi băm, nhiều tiêu đen).",
+    "videoUrl": "https://www.facebook.com/reel/4585733245016694",
+    "ingredients": [
+      {
+        "ingredientId": "ing_lean_beef",
+        "name": "Thịt bò nạc thái mỏng (sống)",
+        "portionNote": "~1,2 lòng bàn tay",
+        "baseAmount": 150,
+        "unit": "g",
+        "unitCategory": "protein_meat",
+        "groceryCategory": "meat_seafood",
+        "pricePerUnitVnd": 280,
+        "calories": 210,
+        "proteinGrams": 31.5,
+        "carbsGrams": 0.0,
+        "fatGrams": 8.3
+      },
+      {
+        "ingredientId": "ing_cooked_rice",
+        "name": "Cơm trắng (chín)",
+        "portionNote": "1 chén vừa",
+        "baseAmount": 150,
+        "unit": "g",
+        "unitCategory": "carb_rice",
+        "groceryCategory": "carbs_snacks",
+        "pricePerUnitVnd": 20,
+        "calories": 195,
+        "proteinGrams": 4.0,
+        "carbsGrams": 42.0,
+        "fatGrams": 0.5
+      },
+      {
+        "ingredientId": "ing_corn",
+        "name": "Hạt bắp Mỹ",
+        "portionNote": "~3 mc",
+        "baseAmount": 50,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "carbs_snacks",
+        "pricePerUnitVnd": 40,
+        "calories": 43,
+        "proteinGrams": 1.6,
+        "carbsGrams": 9.5,
+        "fatGrams": 0.6
+      },
+      {
+        "ingredientId": "ing_onion_bell_pepper_scallion",
+        "name": "Hành tây + ớt chuông + hành lá",
+        "portionNote": "1 chén nhỏ",
+        "baseAmount": 90,
+        "unit": "g",
+        "unitCategory": "veggie",
+        "groceryCategory": "veggies_mushrooms",
+        "pricePerUnitVnd": 55,
+        "calories": 30,
+        "proteinGrams": 1.0,
+        "carbsGrams": 6.5,
+        "fatGrams": 0.2
+      },
+      {
+        "ingredientId": "ing_pepper_sauce_oil",
+        "name": "Sốt Pepper + dầu áp chảo",
+        "portionNote": "2 mcf nước tương, 1 mcf dầu hào, 1 mcf tương ớt, 1/2 mcf mật ong, 1/2 mcf dầu",
+        "baseAmount": 30,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 150,
+        "calories": 55,
+        "proteinGrams": 1.2,
+        "carbsGrams": 7.5,
+        "fatGrams": 2.5
+      }
+    ]
   },
   {
     "id": "food_sn_khoai_sua_chua",
@@ -652,9 +1306,9 @@
     ],
     "isDryForLunch": false,
     "baseCalories": 250,
-    "baseProtein": 12,
-    "baseCarbs": 36,
-    "baseFat": 6,
+    "baseProtein": 12.0,
+    "baseCarbs": 36.0,
+    "baseFat": 6.0,
     "prepNote": "Ăn tại bàn làm việc trước khi tan ca 45 phút để đủ sức tập.",
     "ingredients": [
       {
@@ -698,10 +1352,11 @@
     ],
     "isDryForLunch": false,
     "baseCalories": 240,
-    "baseProtein": 11,
-    "baseCarbs": 30,
-    "baseFat": 9,
+    "baseProtein": 11.0,
+    "baseCarbs": 30.0,
+    "baseFat": 9.0,
     "prepNote": "Bữa phụ nhanh gọn tại văn phòng trước khi đi bộ.",
+    "imageUrl": "/meals/food_sn_chuoi_trung_hat_bi_f222c5d8-160w.webp",
     "ingredients": [
       {
         "ingredientId": "ing_banana",
@@ -730,8 +1385,7 @@
         "groceryCategory": "carbs_snacks",
         "pricePerUnitVnd": 300
       }
-    ],
-    "imageUrl": "/meals/food_sn_chuoi_trung_hat_bi_f222c5d8-160w.webp"
+    ]
   },
   {
     "id": "food_sn_sua_chua_bap_my",
@@ -745,10 +1399,11 @@
     ],
     "isDryForLunch": false,
     "baseCalories": 230,
-    "baseProtein": 10,
-    "baseCarbs": 32,
-    "baseFat": 7,
+    "baseProtein": 10.0,
+    "baseCarbs": 32.0,
+    "baseFat": 7.0,
     "prepNote": "Bơm glycogen nhẹ nhàng trước buổi tập kháng lực.",
+    "imageUrl": "/meals/food_sn_sua_chua_bap_my_636b867a-160w.webp",
     "ingredients": [
       {
         "ingredientId": "ing_yogurt",
@@ -768,88 +1423,101 @@
         "groceryCategory": "carbs_snacks",
         "pricePerUnitVnd": 40
       }
-    ],
-    "imageUrl": "/meals/food_sn_sua_chua_bap_my_636b867a-160w.webp"
+    ]
   },
   {
-    "id": "food_sn_tok_ga_banh_trang",
-    "name": "Tok gà bánh tráng áp chảo (nhẹ)",
+    "id": "food_dn_com_tron_han_quoc",
+    "name": "Cơm Trộn Hàn Quốc (Bibimbap Tôm Trứng)",
     "mealTypes": [
-      "snack"
-    ],
-    "cookingStyles": [
-      "quick_10m",
-      "vietnamese_trad"
-    ],
-    "isDryForLunch": false,
-    "baseCalories": 260,
-    "baseProtein": 24,
-    "baseCarbs": 32,
-    "baseFat": 4,
-    "prepNote": "Cuộn ức gà xay với bánh tráng luộc 5 phút, mang hộp nhỏ tiện lợi.",
-    "ingredients": [
-      {
-        "ingredientId": "ing_chicken_breast",
-        "name": "Ức gà phi lê",
-        "baseAmount": 90,
-        "unit": "g",
-        "unitCategory": "protein_meat",
-        "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 110
-      },
-      {
-        "ingredientId": "ing_rice_paper",
-        "name": "Bánh tráng mỏng",
-        "baseAmount": 30,
-        "unit": "g",
-        "unitCategory": "other",
-        "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 120
-      }
-    ],
-    "imageUrl": "/meals/food_sn_tok_ga_banh_trang_46d8571c-160w.webp"
-  },
-  {
-    "id": "food_sn_mandu_kimchi",
-    "name": "Mandu hấp + Kim chi & Hạt bí xanh",
-    "mealTypes": [
-      "snack"
+      "dinner"
     ],
     "cookingStyles": [
       "convenience",
       "quick_10m"
     ],
     "isDryForLunch": false,
-    "baseCalories": 240,
-    "baseProtein": 12,
-    "baseCarbs": 30,
-    "baseFat": 8,
-    "prepNote": "Hấp nhanh 6 phút, ăn kèm kim chi bổ sung lợi khuẩn tiêu hóa.",
+    "baseCalories": 519,
+    "baseProtein": 37.9,
+    "baseCarbs": 57.6,
+    "baseFat": 15.0,
+    "prepNote": "Xếp cơm, cà rốt, nấm đông cô, dưa leo, cải xanh, tôm thẻ, trứng, mè rang. Trộn sốt (1 mc tương ớt HQ + 1/2 mcf dầu mè + 1/2 mc nước tương + 1/2 mc mayo + 1/2 mcf đường).",
+    "videoUrl": "https://www.facebook.com/reel/1617052509848752",
     "ingredients": [
       {
-        "ingredientId": "ing_mandu",
-        "name": "Mandu đông lạnh",
-        "baseAmount": 90,
+        "ingredientId": "ing_cooked_rice",
+        "name": "Cơm trắng (chín)",
+        "portionNote": "1 chén lưng",
+        "baseAmount": 130,
         "unit": "g",
-        "unitCategory": "other",
+        "unitCategory": "carb_rice",
         "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 150
+        "pricePerUnitVnd": 20,
+        "calories": 169,
+        "proteinGrams": 3.5,
+        "carbsGrams": 36.4,
+        "fatGrams": 0.4
       },
       {
-        "ingredientId": "ing_pumpkin_seed",
-        "name": "Hạt bí xanh rang",
-        "baseAmount": 10,
+        "ingredientId": "ing_shrimp",
+        "name": "Tôm thẻ bóc vỏ (sống)",
+        "portionNote": "~10-12 con",
+        "baseAmount": 120,
+        "unit": "g",
+        "unitCategory": "protein_meat",
+        "groceryCategory": "meat_seafood",
+        "pricePerUnitVnd": 260,
+        "calories": 102,
+        "proteinGrams": 24.0,
+        "carbsGrams": 0.0,
+        "fatGrams": 0.6
+      },
+      {
+        "ingredientId": "ing_egg",
+        "name": "Trứng gà ốp la",
+        "portionNote": "1 quả (50g)",
+        "baseAmount": 1,
+        "unit": "piece",
+        "unitCategory": "egg",
+        "groceryCategory": "eggs_dairy_tofu",
+        "pricePerUnitVnd": 3500,
+        "calories": 72,
+        "proteinGrams": 6.0,
+        "carbsGrams": 0.5,
+        "fatGrams": 5.0
+      },
+      {
+        "ingredientId": "ing_bibimbap_veggie_mix",
+        "name": "Cà rốt + nấm đông cô + dưa leo + cải xanh",
+        "portionNote": "1,5 chén rau nấm",
+        "baseAmount": 160,
+        "unit": "g",
+        "unitCategory": "veggie",
+        "groceryCategory": "veggies_mushrooms",
+        "pricePerUnitVnd": 55,
+        "calories": 48,
+        "proteinGrams": 2.8,
+        "carbsGrams": 9.5,
+        "fatGrams": 0.3
+      },
+      {
+        "ingredientId": "ing_bibimbap_sauce_sesame",
+        "name": "Sốt trộn + mè rang",
+        "portionNote": "1 mc tương ớt HQ, 1/2 mcf dầu mè, 1/2 mc mayo, 1/2 mcf đường, 3g mè",
+        "baseAmount": 35,
         "unit": "g",
         "unitCategory": "other",
-        "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 300
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 220,
+        "calories": 128,
+        "proteinGrams": 1.6,
+        "carbsGrams": 11.2,
+        "fatGrams": 8.7
       }
-    ],
-    "imageUrl": "/meals/food_sn_mandu_kimchi_8bd05bcb-160w.webp"
+    ]
   },
   {
-    "id": "food_dn_hau_sot_ca",
-    "name": "Hàu sữa sốt cà đậu hũ non + Cơm trắng",
+    "id": "food_dn_uc_ga_dau_hu_sot_ca",
+    "name": "Ức Gà Đậu Hũ Sốt Cà (chưa cơm)",
     "mealTypes": [
       "dinner"
     ],
@@ -858,241 +1526,253 @@
       "quick_10m"
     ],
     "isDryForLunch": false,
-    "baseCalories": 530,
-    "baseProtein": 42,
-    "baseCarbs": 55,
-    "baseFat": 17,
-    "prepNote": "Nấu ăn nóng ngay buổi tối tại nhà để giữ trọn vị ngọt của hàu và Kẽm.",
+    "baseCalories": 339,
+    "baseProtein": 44.7,
+    "baseCarbs": 12.6,
+    "baseFat": 11.1,
+    "prepNote": "Phi thơm hành tỏi, xào cà chua nhuyễn thành sốt với chút mắm và đường, cho ức gà và đậu hũ non vào rim thấm. (Gợi ý ăn kèm 1 chén lưng cơm 130g nếu cần bổ sung tinh bột buổi tối).",
+    "videoUrl": "https://www.facebook.com/reel/1022079547378674",
     "ingredients": [
       {
-        "ingredientId": "ing_oyster",
-        "name": "Hàu sữa tách vỏ",
+        "ingredientId": "ing_chicken_breast",
+        "name": "Ức gà phi lê (sống)",
+        "portionNote": "~1,3 lòng bàn tay",
         "baseAmount": 160,
         "unit": "g",
         "unitCategory": "protein_meat",
         "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 225
+        "pricePerUnitVnd": 110,
+        "calories": 184,
+        "proteinGrams": 36.8,
+        "carbsGrams": 0.0,
+        "fatGrams": 2.4
       },
       {
-        "ingredientId": "ing_tofu",
+        "ingredientId": "ing_silken_tofu",
         "name": "Đậu hũ non",
-        "baseAmount": 100,
+        "portionNote": "1/2 hộp/cây",
+        "baseAmount": 120,
         "unit": "g",
         "unitCategory": "other",
         "groceryCategory": "eggs_dairy_tofu",
-        "pricePerUnitVnd": 80
+        "pricePerUnitVnd": 60,
+        "calories": 66,
+        "proteinGrams": 6.0,
+        "carbsGrams": 2.4,
+        "fatGrams": 3.4
       },
       {
-        "ingredientId": "ing_white_rice",
-        "name": "Cơm trắng",
-        "baseAmount": 150,
+        "ingredientId": "ing_tomato",
+        "name": "Cà chua chín",
+        "portionNote": "2 quả vừa",
+        "baseAmount": 160,
         "unit": "g",
-        "unitCategory": "carb_rice",
-        "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 30
+        "unitCategory": "veggie",
+        "groceryCategory": "veggies_mushrooms",
+        "pricePerUnitVnd": 30,
+        "calories": 29,
+        "proteinGrams": 1.4,
+        "carbsGrams": 6.2,
+        "fatGrams": 0.3
       },
       {
-        "ingredientId": "ing_olive_oil",
-        "name": "Dầu ăn thực vật",
-        "baseAmount": 5,
-        "unit": "ml",
-        "unitCategory": "fat_oil",
+        "ingredientId": "ing_tomato_sauce_aromatics",
+        "name": "Hành tỏi + mắm + đường + dầu phi",
+        "portionNote": "1/2 mcf đường + 1 mcf dầu",
+        "baseAmount": 20,
+        "unit": "g",
+        "unitCategory": "other",
         "groceryCategory": "sauces_spices",
-        "pricePerUnitVnd": 100
+        "pricePerUnitVnd": 110,
+        "calories": 60,
+        "proteinGrams": 0.5,
+        "carbsGrams": 4.0,
+        "fatGrams": 5.0
       }
-    ],
-    "imageUrl": "/meals/food_dn_hau_sot_ca_db790d63-160w.webp"
+    ]
   },
   {
-    "id": "food_dn_ca_saba_teriyaki",
-    "name": "Cá thu Nhật (Saba) áp chảo Teriyaki + Cơm",
+    "id": "food_dn_uc_ga_gion_sot_kem",
+    "name": "Ức Gà Giòn Sốt Kem Sữa Chua",
     "mealTypes": [
       "dinner"
     ],
     "cookingStyles": [
-      "quick_10m",
       "convenience"
     ],
     "isDryForLunch": false,
-    "baseCalories": 560,
-    "baseProtein": 46,
-    "baseCarbs": 53,
-    "baseFat": 18,
-    "prepNote": "Áp chảo mặt da giòn rụm 8 phút rồi rưới sốt Teriyaki, ăn nóng tại nhà.",
+    "baseCalories": 458,
+    "baseProtein": 46.2,
+    "baseCarbs": 34.1,
+    "baseFat": 13.6,
+    "prepNote": "Ức gà ướp, áo bột rồi nhúng trứng rồi lăn ngũ cốc ngô, nướng NCKD 160°C 15p + trở mặt 5p. Sốt: 1 hộp sữa chua không đường + 1/2 mc mayo + tiêu + ngò.",
+    "videoUrl": "https://www.facebook.com/reel/1543659250249018",
     "ingredients": [
       {
-        "ingredientId": "ing_saba_fish",
-        "name": "Phi lê cá Saba",
+        "ingredientId": "ing_chicken_breast",
+        "name": "Ức gà phi lê (sống)",
+        "portionNote": "~1,3 lòng bàn tay",
         "baseAmount": 160,
         "unit": "g",
         "unitCategory": "protein_meat",
         "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 275
+        "pricePerUnitVnd": 110,
+        "calories": 184,
+        "proteinGrams": 36.8,
+        "carbsGrams": 0.0,
+        "fatGrams": 2.4
       },
       {
-        "ingredientId": "ing_white_rice",
-        "name": "Cơm trắng",
-        "baseAmount": 150,
+        "ingredientId": "ing_egg_wash",
+        "name": "Trứng gà (để nhúng áo)",
+        "portionNote": "1/2 quả (lượng bám)",
+        "baseAmount": 25,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "eggs_dairy_tofu",
+        "pricePerUnitVnd": 70,
+        "calories": 36,
+        "proteinGrams": 3.0,
+        "carbsGrams": 0.2,
+        "fatGrams": 2.5
+      },
+      {
+        "ingredientId": "ing_flour",
+        "name": "Bột chiên giòn / bột mì",
+        "portionNote": "1 mc gạt",
+        "baseAmount": 10,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 60,
+        "calories": 36,
+        "proteinGrams": 1.0,
+        "carbsGrams": 7.6,
+        "fatGrams": 0.1
+      },
+      {
+        "ingredientId": "ing_cornflakes",
+        "name": "Ngũ cốc ngô không đường (Cornflakes)",
+        "portionNote": "~1 nắm tay",
+        "baseAmount": 25,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "carbs_snacks",
+        "pricePerUnitVnd": 160,
+        "calories": 92,
+        "proteinGrams": 1.9,
+        "carbsGrams": 21.0,
+        "fatGrams": 0.2
+      },
+      {
+        "ingredientId": "ing_yogurt",
+        "name": "Sữa chua không đường",
+        "portionNote": "1 hộp",
+        "baseAmount": 100,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "eggs_dairy_tofu",
+        "pricePerUnitVnd": 80,
+        "calories": 62,
+        "proteinGrams": 3.5,
+        "carbsGrams": 4.8,
+        "fatGrams": 3.2
+      },
+      {
+        "ingredientId": "ing_mayo_herb",
+        "name": "Mayonnaise (pha sốt) + tiêu ngò",
+        "portionNote": "1/2 mc",
+        "baseAmount": 7,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 220,
+        "calories": 48,
+        "proteinGrams": 0.0,
+        "carbsGrams": 0.5,
+        "fatGrams": 5.2
+      }
+    ]
+  },
+  {
+    "id": "food_dn_ma_dui_ga_mam_tac",
+    "name": "Má Đùi Gà Mắm Tắc",
+    "mealTypes": [
+      "dinner"
+    ],
+    "cookingStyles": [
+      "vietnamese_trad",
+      "quick_10m"
+    ],
+    "isDryForLunch": false,
+    "baseCalories": 446,
+    "baseProtein": 37.5,
+    "baseCarbs": 47.7,
+    "baseFat": 10.3,
+    "prepNote": "Má đùi gà bỏ da ướp muối, tiêu, ớt bột áp chảo. Rưới sốt (1 mcf đường, 2 mcf mắm, 2 mc nước lọc, 2 quả tắc, 1 mcf tương ớt). Ăn kèm cơm và rau luộc.",
+    "videoUrl": "https://www.facebook.com/reel/2593742034388149",
+    "ingredients": [
+      {
+        "ingredientId": "ing_chicken_thigh",
+        "name": "Má đùi gà bỏ da (sống)",
+        "portionNote": "1 miếng lớn",
+        "baseAmount": 160,
+        "unit": "g",
+        "unitCategory": "protein_meat",
+        "groceryCategory": "meat_seafood",
+        "pricePerUnitVnd": 120,
+        "calories": 200,
+        "proteinGrams": 31.2,
+        "carbsGrams": 0.0,
+        "fatGrams": 7.2
+      },
+      {
+        "ingredientId": "ing_cooked_rice",
+        "name": "Cơm trắng (chín)",
+        "portionNote": "1 chén lưng",
+        "baseAmount": 130,
         "unit": "g",
         "unitCategory": "carb_rice",
         "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 30
+        "pricePerUnitVnd": 20,
+        "calories": 169,
+        "proteinGrams": 3.5,
+        "carbsGrams": 36.4,
+        "fatGrams": 0.4
       },
       {
-        "ingredientId": "ing_salad_mix",
-        "name": "Dưa leo & Xà lách",
+        "ingredientId": "ing_boiled_greens",
+        "name": "Rau xanh luộc (cải/xà lách)",
+        "portionNote": "1 đĩa nhỏ",
         "baseAmount": 120,
         "unit": "g",
         "unitCategory": "veggie",
         "groceryCategory": "veggies_mushrooms",
-        "pricePerUnitVnd": 45
-      }
-    ],
-    "imageUrl": "/meals/food_dn_ca_saba_teriyaki_25527fe9-160w.webp"
-  },
-  {
-    "id": "food_dn_vien_bo_khoai_tay",
-    "name": "Viên Bò Khoai Tây nướng NCKD + Rau củ trộn",
-    "mealTypes": [
-      "dinner"
-    ],
-    "cookingStyles": [
-      "quick_10m",
-      "convenience"
-    ],
-    "isDryForLunch": false,
-    "baseCalories": 540,
-    "baseProtein": 56,
-    "baseCarbs": 42,
-    "baseFat": 16,
-    "prepNote": "Nướng NCKD 180°C 10 phút/mặt ăn nóng giòn tại nhà.",
-    "ingredients": [
-      {
-        "ingredientId": "ing_lean_beef",
-        "name": "Thịt bò nạc xay",
-        "baseAmount": 180,
-        "unit": "g",
-        "unitCategory": "protein_meat",
-        "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 300
+        "pricePerUnitVnd": 35,
+        "calories": 22,
+        "proteinGrams": 1.8,
+        "carbsGrams": 3.8,
+        "fatGrams": 0.2
       },
       {
-        "ingredientId": "ing_potato",
-        "name": "Khoai tây",
-        "baseAmount": 180,
+        "ingredientId": "ing_kumquat_fish_sauce_oil",
+        "name": "Sốt mắm tắc + dầu áp chảo",
+        "portionNote": "2 quả tắc, 2 mcf mắm, 1 mcf đường, 1 mcf tương ớt, 1/2 mcf dầu",
+        "baseAmount": 35,
         "unit": "g",
         "unitCategory": "other",
-        "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 35
-      },
-      {
-        "ingredientId": "ing_olive_oil",
-        "name": "Dầu oliu xịt NCKD",
-        "baseAmount": 5,
-        "unit": "ml",
-        "unitCategory": "fat_oil",
         "groceryCategory": "sauces_spices",
-        "pricePerUnitVnd": 100
+        "pricePerUnitVnd": 120,
+        "calories": 55,
+        "proteinGrams": 1.0,
+        "carbsGrams": 7.5,
+        "fatGrams": 2.5
       }
-    ],
-    "imageUrl": "/meals/food_dn_vien_bo_khoai_tay_0344437b-160w.webp"
-  },
-  {
-    "id": "food_dn_ca_nuc_mam_tac",
-    "name": "Cá thu/Cá nục nướng sốt mắm tắc + Cơm",
-    "mealTypes": [
-      "dinner"
-    ],
-    "cookingStyles": [
-      "vietnamese_trad"
-    ],
-    "isDryForLunch": false,
-    "baseCalories": 540,
-    "baseProtein": 42,
-    "baseCarbs": 51,
-    "baseFat": 18,
-    "prepNote": "Nướng NCKD cá vàng giòn rồi rưới sốt mắm tắc, ăn nóng dậy mùi thơm.",
-    "ingredients": [
-      {
-        "ingredientId": "ing_mackerel",
-        "name": "Cá thu/Cá nục khoanh",
-        "baseAmount": 160,
-        "unit": "g",
-        "unitCategory": "protein_meat",
-        "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 275
-      },
-      {
-        "ingredientId": "ing_white_rice",
-        "name": "Cơm trắng",
-        "baseAmount": 150,
-        "unit": "g",
-        "unitCategory": "carb_rice",
-        "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 30
-      },
-      {
-        "ingredientId": "ing_greens",
-        "name": "Rau luộc thập cẩm",
-        "baseAmount": 150,
-        "unit": "g",
-        "unitCategory": "veggie",
-        "groceryCategory": "veggies_mushrooms",
-        "pricePerUnitVnd": 40
-      }
-    ],
-    "imageUrl": "/meals/food_dn_ca_nuc_mam_tac_cd943933-160w.webp"
-  },
-  {
-    "id": "food_dn_ca_basa_gion",
-    "name": "Phi lê Cá basa nướng giòn sốt kem sữa chua",
-    "mealTypes": [
-      "dinner"
-    ],
-    "cookingStyles": [
-      "quick_10m",
-      "convenience"
-    ],
-    "isDryForLunch": false,
-    "baseCalories": 520,
-    "baseProtein": 48,
-    "baseCarbs": 46,
-    "baseFat": 16,
-    "prepNote": "Áo cá qua trứng và cornflakes nướng NCKD 160°C trong 15 phút.",
-    "ingredients": [
-      {
-        "ingredientId": "ing_basa_fish",
-        "name": "Phi lê cá basa",
-        "baseAmount": 180,
-        "unit": "g",
-        "unitCategory": "protein_meat",
-        "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 150
-      },
-      {
-        "ingredientId": "ing_potato",
-        "name": "Khoai tây nướng",
-        "baseAmount": 180,
-        "unit": "g",
-        "unitCategory": "other",
-        "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 35
-      },
-      {
-        "ingredientId": "ing_yogurt",
-        "name": "Sữa chua làm sốt",
-        "baseAmount": 50,
-        "unit": "g",
-        "unitCategory": "other",
-        "groceryCategory": "eggs_dairy_tofu",
-        "pricePerUnitVnd": 80
-      }
-    ],
-    "imageUrl": "/meals/food_dn_ca_basa_gion_f3f3f9b2-160w.webp"
+    ]
   },
   {
     "id": "food_dn_tom_tomyum",
-    "name": "Canh TomYum Tôm nấm rơm + Cơm trắng",
+    "name": "Canh TomYum Chua Cay (Tôm & Đậu Hũ Non) (chưa cơm)",
     "mealTypes": [
       "dinner"
     ],
@@ -1101,40 +1781,278 @@
       "quick_10m"
     ],
     "isDryForLunch": false,
-    "baseCalories": 550,
-    "baseProtein": 38,
-    "baseCarbs": 55,
-    "baseFat": 18,
-    "prepNote": "Món nước ăn nóng tại nhà, riềng sả giúp ấm bụng và kích thích tuần hoàn.",
+    "baseCalories": 336,
+    "baseProtein": 41.0,
+    "baseCarbs": 16.3,
+    "baseFat": 12.2,
+    "prepNote": "Nấu tôm, cà chua, riềng, sả, mùi tàu, đậu hũ non, nấm rơm, ớt với cốt lẩu TomYum và 30ml nước cốt dừa. (Có thể ăn kèm 1 chén lưng cơm 130g nếu muốn đủ năng lượng).",
+    "imageUrl": "/meals/food_dn_tom_tomyum_cf3e756c-160w.webp",
+    "videoUrl": "https://www.facebook.com/reel/1327095206053021",
     "ingredients": [
       {
         "ingredientId": "ing_shrimp",
-        "name": "Tôm thẻ tươi",
+        "name": "Tôm thẻ bóc vỏ (sống)",
+        "portionNote": "~12-15 con",
         "baseAmount": 150,
         "unit": "g",
         "unitCategory": "protein_meat",
         "groceryCategory": "meat_seafood",
-        "pricePerUnitVnd": 220
+        "pricePerUnitVnd": 260,
+        "calories": 128,
+        "proteinGrams": 30.0,
+        "carbsGrams": 0.0,
+        "fatGrams": 0.8
       },
       {
-        "ingredientId": "ing_mushroom",
-        "name": "Nấm rơm",
-        "baseAmount": 100,
+        "ingredientId": "ing_silken_tofu",
+        "name": "Đậu hũ non",
+        "portionNote": "1/2 hộp/cây",
+        "baseAmount": 120,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "eggs_dairy_tofu",
+        "pricePerUnitVnd": 60,
+        "calories": 66,
+        "proteinGrams": 6.0,
+        "carbsGrams": 2.4,
+        "fatGrams": 3.4
+      },
+      {
+        "ingredientId": "ing_mushroom_tomato_combo",
+        "name": "Nấm rơm + cà chua",
+        "portionNote": "100g nấm + 1 quả cà chua",
+        "baseAmount": 180,
         "unit": "g",
         "unitCategory": "veggie",
         "groceryCategory": "veggies_mushrooms",
-        "pricePerUnitVnd": 90
+        "pricePerUnitVnd": 60,
+        "calories": 47,
+        "proteinGrams": 3.9,
+        "carbsGrams": 7.9,
+        "fatGrams": 0.5
       },
       {
-        "ingredientId": "ing_white_rice",
-        "name": "Cơm trắng",
+        "ingredientId": "ing_coconut_milk",
+        "name": "Nước cốt dừa",
+        "portionNote": "30 ml",
+        "baseAmount": 30,
+        "unit": "ml",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 150,
+        "calories": 60,
+        "proteinGrams": 0.6,
+        "carbsGrams": 1.5,
+        "fatGrams": 6.0
+      },
+      {
+        "ingredientId": "ing_tomyum_paste_herbs",
+        "name": "Cốt lẩu TomYum + riềng sả mùi tàu",
+        "portionNote": "1 mc cốt TomYum + thảo mộc",
+        "baseAmount": 35,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 200,
+        "calories": 35,
+        "proteinGrams": 0.5,
+        "carbsGrams": 4.5,
+        "fatGrams": 1.5
+      }
+    ]
+  },
+  {
+    "id": "food_dn_tom_gion_sot_kem",
+    "name": "Tôm Giòn Sốt Kem (Khoai Lang)",
+    "mealTypes": [
+      "dinner"
+    ],
+    "cookingStyles": [
+      "convenience"
+    ],
+    "isDryForLunch": false,
+    "baseCalories": 486,
+    "baseProtein": 40.6,
+    "baseCarbs": 54.5,
+    "baseFat": 12.0,
+    "prepNote": "Bọc tôm với khoai lang nghiền nhuyễn, lăn qua trứng và ngũ cốc ngô, nướng NCKD 160°C 15p + 5p. Chấm sốt 1 hộp sữa chua không đường + 1/2 mc mayo + tiêu ngò.",
+    "videoUrl": "https://www.facebook.com/reel/1803976370854511",
+    "ingredients": [
+      {
+        "ingredientId": "ing_shrimp",
+        "name": "Tôm thẻ bóc vỏ (sống)",
+        "portionNote": "~12-15 con",
         "baseAmount": 150,
         "unit": "g",
-        "unitCategory": "carb_rice",
+        "unitCategory": "protein_meat",
+        "groceryCategory": "meat_seafood",
+        "pricePerUnitVnd": 260,
+        "calories": 128,
+        "proteinGrams": 30.0,
+        "carbsGrams": 0.0,
+        "fatGrams": 0.8
+      },
+      {
+        "ingredientId": "ing_sweet_potato",
+        "name": "Khoai lang (sống, hấp nghiền)",
+        "portionNote": "1 củ vừa",
+        "baseAmount": 140,
+        "unit": "g",
+        "unitCategory": "other",
         "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 30
+        "pricePerUnitVnd": 35,
+        "calories": 120,
+        "proteinGrams": 2.2,
+        "carbsGrams": 28.0,
+        "fatGrams": 0.1
+      },
+      {
+        "ingredientId": "ing_egg_wash",
+        "name": "Trứng gà (áo vỏ)",
+        "portionNote": "1/2 quả (lượng bám)",
+        "baseAmount": 25,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "eggs_dairy_tofu",
+        "pricePerUnitVnd": 70,
+        "calories": 36,
+        "proteinGrams": 3.0,
+        "carbsGrams": 0.2,
+        "fatGrams": 2.5
+      },
+      {
+        "ingredientId": "ing_cornflakes",
+        "name": "Ngũ cốc ngô không đường (Cornflakes)",
+        "portionNote": "~1 nắm tay",
+        "baseAmount": 25,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "carbs_snacks",
+        "pricePerUnitVnd": 160,
+        "calories": 92,
+        "proteinGrams": 1.9,
+        "carbsGrams": 21.0,
+        "fatGrams": 0.2
+      },
+      {
+        "ingredientId": "ing_yogurt",
+        "name": "Sữa chua không đường",
+        "portionNote": "1 hộp",
+        "baseAmount": 100,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "eggs_dairy_tofu",
+        "pricePerUnitVnd": 80,
+        "calories": 62,
+        "proteinGrams": 3.5,
+        "carbsGrams": 4.8,
+        "fatGrams": 3.2
+      },
+      {
+        "ingredientId": "ing_mayo_herb",
+        "name": "Mayonnaise (pha sốt) + tiêu ngò",
+        "portionNote": "1/2 mc",
+        "baseAmount": 7,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 220,
+        "calories": 48,
+        "proteinGrams": 0.0,
+        "carbsGrams": 0.5,
+        "fatGrams": 5.2
       }
+    ]
+  },
+  {
+    "id": "food_dn_tok_ga_sot_bo_cay",
+    "name": "Tok Gà Sốt Bơ Cay",
+    "mealTypes": [
+      "dinner"
     ],
-    "imageUrl": "/meals/food_dn_tom_tomyum_cf3e756c-160w.webp"
+    "cookingStyles": [
+      "convenience",
+      "quick_10m"
+    ],
+    "isDryForLunch": false,
+    "baseCalories": 440,
+    "baseProtein": 44.5,
+    "baseCarbs": 39.1,
+    "baseFat": 10.2,
+    "prepNote": "Xay nhuyễn ức gà, đậu hũ non, bột hành, bột tỏi, hạt nêm, tiêu, hành lá rồi cuộn bánh tráng, luộc 5p. Rưới sốt (1 mc tương ớt HQ, 1/2 mc bơ đậu phộng, 1 mc nước tương, nước ấm) + mè trắng.",
+    "imageUrl": "/meals/food_sn_tok_ga_banh_trang_46d8571c-160w.webp",
+    "videoUrl": "https://www.facebook.com/reel/1033160759798927",
+    "ingredients": [
+      {
+        "ingredientId": "ing_chicken_breast",
+        "name": "Ức gà xay (sống)",
+        "portionNote": "~1,2 lòng bàn tay",
+        "baseAmount": 150,
+        "unit": "g",
+        "unitCategory": "protein_meat",
+        "groceryCategory": "meat_seafood",
+        "pricePerUnitVnd": 110,
+        "calories": 173,
+        "proteinGrams": 34.5,
+        "carbsGrams": 0.0,
+        "fatGrams": 2.3
+      },
+      {
+        "ingredientId": "ing_silken_tofu",
+        "name": "Đậu hũ non",
+        "portionNote": "1/3 hộp/cây",
+        "baseAmount": 80,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "eggs_dairy_tofu",
+        "pricePerUnitVnd": 60,
+        "calories": 44,
+        "proteinGrams": 4.0,
+        "carbsGrams": 1.6,
+        "fatGrams": 2.2
+      },
+      {
+        "ingredientId": "ing_rice_paper",
+        "name": "Bánh tráng mỏng",
+        "portionNote": "4 lá",
+        "baseAmount": 36,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "carbs_snacks",
+        "pricePerUnitVnd": 110,
+        "calories": 117,
+        "proteinGrams": 1.8,
+        "carbsGrams": 27.4,
+        "fatGrams": 0.0
+      },
+      {
+        "ingredientId": "ing_peanut_butter",
+        "name": "Bơ đậu phộng",
+        "portionNote": "1/2 mc",
+        "baseAmount": 8,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 280,
+        "calories": 48,
+        "proteinGrams": 2.0,
+        "carbsGrams": 1.6,
+        "fatGrams": 4.0
+      },
+      {
+        "ingredientId": "ing_tok_spicy_soy_sesame",
+        "name": "Tương ớt HQ + nước tương + mè trắng",
+        "portionNote": "1 mc tương ớt HQ, 1 mc nước tương, 3g mè",
+        "baseAmount": 33,
+        "unit": "g",
+        "unitCategory": "other",
+        "groceryCategory": "sauces_spices",
+        "pricePerUnitVnd": 200,
+        "calories": 58,
+        "proteinGrams": 2.2,
+        "carbsGrams": 8.5,
+        "fatGrams": 1.7
+      }
+    ]
   }
 ]

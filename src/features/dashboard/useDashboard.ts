@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { calculateNutritionPlan, calculateWeightMilestones } from '../../core/calculator';
+import { roundMacroToTenth } from '../../core/unit-converter';
 import { useActiveAppStore } from '../../store/useAppStore';
 
 export function useDashboard({ isActive = true }: { isActive?: boolean } = {}) {
@@ -34,9 +35,9 @@ export function useDashboard({ isActive = true }: { isActive?: boolean } = {}) {
       eatenCount: eatenMeals.length,
       totalMeals: meals.length,
       calories: eatenMeals.reduce((sum, m) => sum + m.calories, 0),
-      protein: eatenMeals.reduce((sum, m) => sum + m.proteinGrams, 0),
-      carbs: eatenMeals.reduce((sum, m) => sum + m.carbsGrams, 0),
-      fat: eatenMeals.reduce((sum, m) => sum + m.fatGrams, 0),
+      protein: roundMacroToTenth(eatenMeals.reduce((sum, m) => sum + m.proteinGrams, 0)),
+      carbs: roundMacroToTenth(eatenMeals.reduce((sum, m) => sum + m.carbsGrams, 0)),
+      fat: roundMacroToTenth(eatenMeals.reduce((sum, m) => sum + m.fatGrams, 0)),
     };
   }, [activeDay]);
 
