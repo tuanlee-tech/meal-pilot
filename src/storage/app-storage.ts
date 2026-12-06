@@ -382,6 +382,7 @@ export function createIdbStorageAdapter(options?: {
     set: (key, value) => idbSet(key, value),
   };
   const mapFallback = new Map<string, string>();
+  let idbWriteFailed = false;
   const canUseIndexedDb =
     options?.hasIndexedDb ??
     (Boolean(options?.idb) || typeof (globalThis as { indexedDB?: unknown }).indexedDB !== 'undefined');
@@ -417,7 +418,7 @@ export function createIdbStorageAdapter(options?: {
         if (typeof value === 'string') {
           return value;
         }
-        return null;
+        return idbWriteFailed ? readFallbackSync(key) : null;
       } catch {
         return readFallbackSync(key);
       }
@@ -429,7 +430,9 @@ export function createIdbStorageAdapter(options?: {
       }
       try {
         await idbDriver.set(key, value);
+        idbWriteFailed = false;
       } catch {
+        idbWriteFailed = true;
         writeFallbackSync(key, value);
       }
     },
@@ -501,13 +504,6 @@ export async function loadAppStateFromAsyncStorage(options?: {
       await safeSetAsyncItem(asyncAdapter, STORAGE_KEYS.APP_STATE_V1, JSON.stringify(migratedState));
       return migratedState;
     }
-    const freshAfterCorruptLegacy = createDefaultAppState();
-    await safeSetAsyncItem(
-      asyncAdapter,
-      STORAGE_KEYS.APP_STATE_V1,
-      JSON.stringify(freshAfterCorruptLegacy),
-    );
-    return freshAfterCorruptLegacy;
   }
 
   const fresh = createDefaultAppState();

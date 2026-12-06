@@ -31,4 +31,4 @@ Các quyết định thiết kế đã chốt của đợt này lưu tại [phas
 | 4 *(song song được)* | [custom-foods/03 — Nhập Nguyên liệu cho Món của tôi](custom-foods/issues/03-nguyen-lieu-mon-cua-toi.md) | `custom-foods/01` | `resolved` | Mạnh |
 | 4 *(thay thế bởi `recipe-bookmarks-and-macros/03`)* | [cooking-video/02 — Gắn Video hướng dẫn cho Món của tôi](cooking-video/issues/02-gan-video-cho-mon-cua-toi.md) | `cooking-video/01`, `custom-foods/01` | `wontfix` | — |
 | 4 *(song song được)* | [recipe-bookmarks-and-macros/03 — Gắn Liên kết công thức & Macro thập phân cho Món của tôi](recipe-bookmarks-and-macros/issues/03-gan-bookmark-cho-mon-cua-toi.md) | `recipe-bookmarks-and-macros/01`, `custom-foods/01` | `resolved` | Vừa |
-| 5 | [indexeddb-storage/01 — Lưu trữ IndexedDB qua idb-keyval](indexeddb-storage/issues/01-luu-tru-indexeddb.md) | `backup-restore/02`, `custom-foods/01` | `ready-for-agent` | Mạnh |
+| 5 | [indexeddb-storage/01 — Lưu trữ IndexedDB qua idb-keyval](indexeddb-storage/issues/01-luu-tru-indexeddb.md) | `backup-restore/02`, `custom-foods/01` | `resolved` | Mạnh |

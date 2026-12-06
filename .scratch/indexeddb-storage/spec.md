@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** resolved
 
 # Lưu trữ bền vững trên IndexedDB (IndexedDB Storage)
 

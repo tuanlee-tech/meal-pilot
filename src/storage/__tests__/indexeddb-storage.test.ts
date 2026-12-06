@@ -173,6 +173,18 @@ describe('indexeddb-storage (AsyncStorageAdapter & Migration)', () => {
     await expect(memoryOnlyFallback.setItem('k1', 'v1')).resolves.toBeUndefined();
     await expect(memoryOnlyFallback.getItem('k1')).resolves.toBe('v1');
 
+    // Nếu idb.get trả undefined nhưng idb.set bị chặn, getItem vẫn đọc lại được từ fallback
+    const splitFailureAdapter = createIdbStorageAdapter({
+      fallbackSyncAdapter: createMemorySyncAdapter().adapter,
+      idb: {
+        get: vi.fn().mockResolvedValue(undefined),
+        set: vi.fn().mockRejectedValue(new Error('QuotaExceededError')),
+      },
+      hasIndexedDb: true,
+    });
+    await splitFailureAdapter.setItem('k2', 'v2');
+    await expect(splitFailureAdapter.getItem('k2')).resolves.toBe('v2');
+
     // requestPersistentStorage gọi persist() an toàn và không ném lỗi khi từ chối
     const persistMock = vi.fn().mockResolvedValue(true);
     await expect(
