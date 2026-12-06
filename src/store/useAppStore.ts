@@ -44,6 +44,7 @@ interface AppStore extends PersistedAppState {
   excludeFoodItem: (foodId: string) => void;
   restoreDefaultFoodPool: () => void;
   addCustomFood: (draft: CustomFoodDraft) => { ok: true; item: FoodItem } | { ok: false; error: string };
+  updateCustomFood: (foodId: string, draft: CustomFoodDraft) => { ok: true; item: FoodItem } | { ok: false; error: string };
   setGroceryMode: (mode: GroceryMode) => void;
   toggleCustomGroceryDay: (dayIndex: number) => void;
   toggleGroceryChecked: (groceryKey: string, dayIndices?: number[]) => void;
@@ -338,6 +339,29 @@ export const useAppStore = create<AppStore>((set, get) => ({
     });
     get().showToast(`Đã thêm "${validated.item.name}" vào Món ăn của tôi!`);
     return { ok: true, item: validated.item };
+  },
+
+  updateCustomFood: (foodId, draft) => {
+    const state = get();
+    const existing = state.customFoods.find((item) => item.id === foodId);
+    if (!existing) {
+      return { ok: false, error: 'Không tìm thấy món ăn cần cập nhật' };
+    }
+    const validated = validateCustomFoodInput(draft);
+    if (!validated.ok) {
+      return validated;
+    }
+    const updatedItem: FoodItem = {
+      ...validated.item,
+      id: existing.id,
+      ...(existing.imageUrl ? { imageUrl: existing.imageUrl } : {}),
+      ingredients: existing.ingredients,
+    };
+    persistAndSet(set, get, {
+      customFoods: state.customFoods.map((item) => (item.id === foodId ? updatedItem : item)),
+    });
+    get().showToast(`Đã cập nhật "${updatedItem.name}"!`);
+    return { ok: true, item: updatedItem };
   },
 
   setGroceryMode: (mode) => {

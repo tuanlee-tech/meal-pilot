@@ -79,6 +79,58 @@ describe('custom-food core module', () => {
     expect(zeroMacros.ok).toBe(true);
   });
 
+  it('preserves 1-decimal precision for P/C/F (e.g. 39.5, 47.2, 4.9)', () => {
+    const res = validateCustomFoodInput(
+      makeValidDraft({ baseProtein: 39.5, baseCarbs: 47.2, baseFat: 4.9 }),
+      () => 'dec_1',
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.item.baseProtein).toBe(39.5);
+    expect(res.item.baseCarbs).toBe(47.2);
+    expect(res.item.baseFat).toBe(4.9);
+  });
+
+  it('saves valid multi-platform recipe bookmark URLs normalized (Facebook Reel, TikTok, YouTube, web)', () => {
+    const urls = [
+      '  https://www.facebook.com/reel/123456789012345  ',
+      'https://www.tiktok.com/@chef/video/7123456789',
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      'http://cookpad.com/vn/cong-thuc/123',
+    ];
+    for (const rawUrl of urls) {
+      const res = validateCustomFoodInput(makeValidDraft({ videoUrl: rawUrl }), () => 'url_1');
+      expect(res.ok).toBe(true);
+      if (!res.ok) continue;
+      expect(res.item.videoUrl).toBe(new URL(rawUrl.trim()).toString());
+    }
+  });
+
+  it('treats omitted or blank videoUrl as undefined', () => {
+    const omittedRes = validateCustomFoodInput(makeValidDraft({ videoUrl: undefined }), () => 'blank_1');
+    expect(omittedRes.ok).toBe(true);
+    if (omittedRes.ok) {
+      expect(omittedRes.item.videoUrl).toBeUndefined();
+    }
+
+    const blankRes = validateCustomFoodInput(makeValidDraft({ videoUrl: '   ' }), () => 'blank_2');
+    expect(blankRes.ok).toBe(true);
+    if (blankRes.ok) {
+      expect(blankRes.item.videoUrl).toBeUndefined();
+    }
+  });
+
+  it('rejects invalid or unsafe videoUrl values (not-a-url, javascript:, ftp:)', () => {
+    const invalidUrls = ['not-a-url', 'javascript:alert(1)', 'ftp://example.com/recipe'];
+    for (const badUrl of invalidUrls) {
+      const res = validateCustomFoodInput(makeValidDraft({ videoUrl: badUrl }));
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.error.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it('merges customFoods before defaultFoods when non-empty and returns copy of defaultFoods when empty', () => {
     const defaultFoods: FoodItem[] = [
       {

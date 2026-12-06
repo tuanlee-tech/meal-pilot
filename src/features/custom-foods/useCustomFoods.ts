@@ -32,11 +32,15 @@ export function formatCustomFoodSubtitle(item: FoodItem): string {
 export function useCustomFoods() {
   const customFoods = useAppStore((s) => s.customFoods);
   const addCustomFoodAction = useAppStore((s) => s.addCustomFood);
+  const updateCustomFoodAction = useAppStore((s) => s.updateCustomFood);
 
   const addCustomFood = (draft: CustomFoodDraft) => addCustomFoodAction(draft);
+  const updateCustomFood = (foodId: string, draft: CustomFoodDraft) =>
+    updateCustomFoodAction(foodId, draft);
 
   return {
     customFoods,
     addCustomFood,
+    updateCustomFood,
   };
 }

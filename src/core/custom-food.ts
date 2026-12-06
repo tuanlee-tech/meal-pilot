@@ -1,5 +1,6 @@
 import { CUSTOM_FOOD_CONSTANTS } from '../config/constants';
 import type { CookingStyle, FoodItem, MealSlotType } from '../types/domain';
+import { normalizeRecipeBookmarkUrl } from './cooking-video';
 import { roundMacroToTenth } from './unit-converter';
 
 export interface CustomFoodDraft {
@@ -12,6 +13,7 @@ export interface CustomFoodDraft {
   baseCarbs: number;
   baseFat: number;
   prepNote?: string;
+  videoUrl?: string;
 }
 
 export type ValidateCustomFoodResult =
@@ -67,6 +69,19 @@ export function validateCustomFoodInput(
     };
   }
 
+  const rawVideoUrl = (draft.videoUrl ?? '').trim();
+  let normalizedVideoUrl: string | undefined;
+  if (rawVideoUrl !== '') {
+    const parsedUrl = normalizeRecipeBookmarkUrl(rawVideoUrl);
+    if (!parsedUrl) {
+      return {
+        ok: false,
+        error: 'Liên kết công thức phải là URL hợp lệ bắt đầu bằng http:// hoặc https://',
+      };
+    }
+    normalizedVideoUrl = parsedUrl;
+  }
+
   const cookingStyles = Array.from(
     new Set((draft.cookingStyles ?? []).filter((style) => VALID_COOKING_STYLES.has(style))),
   );
@@ -82,6 +97,7 @@ export function validateCustomFoodInput(
     baseCarbs: roundMacroToTenth(draft.baseCarbs),
     baseFat: roundMacroToTenth(draft.baseFat),
     prepNote: (draft.prepNote ?? '').trim(),
+    ...(normalizedVideoUrl ? { videoUrl: normalizedVideoUrl } : {}),
     ingredients: [],
   };
 

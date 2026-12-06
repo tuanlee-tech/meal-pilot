@@ -15,7 +15,7 @@ import { SubpageHeader, type SubpageRouterLike } from '../../components/layout/L
 import { CloseXIcon, MenuPlateIcon, PlusTinyIcon } from '../../components/ui';
 import { CUSTOM_FOOD_CONSTANTS } from '../../config/constants';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
-import type { CookingStyle, MealSlotType } from '../../types/domain';
+import type { CookingStyle, FoodItem, MealSlotType } from '../../types/domain';
 import {
   COOKING_STYLE_OPTIONS,
   formatCustomFoodSubtitle,
@@ -34,12 +34,14 @@ function toggleSelection<T>(list: T[], value: T): T[] {
 }
 
 function parseOptionalNumber(raw: string, fallback: number): number {
-  return raw.trim() === '' ? fallback : Number(raw);
+  const normalized = raw.trim().replace(',', '.');
+  return normalized === '' ? fallback : Number(normalized);
 }
 
 export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
-  const { customFoods, addCustomFood } = useCustomFoods();
+  const { customFoods, addCustomFood, updateCustomFood } = useCustomFoods();
   const [sheetOpened, setSheetOpened] = useState(false);
+  const [editingFoodId, setEditingFoodId] = useState<string | null>(null);
 
   const [name, setName] = useState('');
   const [mealTypes, setMealTypes] = useState<MealSlotType[]>([]);
@@ -49,10 +51,12 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
   const [proteinInput, setProteinInput] = useState('');
   const [carbsInput, setCarbsInput] = useState('');
   const [fatInput, setFatInput] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
   const [prepNote, setPrepNote] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const resetForm = () => {
+    setEditingFoodId(null);
     setName('');
     setMealTypes([]);
     setCookingStyles([]);
@@ -61,11 +65,28 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
     setProteinInput('');
     setCarbsInput('');
     setFatInput('');
+    setVideoUrl('');
     setPrepNote('');
     setErrorMessage(null);
   };
 
   const handleOpenSheet = () => {
+    resetForm();
+    setSheetOpened(true);
+  };
+
+  const handleOpenEditSheet = (item: FoodItem) => {
+    setEditingFoodId(item.id);
+    setName(item.name);
+    setMealTypes(item.mealTypes);
+    setCookingStyles(item.cookingStyles);
+    setIsDryForLunch(item.isDryForLunch);
+    setCaloriesInput(String(item.baseCalories));
+    setProteinInput(String(item.baseProtein));
+    setCarbsInput(String(item.baseCarbs));
+    setFatInput(String(item.baseFat));
+    setVideoUrl(item.videoUrl ?? '');
+    setPrepNote(item.prepNote);
     setErrorMessage(null);
     setSheetOpened(true);
   };
@@ -85,7 +106,7 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
     const parsedCarbs = parseOptionalNumber(carbsInput, 0);
     const parsedFat = parseOptionalNumber(fatInput, 0);
 
-    const result = addCustomFood({
+    const draft = {
       name,
       mealTypes,
       cookingStyles,
@@ -94,8 +115,13 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
       baseProtein: parsedProtein,
       baseCarbs: parsedCarbs,
       baseFat: parsedFat,
+      videoUrl,
       prepNote,
-    });
+    };
+
+    const result = editingFoodId
+      ? updateCustomFood(editingFoodId, draft)
+      : addCustomFood(draft);
 
     if (!result.ok) {
       setErrorMessage(result.error);
@@ -176,9 +202,14 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
               {customFoods.map((item) => (
                 <ListItem
                   key={item.id}
+                  link="#"
                   title={item.name}
                   after={`${item.baseCalories} kcal`}
                   subtitle={formatCustomFoodSubtitle(item)}
+                  onClick={(e: React.MouseEvent) => {
+                    e.preventDefault();
+                    handleOpenEditSheet(item);
+                  }}
                 />
               ))}
             </List>
@@ -210,10 +241,10 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
       >
         <div className="fm-sheet-handle" />
         <div className="fm-sheet-head">
-          <h2 className="fm-sheet-title">Thêm món ăn mới</h2>
+          <h2 className="fm-sheet-title">{editingFoodId ? 'Sửa món ăn' : 'Thêm món ăn mới'}</h2>
           <button
             type="button"
-            aria-label="Đóng thêm món ăn"
+            aria-label="Đóng biểu mẫu món ăn"
             className="fm-sheet-close"
             onClick={handleCloseSheet}
           >
@@ -261,8 +292,9 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
             <ListInput
               inputId="custom-food-protein"
               label="Đạm (g)"
-              type="number"
+              type="text"
               inputmode="decimal"
+              step="0.1"
               placeholder="0"
               value={proteinInput}
               onInput={(e) => setProteinInput((e.target as HTMLInputElement).value)}
@@ -270,8 +302,9 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
             <ListInput
               inputId="custom-food-carbs"
               label="Tinh bột (g)"
-              type="number"
+              type="text"
               inputmode="decimal"
+              step="0.1"
               placeholder="0"
               value={carbsInput}
               onInput={(e) => setCarbsInput((e.target as HTMLInputElement).value)}
@@ -279,11 +312,20 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
             <ListInput
               inputId="custom-food-fat"
               label="Chất béo (g)"
-              type="number"
+              type="text"
               inputmode="decimal"
+              step="0.1"
               placeholder="0"
               value={fatInput}
               onInput={(e) => setFatInput((e.target as HTMLInputElement).value)}
+            />
+            <ListInput
+              inputId="custom-food-video-url"
+              label="Link video / công thức"
+              type="url"
+              placeholder="https://www.facebook.com/reel/..."
+              value={videoUrl}
+              onInput={(e) => setVideoUrl((e.target as HTMLInputElement).value)}
             />
             <ListInput
               inputId="custom-food-prep-note"

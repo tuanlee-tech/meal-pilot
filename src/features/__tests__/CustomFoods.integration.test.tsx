@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { App as F7App, Page, View } from 'framework7-react';
 import React from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import '../../f7-init';
@@ -10,6 +11,7 @@ import defaultFoodDb from '../../data/food-database.json';
 import { createDefaultAppState } from '../../storage/app-storage';
 import { useAppStore } from '../../store/useAppStore';
 import { installF7JsdomStubs } from '../../test/installF7JsdomStubs';
+import { MealDetailPage } from '../meal-plan/MealDetailPage';
 
 beforeAll(() => {
   installF7JsdomStubs();
@@ -24,9 +26,9 @@ async function openCustomFoodsSubpage(container: HTMLElement) {
   expect(customFoodsLink).not.toBeNull();
   fireEvent.click(customFoodsLink!);
 
-  const addBtn = await screen.findByRole('button', { name: /Thêm món mới/i }, { timeout: 4000 });
+  const addBtns = await screen.findAllByRole('button', { name: /Thêm món mới/i }, { timeout: 4000 });
   expect(container.querySelector('.page[data-name="custom-foods"] [aria-busy="true"]')).toBeNull();
-  return addBtn;
+  return addBtns[0];
 }
 
 describe('Món ăn của tôi (Custom Foods) — Luồng UI & Thực đơn', () => {
@@ -125,5 +127,152 @@ describe('Món ăn của tôi (Custom Foods) — Luồng UI & Thực đơn', () 
     const lunchMealAfterReroll = useAppStore.getState().days[0].meals[1];
     expect(lunchMealAfterReroll.foodId).toBe(created.id);
     expect(lunchMealAfterReroll.name).toBe('Ức gà áp chảo nhà làm');
+  });
+
+  it('hỗ trợ nhập Link video / công thức tùy chọn (chặn URL sai, cho phép để trống, lưu URL hợp lệ) và macro thập phân', async () => {
+    const { container } = render(<App />);
+    const addBtn = await openCustomFoodsSubpage(container);
+
+    fireEvent.click(addBtn);
+
+    const nameInput = await screen.findByPlaceholderText(/VD: Ức gà áp chảo/i);
+    fireEvent.input(nameInput, { target: { value: 'Bún bò ức gà' } });
+
+    const dinnerChip = screen.getByRole('button', { name: 'Bữa tối' });
+    fireEvent.click(dinnerChip);
+
+    const calInput = document.getElementById('custom-food-calories') as HTMLInputElement;
+    fireEvent.input(calInput, { target: { value: '400' } });
+
+    const proteinInput = document.getElementById('custom-food-protein') as HTMLInputElement;
+    fireEvent.input(proteinInput, { target: { value: '39,5' } });
+
+    const carbsInput = document.getElementById('custom-food-carbs') as HTMLInputElement;
+    fireEvent.input(carbsInput, { target: { value: '47.2' } });
+
+    const fatInput = document.getElementById('custom-food-fat') as HTMLInputElement;
+    fireEvent.input(fatInput, { target: { value: '4.9' } });
+
+    expect(screen.getByText('Link video / công thức')).toBeInTheDocument();
+    const videoInput = document.getElementById('custom-food-video-url') as HTMLInputElement;
+    expect(videoInput).not.toBeNull();
+
+    // Nhập URL không hợp lệ -> chặn lưu và hiện thông báo lỗi
+    fireEvent.input(videoInput, { target: { value: 'javascript:alert(1)' } });
+    const saveBtn = screen.getByRole('button', { name: /Lưu món ăn/i });
+    fireEvent.click(saveBtn);
+
+    await screen.findByRole('alert');
+    expect(useAppStore.getState().customFoods).toHaveLength(0);
+
+    // Nhập URL Facebook Reel hợp lệ -> lưu thành công với macro thập phân
+    const fbUrl = 'https://www.facebook.com/reel/987654321098765';
+    fireEvent.input(videoInput, { target: { value: fbUrl } });
+    fireEvent.click(saveBtn);
+
+    await waitFor(() => {
+      expect(useAppStore.getState().customFoods).toHaveLength(1);
+    });
+
+    const savedWithUrl = useAppStore.getState().customFoods[0];
+    expect(savedWithUrl.videoUrl).toBe(fbUrl);
+    expect(savedWithUrl.baseProtein).toBe(39.5);
+    expect(savedWithUrl.baseCarbs).toBe(47.2);
+    expect(savedWithUrl.baseFat).toBe(4.9);
+
+    // Tạo thêm một món để trống Link video / công thức -> lưu sạch sẽ với videoUrl = undefined
+    const addAnotherBtn = screen.getAllByRole('button', { name: /Thêm món mới/i })[0];
+    fireEvent.click(addAnotherBtn);
+
+    const nameInput2 = await screen.findByPlaceholderText(/VD: Ức gà áp chảo/i);
+    fireEvent.input(nameInput2, { target: { value: 'Khoai lang luộc' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Bữa phụ' }));
+    const calInput2 = document.getElementById('custom-food-calories') as HTMLInputElement;
+    fireEvent.input(calInput2, { target: { value: '200' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Lưu món ăn/i }));
+
+    await waitFor(() => {
+      expect(useAppStore.getState().customFoods).toHaveLength(2);
+    });
+    const savedBlankUrl = useAppStore.getState().customFoods[0];
+    expect(savedBlankUrl.name).toBe('Khoai lang luộc');
+    expect(savedBlankUrl.videoUrl).toBeUndefined();
+  });
+
+  it('cho phép sửa Món của tôi để cập nhật Link video / công thức và phản ánh ngay trên MealDetailPage', async () => {
+    // Tạo sẵn 1 món của tôi chưa có link và gán vào Bữa 0 của Ngày 0
+    const createdRes = useAppStore.getState().addCustomFood({
+      name: 'Cơm gạo lứt ức gà',
+      mealTypes: ['lunch'],
+      cookingStyles: ['quick_10m'],
+      isDryForLunch: true,
+      baseCalories: 450,
+      baseProtein: 40.5,
+      baseCarbs: 50.2,
+      baseFat: 8.4,
+      prepNote: 'Áp chảo ức gà',
+    });
+    expect(createdRes.ok).toBe(true);
+    if (!createdRes.ok) return;
+
+    const currentDays = useAppStore.getState().days;
+    useAppStore.setState({
+      days: [
+        {
+          ...currentDays[0],
+          meals: [
+            {
+              ...currentDays[0].meals[0],
+              foodId: createdRes.item.id,
+              name: createdRes.item.name,
+            },
+            ...currentDays[0].meals.slice(1),
+          ],
+        },
+        ...currentDays.slice(1),
+      ],
+    });
+
+    const { container } = render(<App />);
+    await openCustomFoodsSubpage(container);
+
+    // Bấm vào món ăn hiện có để mở sheet chỉnh sửa
+    const customFoodsPage = container.querySelector('.page[data-name="custom-foods"]') as HTMLElement;
+    expect(customFoodsPage).not.toBeNull();
+    const foodRow = Array.from(customFoodsPage.querySelectorAll('.item-title')).find(
+      (el) => el.textContent === 'Cơm gạo lứt ức gà',
+    );
+    expect(foodRow).toBeDefined();
+    fireEvent.click(foodRow!);
+
+    const videoInput = document.getElementById('custom-food-video-url') as HTMLInputElement;
+    expect(videoInput).not.toBeNull();
+
+    const updatedUrl = 'https://www.tiktok.com/@fitmacro/video/7777777777';
+    fireEvent.input(videoInput, { target: { value: updatedUrl } });
+
+    const saveBtn = screen.getByRole('button', { name: /Lưu món ăn/i });
+    fireEvent.click(saveBtn);
+
+    await waitFor(() => {
+      expect(useAppStore.getState().customFoods[0].videoUrl).toBe(updatedUrl);
+    });
+    expect(useAppStore.getState().customFoods[0].id).toBe(createdRes.item.id);
+
+    cleanup();
+
+    // Kiểm tra MealDetailPage tra cứu động đường dẫn mới nhất
+    render(
+      <F7App theme="ios">
+        <View>
+          <Page name="meal-detail">
+            <MealDetailPage dayIndex="0" mealIndex="0" />
+          </Page>
+        </View>
+      </F7App>,
+    );
+    const bookmarkLink = screen.getByRole('link', { name: /Xem video \/ công thức gốc/i });
+    expect(bookmarkLink).toHaveAttribute('href', updatedUrl);
   });
 });
