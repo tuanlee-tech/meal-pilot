@@ -8,10 +8,13 @@ import { GroceryPage } from './features/grocery/GroceryPage';
 import { MealPlanPage } from './features/meal-plan/MealPlanPage';
 import { WalletPage } from './features/wallet/WalletPage';
 import { appRoutes } from './routes';
+import { requestPersistentStorage } from './storage/app-storage';
 import { useAppStore } from './store/useAppStore';
 
 export function App() {
   const themeMode = useAppStore((s) => s.themeMode);
+  const hydrated = useAppStore((s) => s.hydrated);
+  const hydrate = useAppStore((s) => s.hydrate);
   const isDark = themeMode === 'dark';
 
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
@@ -25,6 +28,12 @@ export function App() {
     }
   }, [isDark]);
 
+  useEffect(() => {
+    if (hydrated) return;
+    void requestPersistentStorage();
+    void hydrate();
+  }, [hydrated, hydrate]);
+
   const switchToTab = useCallback((key: TabKey, href: string) => {
     setActiveTab(key);
     try {
@@ -37,6 +46,18 @@ export function App() {
   const handleGoToMealPlan = useCallback(() => {
     switchToTab('mealplan', '#view-mealplan');
   }, [switchToTab]);
+
+  if (!hydrated) {
+    return (
+      <div className="fm-hydration-screen" role="status" aria-live="polite" aria-busy="true">
+        <div className="fm-hydration-card">
+          <span className="fm-hydration-spinner" aria-hidden="true" />
+          <h1 className="fm-hydration-title">MealPilot</h1>
+          <p className="fm-hydration-subtitle">Đang tải dữ liệu...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <MotionConfig reducedMotion="user">

@@ -10,9 +10,13 @@ import {
   createDefaultAppState,
   flushPendingAppState,
   loadAppState,
+  loadAppStateFromAsyncStorage,
   scheduleSaveAppState,
+  setActiveAsyncStorageAdapter,
+  type AsyncStorageAdapter,
   type BodyMetricEntry,
   type PersistedAppState,
+  type StorageAdapter,
 } from '../storage/app-storage';
 import type {
   BodyProfileInput,
@@ -29,7 +33,13 @@ export interface ToastMessage {
 }
 
 interface AppStore extends PersistedAppState {
+  hydrated: boolean;
   toast: ToastMessage | null;
+  setStorageAdapter: (adapter?: AsyncStorageAdapter) => void;
+  hydrate: (options?: {
+    asyncAdapter?: AsyncStorageAdapter;
+    legacySyncAdapter?: StorageAdapter;
+  }) => Promise<void>;
   clearToast: () => void;
   showToast: (text: string, tone?: ToastMessage['tone']) => void;
   updateProfileAndRecalculate: (nextProfile: BodyProfileInput, startWeightKg?: number) => void;
@@ -102,11 +112,42 @@ function getMergedFoodPool(customFoods: readonly FoodItem[]): FoodItem[] {
   return mergeFoodPool(defaultFoodDb as FoodItem[], customFoods);
 }
 
-const initial = loadAppState();
+const hasIndexedDbRuntime =
+  typeof (globalThis as { indexedDB?: unknown }).indexedDB !== 'undefined';
+
+const initial = hasIndexedDbRuntime ? createDefaultAppState() : loadAppState();
+
+let activeHydrationPromise: Promise<void> | null = null;
 
 export const useAppStore = create<AppStore>((set, get) => ({
   ...initial,
+  hydrated: !hasIndexedDbRuntime,
   toast: null,
+
+  setStorageAdapter: (adapter) => {
+    setActiveAsyncStorageAdapter(adapter);
+  },
+
+  hydrate: async (options) => {
+    if (options?.asyncAdapter) {
+      setActiveAsyncStorageAdapter(options.asyncAdapter);
+    }
+    if (activeHydrationPromise && !options) {
+      return activeHydrationPromise;
+    }
+    const run = (async () => {
+      try {
+        const loaded = await loadAppStateFromAsyncStorage(options);
+        set({ ...loaded, hydrated: true });
+      } finally {
+        activeHydrationPromise = null;
+      }
+    })();
+    if (!options) {
+      activeHydrationPromise = run;
+    }
+    return run;
+  },
 
   clearToast: () => set({ toast: null }),
   showToast: (text, tone = 'success') => set({ toast: { id: Date.now(), text, tone } }),
@@ -536,7 +577,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   restoreFromBackup: (nextState) => {
     persistAndSet(set, get, nextState);
-    flushPendingAppState();
+    void flushPendingAppState();
     get().showToast('Đã khôi phục dữ liệu từ bản sao lưu!');
   },
 

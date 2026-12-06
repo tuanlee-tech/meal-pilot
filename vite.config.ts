@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config';
 import { PWA_CACHE_CONSTANTS } from './src/config/constants';
 import { buildMealImagesUrlPattern } from './src/core/meal-image';
 
-const REACT_VENDOR_PACKAGES = new Set(['react', 'react-dom', 'scheduler', 'zustand', 'zod']);
+const REACT_VENDOR_PACKAGES = new Set(['react', 'react-dom', 'scheduler', 'zustand', 'zod', 'idb-keyval']);
 const F7_VENDOR_PACKAGES = new Set([
   'framework7',
   'framework7-react',

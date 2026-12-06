@@ -1,3 +1,4 @@
+import { get as idbGet, set as idbSet } from 'idb-keyval';
 import { z } from 'zod';
 import { CUSTOM_FOOD_CONSTANTS, PERSISTENCE_CONSTANTS, STORAGE_KEYS } from '../config/constants';
 import { ENV } from '../config/env';
@@ -19,6 +20,24 @@ import type {
 export interface StorageAdapter {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+}
+
+export interface AsyncStorageAdapter {
+  getItem(key: string): Promise<string | null>;
+  setItem(key: string, value: string): Promise<void>;
+}
+
+export interface IdbKeyvalDriver {
+  get: (key: string) => Promise<unknown>;
+  set: (key: string, value: string) => Promise<void>;
+}
+
+export interface PersistentStorageHost {
+  navigator?: {
+    storage?: {
+      persist?: () => Promise<boolean>;
+    };
+  };
 }
 
 export interface BodyMetricEntry {
@@ -337,24 +356,178 @@ export function hydratePersistedAppState(rawInput: unknown): PersistedAppState |
   };
 }
 
+function parseAndHydrateRawState(raw: string, sourceLabel: string): PersistedAppState | null {
+  try {
+    const parsedJson = JSON.parse(raw);
+    const hydrated = hydratePersistedAppState(parsedJson);
+    if (!hydrated) {
+      console.warn(`[MealPilot] Invalid persisted schema in ${sourceLabel}, falling back to DEFAULT_APP_STATE`);
+      return null;
+    }
+    return hydrated;
+  } catch (err) {
+    console.warn(`[MealPilot] Corrupt JSON in ${sourceLabel}, falling back to DEFAULT_APP_STATE`, err);
+    return null;
+  }
+}
+
+export function createIdbStorageAdapter(options?: {
+  fallbackSyncAdapter?: StorageAdapter;
+  idb?: IdbKeyvalDriver;
+  hasIndexedDb?: boolean;
+}): AsyncStorageAdapter {
+  const fallbackSync = options?.fallbackSyncAdapter ?? browserStorageAdapter;
+  const idbDriver: IdbKeyvalDriver = options?.idb ?? {
+    get: (key) => idbGet(key),
+    set: (key, value) => idbSet(key, value),
+  };
+  const mapFallback = new Map<string, string>();
+  const canUseIndexedDb =
+    options?.hasIndexedDb ??
+    (Boolean(options?.idb) || typeof (globalThis as { indexedDB?: unknown }).indexedDB !== 'undefined');
+
+  const readFallbackSync = (key: string): string | null => {
+    try {
+      const value = fallbackSync.getItem(key);
+      if (value !== null) {
+        return value;
+      }
+    } catch {
+      // Fallback sang bộ nhớ tạm trong RAM nếu localStorage bị chặn
+    }
+    return mapFallback.get(key) ?? null;
+  };
+
+  const writeFallbackSync = (key: string, value: string): void => {
+    mapFallback.set(key, value);
+    try {
+      fallbackSync.setItem(key, value);
+    } catch {
+      // Bỏ qua nếu localStorage ném lỗi quota/sandbox
+    }
+  };
+
+  return {
+    async getItem(key) {
+      if (!canUseIndexedDb) {
+        return readFallbackSync(key);
+      }
+      try {
+        const value = await idbDriver.get(key);
+        if (typeof value === 'string') {
+          return value;
+        }
+        return null;
+      } catch {
+        return readFallbackSync(key);
+      }
+    },
+    async setItem(key, value) {
+      if (!canUseIndexedDb) {
+        writeFallbackSync(key, value);
+        return;
+      }
+      try {
+        await idbDriver.set(key, value);
+      } catch {
+        writeFallbackSync(key, value);
+      }
+    },
+  };
+}
+
+const defaultAsyncStorageAdapter = createIdbStorageAdapter();
+let activeAsyncStorageAdapter: AsyncStorageAdapter = defaultAsyncStorageAdapter;
+
+export function setActiveAsyncStorageAdapter(adapter?: AsyncStorageAdapter): void {
+  activeAsyncStorageAdapter = adapter ?? defaultAsyncStorageAdapter;
+}
+
+export function getActiveAsyncStorageAdapter(): AsyncStorageAdapter {
+  return activeAsyncStorageAdapter;
+}
+
+export async function requestPersistentStorage(
+  host: PersistentStorageHost = globalThis as unknown as PersistentStorageHost,
+): Promise<boolean> {
+  try {
+    const persistFn = host?.navigator?.storage?.persist;
+    if (typeof persistFn !== 'function') {
+      return false;
+    }
+    return Boolean(await persistFn.call(host.navigator?.storage));
+  } catch {
+    return false;
+  }
+}
+
+async function safeSetAsyncItem(adapter: AsyncStorageAdapter, key: string, value: string): Promise<void> {
+  try {
+    await adapter.setItem(key, value);
+  } catch {
+    // Bỏ qua lỗi ghi để không làm sập luồng khởi động
+  }
+}
+
+export async function loadAppStateFromAsyncStorage(options?: {
+  asyncAdapter?: AsyncStorageAdapter;
+  legacySyncAdapter?: StorageAdapter;
+}): Promise<PersistedAppState> {
+  const asyncAdapter = options?.asyncAdapter ?? activeAsyncStorageAdapter;
+  const legacySyncAdapter = options?.legacySyncAdapter ?? browserStorageAdapter;
+
+  let rawIdb: string | null = null;
+  try {
+    rawIdb = await asyncAdapter.getItem(STORAGE_KEYS.APP_STATE_V1);
+  } catch (err) {
+    console.warn('[MealPilot] Failed to read IndexedDB storage, checking fallback', err);
+    rawIdb = null;
+  }
+
+  if (rawIdb !== null) {
+    return parseAndHydrateRawState(rawIdb, 'IndexedDB') ?? createDefaultAppState();
+  }
+
+  let rawLegacy: string | null = null;
+  try {
+    rawLegacy = legacySyncAdapter.getItem(STORAGE_KEYS.APP_STATE_V1);
+  } catch {
+    rawLegacy = null;
+  }
+
+  if (rawLegacy !== null) {
+    const migratedState = parseAndHydrateRawState(rawLegacy, 'localStorage');
+    if (migratedState) {
+      await safeSetAsyncItem(asyncAdapter, STORAGE_KEYS.APP_STATE_V1, JSON.stringify(migratedState));
+      return migratedState;
+    }
+    const freshAfterCorruptLegacy = createDefaultAppState();
+    await safeSetAsyncItem(
+      asyncAdapter,
+      STORAGE_KEYS.APP_STATE_V1,
+      JSON.stringify(freshAfterCorruptLegacy),
+    );
+    return freshAfterCorruptLegacy;
+  }
+
+  const fresh = createDefaultAppState();
+  await safeSetAsyncItem(asyncAdapter, STORAGE_KEYS.APP_STATE_V1, JSON.stringify(fresh));
+  return fresh;
+}
+
+export async function saveAppStateAsync(
+  state: PersistedAppState,
+  adapter: AsyncStorageAdapter = activeAsyncStorageAdapter,
+): Promise<void> {
+  await safeSetAsyncItem(adapter, STORAGE_KEYS.APP_STATE_V1, JSON.stringify(state));
+}
+
 export function loadAppState(adapter: StorageAdapter = browserStorageAdapter): PersistedAppState {
   const raw = adapter.getItem(STORAGE_KEYS.APP_STATE_V1);
   if (!raw) {
     return createDefaultAppState();
   }
-
-  try {
-    const parsedJson = JSON.parse(raw);
-    const hydrated = hydratePersistedAppState(parsedJson);
-    if (!hydrated) {
-      console.warn('[MealPilot] Invalid persisted schema, falling back to DEFAULT_APP_STATE');
-      return createDefaultAppState();
-    }
-    return hydrated;
-  } catch (err) {
-    console.warn('[MealPilot] Corrupt JSON in storage, falling back to DEFAULT_APP_STATE', err);
-    return createDefaultAppState();
-  }
+  return parseAndHydrateRawState(raw, 'localStorage') ?? createDefaultAppState();
 }
 
 export function saveAppState(
@@ -374,7 +547,7 @@ export interface MainThreadYieldHost {
 
 export interface DeferredStatePersister {
   scheduleSave: (state: PersistedAppState) => Promise<void>;
-  flushNow: () => void;
+  flushNow: () => Promise<void>;
   hasPendingSave: () => boolean;
 }
 
@@ -401,10 +574,11 @@ export function yieldToMainThread(
  * và hỗ trợ xả đồng bộ tức thì khi ẩn trang hoặc đóng phiên.
  */
 export function createDeferredStatePersister(options?: {
-  adapter?: StorageAdapter;
+  adapter?: StorageAdapter | AsyncStorageAdapter;
+  getAdapter?: () => StorageAdapter | AsyncStorageAdapter;
   host?: MainThreadYieldHost;
 }): DeferredStatePersister {
-  const adapter = options?.adapter ?? browserStorageAdapter;
+  const resolveAdapter = () => options?.getAdapter?.() ?? options?.adapter ?? activeAsyncStorageAdapter;
   const host = options?.host ?? (globalThis as unknown as MainThreadYieldHost);
 
   let pendingState: PersistedAppState | null = null;
@@ -419,17 +593,19 @@ export function createDeferredStatePersister(options?: {
     }
   };
 
-  const commitPending = () => {
-    if (!pendingState) return;
+  const commitPending = (): Promise<void> => {
+    if (!pendingState) return Promise.resolve();
     const snapshot = pendingState;
     pendingState = null;
-    saveAppState(snapshot, adapter);
+    return Promise.resolve(resolveAdapter().setItem(STORAGE_KEYS.APP_STATE_V1, JSON.stringify(snapshot))).catch(() => {
+      // Bỏ qua lỗi ghi nền để không làm văng unhandled rejection
+    });
   };
 
-  const flushNow = () => {
+  const flushNow = (): Promise<void> => {
     cancelPendingTimer();
     generation += 1;
-    commitPending();
+    return commitPending();
   };
 
   const scheduleSave = async (state: PersistedAppState): Promise<void> => {
@@ -449,7 +625,7 @@ export function createDeferredStatePersister(options?: {
     }
 
     pendingTimerHandle = null;
-    commitPending();
+    await commitPending();
   };
 
   const hasPendingSave = () => pendingState !== null;
@@ -461,14 +637,16 @@ export function createDeferredStatePersister(options?: {
   };
 }
 
-const defaultStatePersister = createDeferredStatePersister();
+const defaultStatePersister = createDeferredStatePersister({
+  getAdapter: () => activeAsyncStorageAdapter,
+});
 
 export function scheduleSaveAppState(state: PersistedAppState): Promise<void> {
   return defaultStatePersister.scheduleSave(state);
 }
 
-export function flushPendingAppState(): void {
-  defaultStatePersister.flushNow();
+export function flushPendingAppState(): Promise<void> {
+  return defaultStatePersister.flushNow();
 }
 
 if (typeof document !== 'undefined' && typeof window !== 'undefined') {

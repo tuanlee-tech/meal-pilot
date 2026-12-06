@@ -111,3 +111,55 @@
   letter-spacing: -0.01em;
 }
 
+/* ==================== HYDRATION LOADING SHELL ==================== */
+.fm-hydration-screen {
+  width: 100%;
+  height: 100%;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+  background: var(--f7-page-bg-color);
+  color: var(--fm-text-primary);
+}
+
+.fm-hydration-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.fm-hydration-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2.5px solid var(--fm-border);
+  border-top-color: var(--f7-theme-color);
+  animation: fm-spin 0.8s linear infinite;
+}
+
+.fm-hydration-title {
+  margin: 4px 0 0;
+  font-size: var(--fm-text-title);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--fm-text-primary);
+}
+
+.fm-hydration-subtitle {
+  margin: 0;
+  font-size: var(--fm-text-body-sm);
+  font-weight: 500;
+  color: var(--fm-text-muted);
+}
+
+@keyframes fm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
