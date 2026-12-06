@@ -27,7 +27,7 @@ Các quyết định thiết kế đã chốt của đợt này lưu tại [phas
 | 2 | [backup-restore/02 — Khôi phục từ Bản sao lưu JSON](backup-restore/issues/02-khoi-phuc-tu-ban-sao-luu.md) | `backup-restore/01` | `resolved` | Vừa |
 | 2b *(song song đợt 2)* | [recipe-bookmarks-and-macros/02 — Chuẩn hóa 21 món (21 link gốc) & Macro chi tiết](recipe-bookmarks-and-macros/issues/02-chuan-hoa-21-mon-va-macro-chi-tiet.md) | `recipe-bookmarks-and-macros/01` | `resolved` | Mạnh |
 | 3 | [custom-foods/01 — Thêm Món của tôi và đưa vào Thực đơn](custom-foods/issues/01-them-mon-cua-toi.md) | `backup-restore/02` | `resolved` | Mạnh |
-| 4 *(song song được)* | [custom-foods/02 — Sửa và xóa Món của tôi](custom-foods/issues/02-sua-xoa-mon-cua-toi.md) | `custom-foods/01` | `ready-for-agent` | Vừa |
+| 4 *(song song được)* | [custom-foods/02 — Sửa và xóa Món của tôi](custom-foods/issues/02-sua-xoa-mon-cua-toi.md) | `custom-foods/01` | `resolved` | Vừa |
 | 4 *(song song được)* | [custom-foods/03 — Nhập Nguyên liệu cho Món của tôi](custom-foods/issues/03-nguyen-lieu-mon-cua-toi.md) | `custom-foods/01` | `ready-for-agent` | Mạnh |
 | 4 *(thay thế bởi `recipe-bookmarks-and-macros/03`)* | [cooking-video/02 — Gắn Video hướng dẫn cho Món của tôi](cooking-video/issues/02-gan-video-cho-mon-cua-toi.md) | `cooking-video/01`, `custom-foods/01` | `wontfix` | — |
 | 4 *(song song được)* | [recipe-bookmarks-and-macros/03 — Gắn Liên kết công thức & Macro thập phân cho Món của tôi](recipe-bookmarks-and-macros/issues/03-gan-bookmark-cho-mon-cua-toi.md) | `recipe-bookmarks-and-macros/01`, `custom-foods/01` | `resolved` | Vừa |
