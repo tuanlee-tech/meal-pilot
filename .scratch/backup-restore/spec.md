@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** resolved
 
 # Sao lưu & Khôi phục JSON (Backup & Restore)
 

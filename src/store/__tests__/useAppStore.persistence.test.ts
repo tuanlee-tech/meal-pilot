@@ -72,4 +72,27 @@ describe('useAppStore non-blocking persistence', () => {
     const parsed = JSON.parse(setItemMock.mock.calls[0][1]);
     expect(parsed.activeDayIndex).toBe(2);
   });
+
+  it('restoreFromBackup thay thế toàn bộ trạng thái, ghi ngay xuống localStorage và hiện toast thành công', () => {
+    useAppStore.getState().setGasUrl('https://script.google.com/macros/s/old/exec');
+    setItemMock.mockClear();
+
+    const nextState = {
+      ...createDefaultAppState(new Date('2026-12-06T08:00:00.000Z')),
+      gasUrl: 'https://script.google.com/macros/s/restored/exec',
+      earlyBirdFreeMode: true,
+      customPrices: { ing_rice: 30 },
+    };
+
+    useAppStore.getState().restoreFromBackup(nextState);
+
+    expect(setItemMock).toHaveBeenCalledTimes(1);
+    const [key, raw] = setItemMock.mock.calls[0];
+    expect(key).toBe(STORAGE_KEYS.APP_STATE_V1);
+    const persisted = JSON.parse(raw);
+    expect(persisted.gasUrl).toBe('https://script.google.com/macros/s/restored/exec');
+    expect(persisted.earlyBirdFreeMode).toBe(true);
+    expect(persisted.customPrices).toEqual({ ing_rice: 30 });
+    expect(useAppStore.getState().toast?.text).toBe('Đã khôi phục dữ liệu từ bản sao lưu!');
+  });
 });

@@ -118,6 +118,14 @@ describe('Sao lưu & Khôi phục — Xuất Bản sao lưu JSON', () => {
   });
 });
 
+function getRestoreFileInput(container: HTMLElement): HTMLInputElement {
+  const input = container.querySelector(
+    '.page[data-name="backup-restore"] input[type="file"]',
+  ) as HTMLInputElement | null;
+  expect(input).not.toBeNull();
+  return input!;
+}
+
 function createJsonFile(content: string, name = 'backup.json'): File {
   const file = new File([content], name, { type: 'application/json' });
   if (typeof file.text !== 'function') {
@@ -153,13 +161,9 @@ describe('Sao lưu & Khôi phục — Khôi phục từ Bản sao lưu JSON', ()
     const restoreBtn = await screen.findByRole('button', { name: /Khôi phục từ bản sao lưu/i });
     expect(restoreBtn).toBeInTheDocument();
 
-    const fileInput = container.querySelector(
-      '.page[data-name="backup-restore"] input[type="file"]',
-    ) as HTMLInputElement | null;
-    expect(fileInput).not.toBeNull();
-
+    const fileInput = getRestoreFileInput(container);
     const file = createJsonFile(payload.json, payload.filename);
-    fireEvent.change(fileInput!, { target: { files: [file] } });
+    fireEvent.change(fileInput, { target: { files: [file] } });
 
     await screen.findByText('Xác nhận khôi phục');
     const cancelBtn = await screen.findByText('Hủy');
@@ -181,9 +185,7 @@ describe('Sao lưu & Khôi phục — Khôi phục từ Bản sao lưu JSON', ()
     const { container } = render(<App />);
     await openBackupRestoreSubpage(container);
 
-    const fileInput = container.querySelector(
-      '.page[data-name="backup-restore"] input[type="file"]',
-    ) as HTMLInputElement;
+    const fileInput = getRestoreFileInput(container);
     const file = createJsonFile(payload.json, payload.filename);
     fireEvent.change(fileInput, { target: { files: [file] } });
 
@@ -211,9 +213,7 @@ describe('Sao lưu & Khôi phục — Khôi phục từ Bản sao lưu JSON', ()
     const { container } = render(<App />);
     await openBackupRestoreSubpage(container);
 
-    const fileInput = container.querySelector(
-      '.page[data-name="backup-restore"] input[type="file"]',
-    ) as HTMLInputElement;
+    const fileInput = getRestoreFileInput(container);
 
     // 1. Invalid JSON
     fireEvent.change(fileInput, { target: { files: [createJsonFile('{broken', 'broken.json')] } });
@@ -240,6 +240,17 @@ describe('Sao lưu & Khôi phục — Khôi phục từ Bản sao lưu JSON', ()
     });
     fireEvent.change(fileInput, { target: { files: [createJsonFile(newerVersion, 'future.json')] } });
     await screen.findByText('Bản sao lưu từ phiên bản mới hơn');
+    expect(useAppStore.getState().gasUrl).toBe('https://script.google.com/macros/s/safe-url/exec');
+
+    // 4. Invalid schema
+    const invalidSchema = JSON.stringify({
+      app: BACKUP_CONSTANTS.APP_ID,
+      backupVersion: BACKUP_CONSTANTS.VERSION,
+      exportedAt: '2026-12-06T10:00:00.000Z',
+      state: { schemaVersion: 1 },
+    });
+    fireEvent.change(fileInput, { target: { files: [createJsonFile(invalidSchema, 'bad-schema.json')] } });
+    await screen.findByText(BACKUP_ERROR_MESSAGES.INVALID_SCHEMA);
     expect(useAppStore.getState().gasUrl).toBe('https://script.google.com/macros/s/safe-url/exec');
   });
 });

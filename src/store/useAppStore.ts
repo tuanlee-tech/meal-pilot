@@ -472,8 +472,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   restoreFromBackup: (nextState) => {
-    set({ ...nextState, customFoods: [] });
-    void scheduleSaveAppState(extractPersistedState(get()));
+    persistAndSet(set, get, { ...nextState, customFoods: [] });
     flushPendingAppState();
     get().showToast('Đã khôi phục dữ liệu từ bản sao lưu!');
   },

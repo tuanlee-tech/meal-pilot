@@ -53,7 +53,7 @@ Dựa trên phân tích kỹ thuật và hạn chế của Cloudflare Free Tier,
 - [x] Hoàn thiện UI Framework7 v9 iOS theme cho các màn hình cơ bản (Hôm nay, Thực đơn, Mua sắm, Tài khoản, Lịch sử chỉ số, Chi tiết món ăn, Đồng bộ Google Sheet).
 - [x] Liên kết công thức (Bookmark) mở trực tiếp & chuẩn hóa Kho món 21 món kèm macro chi tiết 1 khẩu phần (`recipe-bookmarks-and-macros/01, 02`; xem `docs/adr/0005-fixed-single-portion-macros.md`).
 - [ ] Quản lý món ăn custom và lưu trữ bền vững trên IndexedDB (idb-keyval, xem docs/adr/0004).
-- [ ] Xuất/Nhập dữ liệu thủ công định dạng JSON (Local Backup/Restore) — đã xong phần Xuất Bản sao lưu JSON (`backup-restore/01`).
+- [x] Xuất/Nhập dữ liệu thủ công định dạng JSON (Local Backup/Restore) — đã hoàn thành Xuất & Khôi phục Bản sao lưu JSON (`backup-restore/01, 02`).
 
 ### Phase 2: Cloudflare Workers + D1 Backend Foundation
 - [ ] Khởi tạo Workers API & D1 Database Schema (`users`, `sync_tokens`, `public_recipes`).
