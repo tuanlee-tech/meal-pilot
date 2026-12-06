@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { CUSTOM_FOOD_CONSTANTS } from '../../config/constants';
 import { createBackupPayload, parseBackupPayload } from '../backup';
-import { mergeFoodPool, validateCustomFoodInput, type CustomFoodDraft } from '../custom-food';
+import {
+  mergeFoodPool,
+  validateCustomFoodInput,
+  type CustomFoodDraft,
+  type CustomIngredientDraft,
+} from '../custom-food';
 import { createDefaultAppState, hydratePersistedAppState } from '../../storage/app-storage';
 import type { FoodItem } from '../../types/domain';
 
@@ -170,6 +175,135 @@ describe('custom-food core module', () => {
     expect(merged).toHaveLength(2);
     expect(merged[0].id).toBe(`${CUSTOM_FOOD_CONSTANTS.ID_PREFIX}1`);
     expect(merged[1].id).toBe('default_1');
+  });
+
+  it('validates 0..n ingredients: rejects empty/too-long name, baseAmount <= 0, pricePerUnitVnd < 0, and non-finite numbers', () => {
+    const baseIng: CustomIngredientDraft = {
+      name: 'Ức gà tự chọn',
+      baseAmount: 180,
+      unit: 'g',
+      unitCategory: 'protein_meat',
+      groceryCategory: 'meat_seafood',
+      pricePerUnitVnd: 110,
+    };
+
+    expect(
+      validateCustomFoodInput(makeValidDraft({ ingredients: [{ ...baseIng, name: '   ' }] })).ok,
+    ).toBe(false);
+
+    expect(
+      validateCustomFoodInput(
+        makeValidDraft({
+          ingredients: [
+            { ...baseIng, name: 'a'.repeat(CUSTOM_FOOD_CONSTANTS.MAX_INGREDIENT_NAME_LENGTH + 1) },
+          ],
+        }),
+      ).ok,
+    ).toBe(false);
+
+    expect(
+      validateCustomFoodInput(makeValidDraft({ ingredients: [{ ...baseIng, baseAmount: 0 }] })).ok,
+    ).toBe(false);
+    expect(
+      validateCustomFoodInput(makeValidDraft({ ingredients: [{ ...baseIng, baseAmount: -10 }] })).ok,
+    ).toBe(false);
+    expect(
+      validateCustomFoodInput(
+        makeValidDraft({ ingredients: [{ ...baseIng, baseAmount: Number.NaN }] }),
+      ).ok,
+    ).toBe(false);
+
+    expect(
+      validateCustomFoodInput(
+        makeValidDraft({ ingredients: [{ ...baseIng, pricePerUnitVnd: -1 }] }),
+      ).ok,
+    ).toBe(false);
+    expect(
+      validateCustomFoodInput(
+        makeValidDraft({ ingredients: [{ ...baseIng, pricePerUnitVnd: Number.POSITIVE_INFINITY }] }),
+      ).ok,
+    ).toBe(false);
+
+    // 0 VNĐ is allowed
+    const zeroPriceRes = validateCustomFoodInput(
+      makeValidDraft({ ingredients: [{ ...baseIng, pricePerUnitVnd: 0 }] }),
+      () => 'ing_zero_price',
+    );
+    expect(zeroPriceRes.ok).toBe(true);
+    if (zeroPriceRes.ok) {
+      expect(zeroPriceRes.item.ingredients).toHaveLength(1);
+      expect(zeroPriceRes.item.ingredients[0].pricePerUnitVnd).toBe(0);
+    }
+  });
+
+  it('assigns deterministic canonical ingredientId: reuses defaultFoodDb id on exact normalized name + unit match, otherwise uses ing_custom_<slug>_<unit>', () => {
+    const res1 = validateCustomFoodInput(
+      makeValidDraft({
+        ingredients: [
+          {
+            name: '  ức gà phi lê (sống) ',
+            baseAmount: 150,
+            unit: 'g',
+            unitCategory: 'protein_meat',
+            groceryCategory: 'meat_seafood',
+            pricePerUnitVnd: 110,
+          },
+          {
+            name: 'Ức gà nhà mua',
+            baseAmount: 180,
+            unit: 'g',
+            unitCategory: 'protein_meat',
+            groceryCategory: 'meat_seafood',
+            pricePerUnitVnd: 120,
+          },
+          {
+            name: 'Ức gà nhà mua',
+            baseAmount: 2,
+            unit: 'piece',
+            unitCategory: 'other',
+            groceryCategory: 'meat_seafood',
+            pricePerUnitVnd: 25000,
+          },
+        ],
+      }),
+      () => 'canon_1',
+    );
+    expect(res1.ok).toBe(true);
+    if (!res1.ok) return;
+
+    // Exact match with defaultFoodDb ("Ức gà phi lê (sống)", unit 'g') -> reuses 'ing_chicken_breast'
+    expect(res1.item.ingredients[0].ingredientId).toBe('ing_chicken_breast');
+    expect(res1.item.ingredients[0].name).toBe('ức gà phi lê (sống)');
+
+    // Custom ingredient gets deterministic prefix + slug + unit
+    expect(
+      res1.item.ingredients[1].ingredientId.startsWith(CUSTOM_FOOD_CONSTANTS.INGREDIENT_ID_PREFIX),
+    ).toBe(true);
+    expect(res1.item.ingredients[1].ingredientId.endsWith('_g')).toBe(true);
+
+    // Same name with different unit ('piece') must NOT collide with '_g'
+    expect(res1.item.ingredients[2].ingredientId).not.toBe(res1.item.ingredients[1].ingredientId);
+    expect(res1.item.ingredients[2].ingredientId.endsWith('_piece')).toBe(true);
+
+    // Another dish with the same custom ingredient ("ức gà nhà mua", 'g') gets the exact same ingredientId
+    const res2 = validateCustomFoodInput(
+      makeValidDraft({
+        ingredients: [
+          {
+            name: 'ức gà nhà mua',
+            baseAmount: 200,
+            unit: 'g',
+            unitCategory: 'protein_meat',
+            groceryCategory: 'meat_seafood',
+            pricePerUnitVnd: 120,
+          },
+        ],
+      }),
+      () => 'canon_2',
+    );
+    expect(res2.ok).toBe(true);
+    if (!res2.ok) return;
+    expect(res2.item.ingredients[0].ingredientId).toBe(res1.item.ingredients[1].ingredientId);
   });
 });
 

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { buildGroceryList } from '../../core/meal-matcher';
 import defaultFoodDb from '../../data/food-database.json';
 import { createDefaultAppState } from '../../storage/app-storage';
 import { useAppStore } from '../useAppStore';
@@ -139,5 +140,165 @@ describe('useAppStore customFoods edit & delete', () => {
         expect(meal.foodId).not.toBe(created.item.id);
       }
     }
+  });
+
+  it('updateCustomFood updates ingredients when provided and preserves existing ingredients when omitted', () => {
+    const created = useAppStore.getState().addCustomFood({
+      name: 'Salad ức gà',
+      mealTypes: ['lunch'],
+      baseCalories: 350,
+      baseProtein: 35,
+      baseCarbs: 15,
+      baseFat: 12,
+      ingredients: [
+        {
+          name: 'Ức gà tự chọn',
+          baseAmount: 150,
+          unit: 'g',
+          unitCategory: 'protein_meat',
+          groceryCategory: 'meat_seafood',
+          pricePerUnitVnd: 110,
+        },
+      ],
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(created.item.ingredients).toHaveLength(1);
+
+    // Omitting ingredients preserves existing
+    const preserveRes = useAppStore.getState().updateCustomFood(created.item.id, {
+      name: 'Salad ức gà v2',
+      mealTypes: ['lunch'],
+      baseCalories: 360,
+      baseProtein: 36,
+      baseCarbs: 15,
+      baseFat: 12,
+    });
+    expect(preserveRes.ok).toBe(true);
+    if (!preserveRes.ok) return;
+    expect(preserveRes.item.ingredients).toHaveLength(1);
+    expect(preserveRes.item.ingredients[0].name).toBe('Ức gà tự chọn');
+
+    // Providing ingredients replaces them
+    const replaceRes = useAppStore.getState().updateCustomFood(created.item.id, {
+      name: 'Salad ức gà v3',
+      mealTypes: ['lunch'],
+      baseCalories: 380,
+      baseProtein: 38,
+      baseCarbs: 15,
+      baseFat: 12,
+      ingredients: [
+        {
+          name: 'Ức gà tự chọn',
+          baseAmount: 200,
+          unit: 'g',
+          unitCategory: 'protein_meat',
+          groceryCategory: 'meat_seafood',
+          pricePerUnitVnd: 120,
+        },
+        {
+          name: 'Xà lách',
+          baseAmount: 100,
+          unit: 'g',
+          unitCategory: 'veggie',
+          groceryCategory: 'veggies_mushrooms',
+          pricePerUnitVnd: 35,
+        },
+      ],
+    });
+    expect(replaceRes.ok).toBe(true);
+    if (!replaceRes.ok) return;
+    expect(replaceRes.item.ingredients).toHaveLength(2);
+    expect(replaceRes.item.ingredients[0].baseAmount).toBe(200);
+    expect(replaceRes.item.ingredients[1].name).toBe('Xà lách');
+  });
+
+  it('aggregates custom food ingredients accurately across all 3 GroceryModes (weekly_1, split_2, custom_days)', () => {
+    const customDishA = useAppStore.getState().addCustomFood({
+      name: 'Ức gà áp chảo nhà làm',
+      mealTypes: ['lunch'],
+      cookingStyles: ['quick_10m'],
+      isDryForLunch: true,
+      baseCalories: 420,
+      baseProtein: 42,
+      baseCarbs: 10,
+      baseFat: 15,
+      ingredients: [
+        {
+          name: 'Ức gà tự chọn',
+          baseAmount: 180,
+          unit: 'g',
+          unitCategory: 'protein_meat',
+          groceryCategory: 'meat_seafood',
+          pricePerUnitVnd: 120,
+        },
+        {
+          name: 'Trứng gà ta',
+          baseAmount: 2,
+          unit: 'piece',
+          unitCategory: 'egg',
+          groceryCategory: 'eggs_dairy_tofu',
+          pricePerUnitVnd: 3500,
+        },
+      ],
+    });
+    expect(customDishA.ok).toBe(true);
+    if (!customDishA.ok) return;
+
+    const customDishB = useAppStore.getState().addCustomFood({
+      name: 'Cơm gạo lứt ức gà',
+      mealTypes: ['dinner'],
+      cookingStyles: ['quick_10m'],
+      baseCalories: 480,
+      baseProtein: 40,
+      baseCarbs: 50,
+      baseFat: 10,
+      ingredients: [
+        {
+          name: 'ức gà tự chọn',
+          baseAmount: 120,
+          unit: 'g',
+          unitCategory: 'protein_meat',
+          groceryCategory: 'meat_seafood',
+          pricePerUnitVnd: 120,
+        },
+      ],
+    });
+    expect(customDishB.ok).toBe(true);
+    if (!customDishB.ok) return;
+
+    // Exclude all default lunch & dinner foods so only customDishA (lunch) and customDishB (dinner) are selected
+    const defaultLunchOrDinnerIds = (defaultFoodDb as Array<{ id: string; mealTypes: string[] }>)
+      .filter((f) => f.mealTypes.includes('lunch') || f.mealTypes.includes('dinner'))
+      .map((f) => f.id);
+    useAppStore.setState({ excludedFoodIds: defaultLunchOrDinnerIds });
+    useAppStore.getState().regenerateMealPlan();
+
+    const days = useAppStore.getState().days;
+    const chickenIngId = customDishA.item.ingredients[0].ingredientId;
+    const eggIngId = customDishA.item.ingredients[1].ingredientId;
+
+    // 1. weekly_1: 7 days * (180g + 120g) = 2100g chicken, 7 * 2 = 14 eggs
+    const weekly = buildGroceryList(days, { mode: 'weekly_1' });
+    const weeklyChicken = weekly.find((g) => g.ingredientId === chickenIngId);
+    const weeklyEggs = weekly.find((g) => g.ingredientId === eggIngId);
+    expect(weeklyChicken?.totalAmount).toBe(2100);
+    expect(weeklyChicken?.estimatedCostVnd).toBe(2100 * 120);
+    expect(weeklyEggs?.totalAmount).toBe(14);
+    expect(weeklyEggs?.friendlyDisplay).toBe('14 quả trứng nguyên lòng đỏ');
+
+    // 2. split_2: batch 1 (dayIndex 0..2 = 3 days -> 900g), batch 2 (dayIndex 3..6 = 4 days -> 1200g)
+    const split = buildGroceryList(days, { mode: 'split_2' });
+    const splitBatch1Chicken = split.find((g) => g.ingredientId === chickenIngId && g.batch === 1);
+    const splitBatch2Chicken = split.find((g) => g.ingredientId === chickenIngId && g.batch === 2);
+    expect(splitBatch1Chicken?.totalAmount).toBe(900);
+    expect(splitBatch2Chicken?.totalAmount).toBe(1200);
+
+    // 3. custom_days: selected [0, 4] (2 days -> 600g chicken, 4 eggs)
+    const customDays = buildGroceryList(days, { mode: 'custom_days', selectedDayIndices: [0, 4] });
+    const customChicken = customDays.find((g) => g.ingredientId === chickenIngId);
+    const customEggs = customDays.find((g) => g.ingredientId === eggIngId);
+    expect(customChicken?.totalAmount).toBe(600);
+    expect(customEggs?.totalAmount).toBe(4);
   });
 });

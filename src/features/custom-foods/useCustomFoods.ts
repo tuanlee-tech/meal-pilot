@@ -1,7 +1,13 @@
-import type { CustomFoodDraft } from '../../core/custom-food';
-import { formatMacroGrams } from '../../core/unit-converter';
+import type { CustomFoodDraft, CustomIngredientDraft } from '../../core/custom-food';
+import { formatFriendlyUnit, formatIngredientAmount, formatMacroGrams } from '../../core/unit-converter';
 import { useAppStore } from '../../store/useAppStore';
-import type { CookingStyle, FoodItem, MealSlotType } from '../../types/domain';
+import type {
+  CookingStyle,
+  FoodItem,
+  GroceryCategory,
+  IngredientUnitCategory,
+  MealSlotType,
+} from '../../types/domain';
 
 export const MEAL_SLOT_OPTIONS: ReadonlyArray<{ id: MealSlotType; label: string }> = [
   { id: 'breakfast', label: 'Bữa sáng' },
@@ -16,6 +22,29 @@ export const COOKING_STYLE_OPTIONS: ReadonlyArray<{ id: CookingStyle; label: str
   { id: 'convenience', label: 'Siêu thị' },
 ];
 
+export const INGREDIENT_UNIT_OPTIONS: ReadonlyArray<{ id: 'g' | 'ml' | 'piece'; label: string }> = [
+  { id: 'g', label: 'Gram (g)' },
+  { id: 'ml', label: 'Mililít (ml)' },
+  { id: 'piece', label: 'Quả / cái' },
+];
+
+export const UNIT_CATEGORY_OPTIONS: ReadonlyArray<{ id: IngredientUnitCategory; label: string }> = [
+  { id: 'protein_meat', label: 'Thịt / cá (lòng bàn tay)' },
+  { id: 'carb_rice', label: 'Cơm / tinh bột (chén)' },
+  { id: 'egg', label: 'Trứng (quả)' },
+  { id: 'fat_oil', label: 'Dầu / bơ (thìa)' },
+  { id: 'veggie', label: 'Rau củ' },
+  { id: 'other', label: 'Khác' },
+];
+
+export const GROCERY_CATEGORY_OPTIONS: ReadonlyArray<{ id: GroceryCategory; label: string }> = [
+  { id: 'meat_seafood', label: 'Thịt & Hải sản' },
+  { id: 'eggs_dairy_tofu', label: 'Trứng, Đậu & Sữa' },
+  { id: 'veggies_mushrooms', label: 'Rau củ & Nấm' },
+  { id: 'carbs_snacks', label: 'Tinh bột & Bữa xế' },
+  { id: 'sauces_spices', label: 'Dầu & Gia vị' },
+];
+
 const MEAL_SLOT_LABEL_MAP: Record<MealSlotType, string> = {
   breakfast: 'Sáng',
   lunch: 'Trưa',
@@ -27,6 +56,14 @@ export function formatCustomFoodSubtitle(item: FoodItem): string {
   const macroSummary = `P ${formatMacroGrams(item.baseProtein)}g / C ${formatMacroGrams(item.baseCarbs)}g / F ${formatMacroGrams(item.baseFat)}g`;
   const slots = item.mealTypes.map((slot) => MEAL_SLOT_LABEL_MAP[slot]).join(', ');
   return `${macroSummary} | ${slots}`;
+}
+
+export function formatCustomIngredientSubtitle(ing: CustomIngredientDraft): string {
+  const friendly =
+    ing.unit === 'ml' && ing.unitCategory === 'other'
+      ? `${ing.baseAmount}ml`
+      : formatFriendlyUnit(ing.baseAmount, ing.unitCategory);
+  return `${formatIngredientAmount(ing.baseAmount, ing.unit)} (${friendly}) | ${ing.pricePerUnitVnd.toLocaleString('vi-VN')}đ`;
 }
 
 export function useCustomFoods() {

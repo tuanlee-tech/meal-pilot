@@ -26,6 +26,8 @@ function formatIngredientSubtitle(ing: ScaledIngredient): string | undefined {
   const parts: string[] = [];
   if (ing.portionNote) {
     parts.push(ing.portionNote);
+  } else if (ing.friendlyDisplay) {
+    parts.push(ing.friendlyDisplay);
   }
   if (ing.calories !== undefined) {
     parts.push(
@@ -141,16 +143,26 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
 
         <motion.div variants={widgetItemVariants}>
           <BlockTitle>Định lượng &amp; Macro nguyên liệu</BlockTitle>
-          <List mediaList strongIos outlineIos insetIos dividersIos>
-            {meal.ingredients.map((ing) => (
-              <ListItem
-                key={ing.ingredientId}
-                title={ing.name}
-                subtitle={formatIngredientSubtitle(ing)}
-                after={formatIngredientAmount(ing.scaledAmount, ing.unit)}
-              />
-            ))}
-          </List>
+          {meal.ingredients.length === 0 ? (
+            <Card outlineIos>
+              <CardContent>
+                <p style={{ margin: 0, fontSize: 'var(--fm-text-caption)', color: 'var(--fm-text-muted)' }}>
+                  Chưa khai báo nguyên liệu chi tiết
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <List mediaList strongIos outlineIos insetIos dividersIos>
+              {meal.ingredients.map((ing) => (
+                <ListItem
+                  key={ing.ingredientId}
+                  title={ing.name}
+                  subtitle={formatIngredientSubtitle(ing)}
+                  after={formatIngredientAmount(ing.scaledAmount, ing.unit)}
+                />
+              ))}
+            </List>
+          )}
         </motion.div>
 
         <motion.div variants={widgetItemVariants}>

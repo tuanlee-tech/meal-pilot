@@ -356,7 +356,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       ...validated.item,
       id: existing.id,
       ...(existing.imageUrl ? { imageUrl: existing.imageUrl } : {}),
-      ingredients: existing.ingredients,
+      ingredients: draft.ingredients !== undefined ? validated.item.ingredients : existing.ingredients,
     };
     persistAndSet(set, get, {
       customFoods: state.customFoods.map((item) => (item.id === foodId ? updatedItem : item)),

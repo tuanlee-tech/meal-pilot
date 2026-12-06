@@ -373,4 +373,111 @@ describe('Món ăn của tôi (Custom Foods) — Luồng UI & Thực đơn', () 
     expect(useAppStore.getState().days[0].meals[0].foodId).toBe(createdRes.item.id);
     expect(useAppStore.getState().days[0].meals[0].name).toBe('Trứng chần yến mạch');
   });
+
+  it('cho phép thêm/xóa nguyên liệu trong form Món của tôi, hiển thị Đơn vị thân thuộc ở MealDetailPage và cộng dồn vào tab Mua sắm', async () => {
+    const { container } = render(<App />);
+    const addBtn = await openCustomFoodsSubpage(container);
+
+    fireEvent.click(addBtn);
+
+    const nameInput = await screen.findByPlaceholderText(/VD: Ức gà áp chảo/i);
+    fireEvent.input(nameInput, { target: { value: 'Cơm ức gà tự nấu' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Bữa trưa' }));
+
+    const calInput = document.getElementById('custom-food-calories') as HTMLInputElement;
+    fireEvent.input(calInput, { target: { value: '500' } });
+
+    // Thêm nguyên liệu 1: Ức gà tự chọn (180g, Thịt / cá -> lòng bàn tay)
+    const ingNameInput = document.getElementById('custom-ingredient-name') as HTMLInputElement;
+    const ingAmountInput = document.getElementById('custom-ingredient-amount') as HTMLInputElement;
+    const ingPriceInput = document.getElementById('custom-ingredient-price') as HTMLInputElement;
+    expect(ingNameInput).not.toBeNull();
+    expect(ingAmountInput).not.toBeNull();
+    expect(ingPriceInput).not.toBeNull();
+
+    fireEvent.input(ingNameInput, { target: { value: 'Ức gà tự chọn' } });
+    fireEvent.input(ingAmountInput, { target: { value: '180' } });
+    fireEvent.input(ingPriceInput, { target: { value: '110' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Gram (g)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thịt / cá (lòng bàn tay)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thịt & Hải sản' }));
+    fireEvent.click(screen.getByRole('button', { name: /Thêm nguyên liệu/i }));
+
+    // Thêm nguyên liệu 2 rồi xóa đi để test thao tác xóa
+    fireEvent.input(ingNameInput, { target: { value: 'Rau muống thừa' } });
+    fireEvent.input(ingAmountInput, { target: { value: '100' } });
+    fireEvent.input(ingPriceInput, { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: /Thêm nguyên liệu/i }));
+
+    expect(screen.getByText('Ức gà tự chọn')).toBeInTheDocument();
+    expect(screen.getByText('Rau muống thừa')).toBeInTheDocument();
+
+    const removeExtraBtn = screen.getByRole('button', { name: /Xóa nguyên liệu Rau muống thừa/i });
+    fireEvent.click(removeExtraBtn);
+    expect(screen.queryByText('Rau muống thừa')).not.toBeInTheDocument();
+
+    // Thêm nguyên liệu 3: Cơm trắng (150g, Cơm / tinh bột -> chén cơm)
+    fireEvent.input(ingNameInput, { target: { value: 'Cơm trắng nấu sẵn' } });
+    fireEvent.input(ingAmountInput, { target: { value: '150' } });
+    fireEvent.input(ingPriceInput, { target: { value: '30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cơm / tinh bột (chén)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tinh bột & Bữa xế' }));
+    fireEvent.click(screen.getByRole('button', { name: /Thêm nguyên liệu/i }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Lưu món ăn/i }));
+
+    await waitFor(() => {
+      expect(useAppStore.getState().customFoods).toHaveLength(1);
+    });
+
+    const savedFood = useAppStore.getState().customFoods[0];
+    expect(savedFood.ingredients).toHaveLength(2);
+    expect(savedFood.ingredients[0].name).toBe('Ức gà tự chọn');
+    expect(savedFood.ingredients[1].name).toBe('Cơm trắng nấu sẵn');
+
+    // Mở lại sheet chỉnh sửa để kiểm tra pre-fill nguyên liệu
+    const customFoodsPage = container.querySelector('.page[data-name="custom-foods"]') as HTMLElement;
+    const foodRow = Array.from(customFoodsPage.querySelectorAll('.item-title')).find(
+      (el) => el.textContent === 'Cơm ức gà tự nấu',
+    );
+    fireEvent.click(foodRow!);
+    expect(screen.getByText('Ức gà tự chọn')).toBeInTheDocument();
+    expect(screen.getByText('Cơm trắng nấu sẵn')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Đóng biểu mẫu món ăn/i }));
+
+    // Đưa món vào thực đơn tuần bằng cách ẩn món mặc định bữa trưa rồi rerollMeal
+    const defaultLunchIds = (defaultFoodDb as Array<{ id: string; mealTypes: string[] }>)
+      .filter((f) => f.mealTypes.includes('lunch'))
+      .map((f) => f.id);
+    act(() => {
+      useAppStore.setState({ earlyBirdFreeMode: true, excludedFoodIds: defaultLunchIds });
+      useAppStore.getState().rerollMeal(0, 1);
+    });
+
+    // Mở tab Mua sắm và kiểm tra nguyên liệu món của tôi xuất hiện trong danh sách đi chợ
+    const groceryTabLink = container.querySelector('a[data-tab="#view-grocery"]');
+    expect(groceryTabLink).not.toBeNull();
+    fireEvent.click(groceryTabLink!);
+
+    await waitFor(() => {
+      const groceryView = container.querySelector('#view-grocery') as HTMLElement;
+      expect(groceryView.textContent).toContain('Ức gà tự chọn');
+      expect(groceryView.textContent).toContain('Cơm trắng nấu sẵn');
+    });
+
+    cleanup();
+
+    // Kiểm tra MealDetailPage hiển thị Đơn vị thân thuộc từ formatFriendlyUnit()
+    render(
+      <F7App theme="ios">
+        <View>
+          <Page name="meal-detail">
+            <MealDetailPage dayIndex="0" mealIndex="1" />
+          </Page>
+        </View>
+      </F7App>,
+    );
+    expect(screen.getByText(/1\.5 lòng bàn tay \(180g\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/1 chén cơm \(150g\)/i)).toBeInTheDocument();
+  });
 });

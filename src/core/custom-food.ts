@@ -1,7 +1,24 @@
 import { CUSTOM_FOOD_CONSTANTS } from '../config/constants';
-import type { CookingStyle, FoodItem, MealSlotType } from '../types/domain';
+import defaultFoodDb from '../data/food-database.json';
+import type {
+  CookingStyle,
+  FoodIngredient,
+  FoodItem,
+  GroceryCategory,
+  IngredientUnitCategory,
+  MealSlotType,
+} from '../types/domain';
 import { normalizeRecipeBookmarkUrl } from './cooking-video';
 import { roundMacroToTenth } from './unit-converter';
+
+export interface CustomIngredientDraft {
+  name: string;
+  baseAmount: number;
+  unit: 'g' | 'ml' | 'piece';
+  unitCategory: IngredientUnitCategory;
+  groceryCategory: GroceryCategory;
+  pricePerUnitVnd: number;
+}
 
 export interface CustomFoodDraft {
   name: string;
@@ -14,6 +31,7 @@ export interface CustomFoodDraft {
   baseFat: number;
   prepNote?: string;
   videoUrl?: string;
+  ingredients?: CustomIngredientDraft[];
 }
 
 export type ValidateCustomFoodResult =
@@ -22,6 +40,116 @@ export type ValidateCustomFoodResult =
 
 const VALID_MEAL_SLOTS = new Set<MealSlotType>(['breakfast', 'lunch', 'snack', 'dinner']);
 const VALID_COOKING_STYLES = new Set<CookingStyle>(['quick_10m', 'vietnamese_trad', 'convenience']);
+const VALID_INGREDIENT_UNITS = new Set<'g' | 'ml' | 'piece'>(['g', 'ml', 'piece']);
+const VALID_UNIT_CATEGORIES = new Set<IngredientUnitCategory>([
+  'protein_meat',
+  'carb_rice',
+  'egg',
+  'fat_oil',
+  'veggie',
+  'other',
+]);
+const VALID_GROCERY_CATEGORIES = new Set<GroceryCategory>([
+  'meat_seafood',
+  'eggs_dairy_tofu',
+  'veggies_mushrooms',
+  'carbs_snacks',
+  'sauces_spices',
+]);
+
+function normalizeIngredientName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function toIngredientSlug(normalizedName: string): string {
+  const ascii = normalizedName
+    .replace(/đ/g, 'd')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return ascii || 'item';
+}
+
+const DEFAULT_INGREDIENT_ID_MAP: ReadonlyMap<string, string> = (() => {
+  const map = new Map<string, string>();
+  for (const food of defaultFoodDb as FoodItem[]) {
+    for (const ing of food.ingredients) {
+      const key = `${normalizeIngredientName(ing.name)}__${ing.unit}`;
+      if (!map.has(key)) {
+        map.set(key, ing.ingredientId);
+      }
+    }
+  }
+  return map;
+})();
+
+function resolveCanonicalIngredientId(name: string, unit: 'g' | 'ml' | 'piece'): string {
+  const normalized = normalizeIngredientName(name);
+  const defaultId = DEFAULT_INGREDIENT_ID_MAP.get(`${normalized}__${unit}`);
+  if (defaultId) {
+    return defaultId;
+  }
+  return `${CUSTOM_FOOD_CONSTANTS.INGREDIENT_ID_PREFIX}${toIngredientSlug(normalized)}_${unit}`;
+}
+
+function validateIngredients(
+  drafts: readonly CustomIngredientDraft[] | undefined,
+): { ok: true; ingredients: FoodIngredient[] } | { ok: false; error: string } {
+  if (!drafts || drafts.length === 0) {
+    return { ok: true, ingredients: [] };
+  }
+
+  const ingredients: FoodIngredient[] = [];
+  for (const raw of drafts) {
+    const trimmedName = raw.name.trim();
+    if (!trimmedName) {
+      return { ok: false, error: 'Vui lòng nhập tên nguyên liệu' };
+    }
+    if (trimmedName.length > CUSTOM_FOOD_CONSTANTS.MAX_INGREDIENT_NAME_LENGTH) {
+      return {
+        ok: false,
+        error: `Tên nguyên liệu tối đa ${CUSTOM_FOOD_CONSTANTS.MAX_INGREDIENT_NAME_LENGTH} ký tự`,
+      };
+    }
+    if (!Number.isFinite(raw.baseAmount) || raw.baseAmount <= CUSTOM_FOOD_CONSTANTS.MIN_INGREDIENT_AMOUNT) {
+      return {
+        ok: false,
+        error: `Định lượng gốc của "${trimmedName}" phải lớn hơn ${CUSTOM_FOOD_CONSTANTS.MIN_INGREDIENT_AMOUNT}`,
+      };
+    }
+    if (!VALID_INGREDIENT_UNITS.has(raw.unit)) {
+      return { ok: false, error: `Đơn vị của "${trimmedName}" không hợp lệ` };
+    }
+    if (!VALID_UNIT_CATEGORIES.has(raw.unitCategory)) {
+      return { ok: false, error: `Nhóm đơn vị hiển thị của "${trimmedName}" không hợp lệ` };
+    }
+    if (!VALID_GROCERY_CATEGORIES.has(raw.groceryCategory)) {
+      return { ok: false, error: `Nhóm đi chợ của "${trimmedName}" không hợp lệ` };
+    }
+    if (
+      !Number.isFinite(raw.pricePerUnitVnd) ||
+      raw.pricePerUnitVnd < CUSTOM_FOOD_CONSTANTS.MIN_INGREDIENT_PRICE_VND
+    ) {
+      return {
+        ok: false,
+        error: `Đơn giá của "${trimmedName}" phải lớn hơn hoặc bằng ${CUSTOM_FOOD_CONSTANTS.MIN_INGREDIENT_PRICE_VND} VNĐ`,
+      };
+    }
+
+    ingredients.push({
+      ingredientId: resolveCanonicalIngredientId(trimmedName, raw.unit),
+      name: trimmedName,
+      baseAmount: Math.round(raw.baseAmount * 10) / 10,
+      unit: raw.unit,
+      unitCategory: raw.unitCategory,
+      groceryCategory: raw.groceryCategory,
+      pricePerUnitVnd: Math.round(raw.pricePerUnitVnd),
+    });
+  }
+
+  return { ok: true, ingredients };
+}
 
 function defaultIdSuffix(): string {
   return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
@@ -86,6 +214,11 @@ export function validateCustomFoodInput(
     new Set((draft.cookingStyles ?? []).filter((style) => VALID_COOKING_STYLES.has(style))),
   );
 
+  const ingredientsResult = validateIngredients(draft.ingredients);
+  if (!ingredientsResult.ok) {
+    return ingredientsResult;
+  }
+
   const item: FoodItem = {
     id: `${CUSTOM_FOOD_CONSTANTS.ID_PREFIX}${generateSuffix()}`,
     name: trimmedName,
@@ -98,7 +231,7 @@ export function validateCustomFoodInput(
     baseFat: roundMacroToTenth(draft.baseFat),
     prepNote: (draft.prepNote ?? '').trim(),
     ...(normalizedVideoUrl ? { videoUrl: normalizedVideoUrl } : {}),
-    ingredients: [],
+    ingredients: ingredientsResult.ingredients,
   };
 
   return { ok: true, item };
