@@ -23,7 +23,7 @@ Các quyết định thiết kế đã chốt của đợt này lưu tại [phas
 | 0b *(ưu tiên số 1)* | [mobile-performance/03 — Cô lập render tab, GPU & tối ưu INP/cuộn](mobile-performance/issues/03-co-lap-render-tab-va-toi-uu-inp-cuon-trang.md) | `mobile-performance/02` (resolved) | `resolved` | — |
 | 1 *(song song được)* | [backup-restore/01 — Xuất Bản sao lưu JSON](backup-restore/issues/01-xuat-ban-sao-luu.md) | None | `resolved` | — |
 | 1 *(song song được)* | [cooking-video/01 — Xem Video hướng dẫn](cooking-video/issues/01-xem-video-huong-dan.md) | None | `resolved` | — |
-| 1b *(song song được)* | [recipe-bookmarks-and-macros/01 — Liên kết công thức (Bookmark) mở trực tiếp](recipe-bookmarks-and-macros/issues/01-lien-ket-cong-thuc-bookmark.md) | None | `ready-for-agent` | Vừa |
+| 1b *(song song được)* | [recipe-bookmarks-and-macros/01 — Liên kết công thức (Bookmark) mở trực tiếp](recipe-bookmarks-and-macros/issues/01-lien-ket-cong-thuc-bookmark.md) | None | `resolved` | Vừa |
 | 2 | [backup-restore/02 — Khôi phục từ Bản sao lưu JSON](backup-restore/issues/02-khoi-phuc-tu-ban-sao-luu.md) | `backup-restore/01` | `ready-for-agent` | Vừa |
 | 2b *(song song đợt 2)* | [recipe-bookmarks-and-macros/02 — Chuẩn hóa 21 món (21 link gốc) & Macro chi tiết](recipe-bookmarks-and-macros/issues/02-chuan-hoa-21-mon-va-macro-chi-tiet.md) | `recipe-bookmarks-and-macros/01` | `ready-for-agent` | Mạnh |
 | 3 | [custom-foods/01 — Thêm Món của tôi và đưa vào Thực đơn](custom-foods/issues/01-them-mon-cua-toi.md) | `backup-restore/02` | `ready-for-agent` | Mạnh |
