@@ -2,83 +2,79 @@ import { describe, expect, it } from 'vitest';
 import defaultFoodDb from '../../data/food-database.json';
 import type { FoodItem } from '../../types/domain';
 import {
-  buildYouTubeEmbedUrl,
-  buildYouTubeSearchUrl,
-  extractYouTubeVideoId,
-  resolveMealCookingVideo,
+  normalizeRecipeBookmarkUrl,
+  resolveMealRecipeBookmark,
 } from '../cooking-video';
 
-describe('cooking-video (YouTube URL parser & food pool lookup)', () => {
-  it('tách đúng Video ID từ 4 dạng URL YouTube hợp lệ kèm tham số query phụ', () => {
-    expect(extractYouTubeVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
-    expect(extractYouTubeVideoId('https://youtube.com/watch?v=dQw4w9WgXcQ&t=42s&ab_channel=Test')).toBe(
-      'dQw4w9WgXcQ',
-    );
-    expect(extractYouTubeVideoId('https://m.youtube.com/watch?v=abc_123-XYZ')).toBe('abc_123-XYZ');
-    expect(extractYouTubeVideoId('https://youtu.be/dQw4w9WgXcQ?si=share123&t=10')).toBe('dQw4w9WgXcQ');
-    expect(extractYouTubeVideoId('https://www.youtube.com/shorts/9bZkp7q19f0?feature=share')).toBe(
-      '9bZkp7q19f0',
-    );
-    expect(extractYouTubeVideoId('https://www.youtube.com/embed/jNQXAC9IVRw?autoplay=1')).toBe(
-      'jNQXAC9IVRw',
-    );
+describe('cooking-video (Recipe Bookmark URL normalizer & food pool lookup)', () => {
+  it('chấp nhận và chuẩn hóa các URL http/https đa nền tảng (Facebook Reel, TikTok, YouTube, website)', () => {
+    expect(
+      normalizeRecipeBookmarkUrl('  https://www.facebook.com/reel/123456789012345  '),
+    ).toBe('https://www.facebook.com/reel/123456789012345');
+
+    expect(
+      normalizeRecipeBookmarkUrl('https://www.tiktok.com/@chef/video/7123456789012345678'),
+    ).toBe('https://www.tiktok.com/@chef/video/7123456789012345678');
+
+    expect(
+      normalizeRecipeBookmarkUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
+    ).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+
+    expect(
+      normalizeRecipeBookmarkUrl('https://cookpad.com/vn/cong-thuc/12345'),
+    ).toBe('https://cookpad.com/vn/cong-thuc/12345');
+
+    expect(
+      normalizeRecipeBookmarkUrl('http://example.com/cong-thuc'),
+    ).toBe('http://example.com/cong-thuc');
   });
 
-  it('từ chối URL không thuộc YouTube, scheme nguy hiểm, chuỗi rỗng và Video ID không hợp lệ', () => {
-    expect(extractYouTubeVideoId('')).toBeNull();
-    expect(extractYouTubeVideoId('   ')).toBeNull();
-    expect(extractYouTubeVideoId('not a url')).toBeNull();
-    expect(extractYouTubeVideoId('javascript:alert(1)')).toBeNull();
-    expect(extractYouTubeVideoId('https://vimeo.com/123456789')).toBeNull();
-    expect(extractYouTubeVideoId('https://www.tiktok.com/@chef/video/12345678901')).toBeNull();
-    expect(extractYouTubeVideoId('https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ')).toBeNull();
-    expect(extractYouTubeVideoId('https://evilyoutube.com/watch?v=dQw4w9WgXcQ')).toBeNull();
-    expect(extractYouTubeVideoId('https://www.youtube.com/watch?v=too_short')).toBeNull();
-    expect(extractYouTubeVideoId('https://www.youtube.com/watch?v=way_too_long_123')).toBeNull();
-    expect(extractYouTubeVideoId('https://www.youtube.com/results?search_query=pho')).toBeNull();
-  });
-
-  it('dựng đúng URL nhúng youtube-nocookie.com có playsinline=1 và URL tìm kiếm YouTube', () => {
-    const embedUrl = buildYouTubeEmbedUrl('dQw4w9WgXcQ');
-    expect(embedUrl).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?playsinline=1&rel=0');
-
-    const searchUrl = buildYouTubeSearchUrl('Ức gà áp chảo');
-    expect(searchUrl).toBe(
-      'https://www.youtube.com/results?search_query=%E1%BB%A8c+g%C3%A0+%C3%A1p+ch%E1%BA%A3o+c%C3%A1ch+l%C3%A0m',
-    );
+  it('từ chối chuỗi rỗng, khoảng trắng, chuỗi sai cú pháp và giao thức không an toàn (javascript:, data:)', () => {
+    expect(normalizeRecipeBookmarkUrl('')).toBeNull();
+    expect(normalizeRecipeBookmarkUrl('   ')).toBeNull();
+    expect(normalizeRecipeBookmarkUrl('not a url')).toBeNull();
+    expect(normalizeRecipeBookmarkUrl('javascript:alert(1)')).toBeNull();
+    expect(normalizeRecipeBookmarkUrl('data:text/html,<script>alert(1)</script>')).toBeNull();
   });
 
   it('tra cứu động videoUrl theo foodId từ Kho món và ưu tiên Món của tôi khi trùng id', () => {
-    const customFood: FoodItem = {
-      ...(defaultFoodDb[0] as FoodItem),
+    const baseFood = defaultFoodDb[0] as FoodItem;
+    const customOverride: FoodItem = {
+      ...baseFood,
+      name: 'Món ghi đè có bookmark',
+      videoUrl: 'https://www.facebook.com/reel/999888777',
+    };
+    const customOnly: FoodItem = {
+      ...baseFood,
       id: 'custom_pho_ga',
       name: 'Phở gà nhà làm',
-      videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      videoUrl: 'https://www.tiktok.com/@bep/video/111222333',
     };
 
-    const resolvedValid = resolveMealCookingVideo('custom_pho_ga', 'Phở gà nhà làm', [
-      customFood,
+    const mergedPool: FoodItem[] = [
+      customOverride,
+      customOnly,
       ...(defaultFoodDb as FoodItem[]),
-    ]);
-    expect(resolvedValid).toEqual({
-      videoId: 'dQw4w9WgXcQ',
-      embedUrl: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?playsinline=1&rel=0',
-      searchUrl:
-        'https://www.youtube.com/results?search_query=Ph%E1%BB%9F+g%C3%A0+nh%C3%A0+l%C3%A0m+c%C3%A1ch+l%C3%A0m',
-    });
+    ];
 
-    const resolvedDefault = resolveMealCookingVideo(
-      defaultFoodDb[0].id,
-      defaultFoodDb[0].name,
-      defaultFoodDb as FoodItem[],
+    expect(resolveMealRecipeBookmark(baseFood.id, mergedPool)).toBe(
+      'https://www.facebook.com/reel/999888777',
     );
-    expect(resolvedDefault.videoId).toBeNull();
-    expect(resolvedDefault.embedUrl).toBeNull();
-    expect(resolvedDefault.searchUrl).toContain('https://www.youtube.com/results?search_query=');
+    expect(resolveMealRecipeBookmark('custom_pho_ga', mergedPool)).toBe(
+      'https://www.tiktok.com/@bep/video/111222333',
+    );
+    expect(resolveMealRecipeBookmark('non_existent_id', mergedPool)).toBeNull();
   });
 
-  it('không có món mặc định nào trong food-database.json bị gán sẵn videoUrl giả', () => {
-    const withVideo = (defaultFoodDb as FoodItem[]).filter((item) => Boolean(item.videoUrl));
-    expect(withVideo).toHaveLength(0);
+  it('trả về null nếu món có videoUrl không hợp lệ hoặc chưa gắn videoUrl', () => {
+    const baseFood = defaultFoodDb[0] as FoodItem;
+    const invalidBookmarkFood: FoodItem = {
+      ...baseFood,
+      id: 'custom_invalid_url',
+      videoUrl: 'javascript:alert(1)',
+    };
+
+    expect(resolveMealRecipeBookmark('custom_invalid_url', [invalidBookmarkFood])).toBeNull();
+    expect(resolveMealRecipeBookmark(baseFood.id, [baseFood])).toBeNull();
   });
 });

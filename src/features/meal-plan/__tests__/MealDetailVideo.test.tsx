@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { App as F7App, Page, View } from 'framework7-react';
 import React from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -15,23 +15,44 @@ beforeAll(() => {
   installF7JsdomStubs();
 });
 
-function setOnlineStatus(online: boolean) {
-  Object.defineProperty(window.navigator, 'onLine', {
-    configurable: true,
-    value: online,
+function setFirstMealFood(customFood: FoodItem) {
+  const currentDays = useAppStore.getState().days;
+  act(() => {
+    useAppStore.setState({
+      customFoods: [customFood],
+      days: [
+        {
+          ...currentDays[0],
+          meals: [
+            {
+              ...currentDays[0].meals[0],
+              foodId: customFood.id,
+              name: customFood.name,
+            },
+            ...currentDays[0].meals.slice(1),
+          ],
+        },
+        ...currentDays.slice(1),
+      ],
+    });
   });
 }
 
-describe('MealDetailPage — Video hướng dẫn', () => {
+describe('MealDetailPage — Liên kết công thức (Bookmark)', () => {
   afterEach(() => {
     cleanup();
-    setOnlineStatus(true);
     useAppStore.getState().resetAllData();
   });
 
-  it('hiển thị nút tìm kiếm khi chưa có videoUrl, mở/đóng modal phát youtube-nocookie.com khi có videoUrl, và báo lỗi mạng khi offline', () => {
-    setOnlineStatus(true);
+  it('ẩn hoàn toàn khu vực liên kết công thức khi món ăn chưa có videoUrl', () => {
     useAppStore.getState().resetAllData();
+    const foodWithoutBookmark: FoodItem = {
+      ...(defaultFoodDb[0] as FoodItem),
+      id: 'custom_no_bookmark',
+      name: 'Khoai lang luộc',
+      videoUrl: undefined,
+    };
+    setFirstMealFood(foodWithoutBookmark);
 
     const { container } = render(
       <F7App theme="ios">
@@ -43,68 +64,74 @@ describe('MealDetailPage — Video hướng dẫn', () => {
       </F7App>,
     );
 
-    // 1. Món mặc định chưa có videoUrl -> hiển thị nút "Tìm video trên YouTube" mở tab mới
-    const firstMeal = useAppStore.getState().days[0].meals[0];
-    const searchLink = screen.getByRole('link', { name: /Tìm video trên YouTube/i });
-    expect(searchLink).toBeInTheDocument();
-    expect(searchLink).toHaveAttribute('target', '_blank');
-    expect(searchLink).toHaveAttribute(
-      'href',
-      `https://www.youtube.com/results?search_query=${encodeURIComponent(`${firstMeal.name} cách làm`).replace(/%20/g, '+')}`,
-    );
+    expect(screen.queryByText(/Liên kết công thức/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Xem video \/ công thức gốc/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Tìm video trên YouTube/i })).not.toBeInTheDocument();
     expect(container.querySelector('iframe')).toBeNull();
+  });
 
-    // 2. Cập nhật Món của tôi có videoUrl hợp lệ -> hiện nút "Xem video hướng dẫn"
-    const currentDays = useAppStore.getState().days;
-    const customFood: FoodItem = {
+  it('hiển thị nút "Xem video / công thức gốc" mở tab mới khi món ăn có Liên kết công thức hợp lệ (Facebook Reel)', () => {
+    useAppStore.getState().resetAllData();
+    const reelUrl = 'https://www.facebook.com/reel/123456789012345';
+    const foodWithBookmark: FoodItem = {
       ...(defaultFoodDb[0] as FoodItem),
-      id: 'custom_video_meal',
+      id: 'custom_fb_reel',
       name: 'Ức gà áp chảo mật ong',
-      videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      videoUrl: reelUrl,
     };
+    setFirstMealFood(foodWithBookmark);
 
-    act(() => {
-      useAppStore.setState({
-        customFoods: [customFood],
-        days: [
-          {
-            ...currentDays[0],
-            meals: [
-              {
-                ...currentDays[0].meals[0],
-                foodId: customFood.id,
-                name: customFood.name,
-              },
-              ...currentDays[0].meals.slice(1),
-            ],
-          },
-          ...currentDays.slice(1),
-        ],
-      });
-    });
-
-    const watchBtn = screen.getByRole('button', { name: /Xem video hướng dẫn/i });
-    expect(watchBtn).toBeInTheDocument();
-    expect(container.querySelector('iframe')).toBeNull();
-
-    // Mở modal -> mount iframe youtube-nocookie.com với playsinline=1
-    fireEvent.click(watchBtn);
-    const iframe = container.querySelector('iframe');
-    expect(iframe).not.toBeNull();
-    expect(iframe).toHaveAttribute(
-      'src',
-      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?playsinline=1&rel=0',
+    const { container } = render(
+      <F7App theme="ios">
+        <View>
+          <Page name="meal-detail">
+            <MealDetailPage dayIndex="0" mealIndex="0" />
+          </Page>
+        </View>
+      </F7App>,
     );
 
-    // Đóng modal -> unmount iframe hoàn toàn
-    const closeBtn = screen.getByRole('button', { name: /Đóng video hướng dẫn/i });
-    fireEvent.click(closeBtn);
+    expect(screen.getByText('Liên kết công thức')).toBeInTheDocument();
+    const bookmarkLink = screen.getByRole('link', { name: /Xem video \/ công thức gốc/i });
+    expect(bookmarkLink).toBeInTheDocument();
+    expect(bookmarkLink).toHaveAttribute('href', reelUrl);
+    expect(bookmarkLink).toHaveAttribute('target', '_blank');
+    expect(bookmarkLink).toHaveAttribute('rel', 'noopener noreferrer');
     expect(container.querySelector('iframe')).toBeNull();
+  });
 
-    // 3. Khi thiết bị offline -> mở modal hiện thông báo cần kết nối Internet thay vì iframe
-    setOnlineStatus(false);
-    fireEvent.click(watchBtn);
-    expect(container.querySelector('iframe')).toBeNull();
-    expect(screen.getByText(/Không có kết nối Internet/i)).toBeInTheDocument();
+  it('ẩn hoàn toàn khu vực liên kết công thức khi videoUrl không hợp lệ (javascript: hoặc sai cú pháp)', () => {
+    useAppStore.getState().resetAllData();
+    const xssFood: FoodItem = {
+      ...(defaultFoodDb[0] as FoodItem),
+      id: 'custom_xss_url',
+      name: 'Món link độc hại',
+      videoUrl: 'javascript:alert(1)',
+    };
+    setFirstMealFood(xssFood);
+
+    render(
+      <F7App theme="ios">
+        <View>
+          <Page name="meal-detail">
+            <MealDetailPage dayIndex="0" mealIndex="0" />
+          </Page>
+        </View>
+      </F7App>,
+    );
+
+    expect(screen.queryByText(/Liên kết công thức/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Xem video \/ công thức gốc/i })).not.toBeInTheDocument();
+
+    const malformedFood: FoodItem = {
+      ...(defaultFoodDb[0] as FoodItem),
+      id: 'custom_malformed_url',
+      name: 'Món link sai cú pháp',
+      videoUrl: 'not-a-valid-url',
+    };
+    setFirstMealFood(malformedFood);
+
+    expect(screen.queryByText(/Liên kết công thức/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Xem video \/ công thức gốc/i })).not.toBeInTheDocument();
   });
 });

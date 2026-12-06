@@ -479,13 +479,3 @@ export function PlayVideoIcon({ size = 16, className }: IconProps) {
     </svg>
   );
 }
-
-export function WifiOffIcon({ size = 22, className }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <path d="M3 3l18 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      <path d="M8.5 16.5a5 5 0 0 1 7 0M5.2 13a9.5 9.5 0 0 1 4.4-2.4M14.4 10.6a9.5 9.5 0 0 1 4.4 2.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      <circle cx="12" cy="19.5" r="1" fill="currentColor" />
-    </svg>
-  );
-}

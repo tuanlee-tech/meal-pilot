@@ -97,19 +97,7 @@ export const BACKUP_CONSTANTS = {
   JSON_INDENT_SPACES: 2,
 } as const;
 
-export const COOKING_VIDEO_CONSTANTS = {
-  YOUTUBE_STANDARD_HOSTS: ['youtube.com', 'www.youtube.com', 'm.youtube.com'] as readonly string[],
-  YOUTUBE_SHORT_HOSTS: ['youtu.be', 'www.youtu.be'] as readonly string[],
-  YOUTUBE_ALLOWED_PROTOCOLS: ['https:', 'http:'] as readonly string[],
-  YOUTUBE_WATCH_PATH: '/watch',
-  YOUTUBE_WATCH_QUERY_KEY: 'v',
-  YOUTUBE_SHORTS_PREFIX: '/shorts/',
-  YOUTUBE_EMBED_PREFIX: '/embed/',
-  YOUTUBE_VIDEO_ID_LENGTH: 11,
-  YOUTUBE_EMBED_BASE_URL: 'https://www.youtube-nocookie.com/embed/',
-  YOUTUBE_EMBED_QUERY: 'playsinline=1&rel=0',
-  YOUTUBE_SEARCH_BASE_URL: 'https://www.youtube.com/results',
-  YOUTUBE_SEARCH_QUERY_PARAM: 'search_query',
-  YOUTUBE_SEARCH_SUFFIX: 'cách làm',
+export const RECIPE_BOOKMARK_CONSTANTS = {
+  ALLOWED_PROTOCOLS: ['https:', 'http:'] as readonly string[],
 } as const;
 
