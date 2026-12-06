@@ -33,14 +33,17 @@ export function useCustomFoods() {
   const customFoods = useAppStore((s) => s.customFoods);
   const addCustomFoodAction = useAppStore((s) => s.addCustomFood);
   const updateCustomFoodAction = useAppStore((s) => s.updateCustomFood);
+  const deleteCustomFoodAction = useAppStore((s) => s.deleteCustomFood);
 
   const addCustomFood = (draft: CustomFoodDraft) => addCustomFoodAction(draft);
   const updateCustomFood = (foodId: string, draft: CustomFoodDraft) =>
     updateCustomFoodAction(foodId, draft);
+  const deleteCustomFood = (foodId: string) => deleteCustomFoodAction(foodId);
 
   return {
     customFoods,
     addCustomFood,
     updateCustomFood,
+    deleteCustomFood,
   };
 }

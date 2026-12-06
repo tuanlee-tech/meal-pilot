@@ -45,6 +45,7 @@ interface AppStore extends PersistedAppState {
   restoreDefaultFoodPool: () => void;
   addCustomFood: (draft: CustomFoodDraft) => { ok: true; item: FoodItem } | { ok: false; error: string };
   updateCustomFood: (foodId: string, draft: CustomFoodDraft) => { ok: true; item: FoodItem } | { ok: false; error: string };
+  deleteCustomFood: (foodId: string) => void;
   setGroceryMode: (mode: GroceryMode) => void;
   toggleCustomGroceryDay: (dayIndex: number) => void;
   toggleGroceryChecked: (groceryKey: string, dayIndices?: number[]) => void;
@@ -362,6 +363,18 @@ export const useAppStore = create<AppStore>((set, get) => ({
     });
     get().showToast(`Đã cập nhật "${updatedItem.name}"!`);
     return { ok: true, item: updatedItem };
+  },
+
+  deleteCustomFood: (foodId) => {
+    const state = get();
+    if (!state.customFoods.some((item) => item.id === foodId)) {
+      return;
+    }
+    persistAndSet(set, get, {
+      customFoods: state.customFoods.filter((item) => item.id !== foodId),
+      excludedFoodIds: state.excludedFoodIds.filter((id) => id !== foodId),
+    });
+    get().showToast('Đã xóa món ăn khỏi danh sách Món của tôi', 'info');
   },
 
   setGroceryMode: (mode) => {

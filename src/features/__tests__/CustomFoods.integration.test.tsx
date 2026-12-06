@@ -275,4 +275,102 @@ describe('Món ăn của tôi (Custom Foods) — Luồng UI & Thực đơn', () 
     const bookmarkLink = screen.getByRole('link', { name: /Xem video \/ công thức gốc/i });
     expect(bookmarkLink).toHaveAttribute('href', updatedUrl);
   });
+
+  it('sửa món, hủy hộp thoại xác nhận xóa (giữ nguyên món), và xác nhận xóa món (giữ nguyên bản chụp bữa ăn trong tuần)', async () => {
+    const createdRes = useAppStore.getState().addCustomFood({
+      name: 'Trứng chần yến mạch',
+      mealTypes: ['breakfast'],
+      cookingStyles: ['quick_10m'],
+      isDryForLunch: false,
+      baseCalories: 350,
+      baseProtein: 22,
+      baseCarbs: 40,
+      baseFat: 10,
+      prepNote: 'Nấu 5 phút',
+    });
+    expect(createdRes.ok).toBe(true);
+    if (!createdRes.ok) return;
+
+    const currentDays = useAppStore.getState().days;
+    useAppStore.setState({
+      days: [
+        {
+          ...currentDays[0],
+          meals: [
+            {
+              ...currentDays[0].meals[0],
+              foodId: createdRes.item.id,
+              name: createdRes.item.name,
+              calories: 350,
+            },
+            ...currentDays[0].meals.slice(1),
+          ],
+        },
+        ...currentDays.slice(1),
+      ],
+      excludedFoodIds: [createdRes.item.id],
+    });
+
+    const { container } = render(<App />);
+    await openCustomFoodsSubpage(container);
+
+    const customFoodsPage = container.querySelector('.page[data-name="custom-foods"]') as HTMLElement;
+    expect(customFoodsPage).not.toBeNull();
+
+    // Bấm vào món ăn để mở sheet chỉnh sửa và kiểm tra pre-fill
+    const foodRow = Array.from(customFoodsPage.querySelectorAll('.item-title')).find(
+      (el) => el.textContent === 'Trứng chần yến mạch',
+    );
+    expect(foodRow).toBeDefined();
+    fireEvent.click(foodRow!);
+
+    const nameInput = document.getElementById('custom-food-name') as HTMLInputElement;
+    const calInput = document.getElementById('custom-food-calories') as HTMLInputElement;
+    expect(nameInput.value).toBe('Trứng chần yến mạch');
+    expect(calInput.value).toBe('350');
+
+    // Sửa tên và calo rồi lưu
+    fireEvent.input(nameInput, { target: { value: 'Trứng chần yến mạch mới' } });
+    fireEvent.input(calInput, { target: { value: '390' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu món ăn/i }));
+
+    await waitFor(() => {
+      expect(useAppStore.getState().customFoods[0].name).toBe('Trứng chần yến mạch mới');
+    });
+    expect(useAppStore.getState().customFoods[0].baseCalories).toBe(390);
+    // Bản chụp bữa ăn trong tuần vẫn giữ nguyên tên & calo cũ
+    expect(useAppStore.getState().days[0].meals[0].name).toBe('Trứng chần yến mạch');
+    expect(useAppStore.getState().days[0].meals[0].calories).toBe(350);
+
+    // Mở lại sheet chỉnh sửa món vừa cập nhật
+    const updatedRow = Array.from(customFoodsPage.querySelectorAll('.item-title')).find(
+      (el) => el.textContent === 'Trứng chần yến mạch mới',
+    );
+    expect(updatedRow).toBeDefined();
+    fireEvent.click(updatedRow!);
+
+    // Bấm nút "Xóa món ăn này" -> mở dialog xác nhận
+    const deleteBtn = await screen.findByRole('button', { name: /Xóa món ăn này/i });
+    fireEvent.click(deleteBtn);
+
+    const cancelBtn = await screen.findByText('Hủy');
+    fireEvent.click(cancelBtn);
+
+    // Hủy -> món vẫn còn nguyên
+    expect(useAppStore.getState().customFoods).toHaveLength(1);
+    expect(useAppStore.getState().customFoods[0].id).toBe(createdRes.item.id);
+
+    // Bấm "Xóa món ăn này" lần nữa và xác nhận "Xóa món"
+    fireEvent.click(deleteBtn);
+    const confirmDeleteBtns = await screen.findAllByText('Xóa món');
+    fireEvent.click(confirmDeleteBtns[confirmDeleteBtns.length - 1]);
+
+    await waitFor(() => {
+      expect(useAppStore.getState().customFoods).toHaveLength(0);
+    });
+    expect(useAppStore.getState().excludedFoodIds).not.toContain(createdRes.item.id);
+    // Bản chụp bữa ăn trong tuần vẫn giữ nguyên
+    expect(useAppStore.getState().days[0].meals[0].foodId).toBe(createdRes.item.id);
+    expect(useAppStore.getState().days[0].meals[0].name).toBe('Trứng chần yến mạch');
+  });
 });

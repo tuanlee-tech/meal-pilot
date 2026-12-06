@@ -12,7 +12,7 @@ import {
 } from 'framework7-react';
 import { motion } from 'motion/react';
 import { SubpageHeader, type SubpageRouterLike } from '../../components/layout/LazySubpage';
-import { CloseXIcon, MenuPlateIcon, PlusTinyIcon } from '../../components/ui';
+import { BanCircleIcon, CloseXIcon, MenuPlateIcon, PlusTinyIcon } from '../../components/ui';
 import { CUSTOM_FOOD_CONSTANTS } from '../../config/constants';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
 import type { CookingStyle, FoodItem, MealSlotType } from '../../types/domain';
@@ -39,7 +39,7 @@ function parseOptionalNumber(raw: string, fallback: number): number {
 }
 
 export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
-  const { customFoods, addCustomFood, updateCustomFood } = useCustomFoods();
+  const { customFoods, addCustomFood, updateCustomFood, deleteCustomFood } = useCustomFoods();
   const [sheetOpened, setSheetOpened] = useState(false);
   const [editingFoodId, setEditingFoodId] = useState<string | null>(null);
 
@@ -130,6 +130,30 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
 
     resetForm();
     handleCloseSheet();
+  };
+
+  const handleRequestDelete = () => {
+    if (!editingFoodId) return;
+    const targetFoodId = editingFoodId;
+    const displayName = name.trim() || 'món ăn này';
+    f7.dialog
+      .create({
+        title: 'Xóa món ăn',
+        text: `Bạn có chắc chắn muốn xóa "${displayName}" khỏi Món ăn của tôi? Các bữa đã lên trong tuần hiện tại vẫn được giữ nguyên.`,
+        buttons: [
+          { text: 'Hủy' },
+          {
+            text: 'Xóa món',
+            color: 'red',
+            onClick: () => {
+              deleteCustomFood(targetFoodId);
+              resetForm();
+              handleCloseSheet();
+            },
+          },
+        ],
+      })
+      .open();
   };
 
   return (
@@ -388,6 +412,17 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
             >
               Lưu món ăn
             </button>
+            {editingFoodId !== null && (
+              <button
+                type="button"
+                className="fm-btn-danger-soft"
+                style={{ width: '100%', marginTop: '10px', justifyContent: 'center' }}
+                onClick={handleRequestDelete}
+              >
+                <BanCircleIcon size={15} />
+                <span>Xóa món ăn này</span>
+              </button>
+            )}
           </Block>
         </PageContent>
       </Sheet>

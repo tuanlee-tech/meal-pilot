@@ -104,6 +104,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    maxWorkers: 4,
     include: ['src/**/__tests__/**/*.test.{ts,tsx}'],
   },
 });
