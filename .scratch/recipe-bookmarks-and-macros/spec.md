@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** resolved
 
 # Liên kết công thức (Bookmark) & Chuẩn hóa Macro 21 món
 

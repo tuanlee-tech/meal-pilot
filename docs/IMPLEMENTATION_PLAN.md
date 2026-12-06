@@ -51,7 +51,7 @@ Dựa trên phân tích kỹ thuật và hạn chế của Cloudflare Free Tier,
 - [x] Tối ưu hiệu năng PWA trên điện thoại (Đợt 0a): nén ảnh món ăn WebP đa kích thước (`160x160` và `640x640`) + cache PWA, thu gọn bundle Framework7 (`lite`) + gỡ font thừa + tách chunk tải lười trang con.
 - [x] Tối ưu hiệu năng PWA trên điện thoại (Đợt 0b): cô lập render tab ẩn, chuyển hiệu ứng lên GPU compositor và tối ưu INP/cuộn 60fps.
 - [x] Hoàn thiện UI Framework7 v9 iOS theme cho các màn hình cơ bản (Hôm nay, Thực đơn, Mua sắm, Tài khoản, Lịch sử chỉ số, Chi tiết món ăn, Đồng bộ Google Sheet).
-- [x] Liên kết công thức (Bookmark) mở trực tiếp & chuẩn hóa Kho món 21 món kèm macro chi tiết 1 khẩu phần (`recipe-bookmarks-and-macros/01, 02`; xem `docs/adr/0005-fixed-single-portion-macros.md`).
+- [x] Liên kết công thức (Bookmark) mở trực tiếp, chuẩn hóa Kho món 21 món kèm macro chi tiết 1 khẩu phần & gắn bookmark/macro thập phân cho Món của tôi (`recipe-bookmarks-and-macros/01, 02, 03`; xem `docs/adr/0005-fixed-single-portion-macros.md`).
 - [ ] Quản lý món ăn custom và lưu trữ bền vững trên IndexedDB (idb-keyval, xem docs/adr/0004).
 - [x] Xuất/Nhập dữ liệu thủ công định dạng JSON (Local Backup/Restore) — đã hoàn thành Xuất & Khôi phục Bản sao lưu JSON (`backup-restore/01, 02`).
 
