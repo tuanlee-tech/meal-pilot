@@ -28,7 +28,7 @@ _Avoid_: log, record
 ### Thực đơn
 
 **Món ăn (Food Item)**:
-Món ăn chuẩn trong `src/data/food-database.json` kèm macro gốc và danh sách **Nguyên liệu**. Code `FoodItem`.
+Món ăn theo khẩu phần chuẩn cố định 1 người ăn kèm tổng calo, đạm/tinh bột/chất béo chính xác, **Liên kết công thức** (nếu có) và danh sách **Nguyên liệu**. Code `FoodItem`.
 _Avoid_: recipe, dish
 
 **Phong cách nấu (Cooking Style)**:
@@ -42,7 +42,7 @@ Một trong 4 khung giờ ăn trong ngày gồm `breakfast`, `lunch`, `snack`, v
 _Avoid_: meal time
 
 **Bữa đã lên (Planned Meal)**:
-Một **Món ăn** đã được scale theo calo mục tiêu và gán vào một **Bữa** của **Ngày thực đơn**. Code `PlannedMeal`.
+Một **Món ăn** giữ nguyên định lượng khẩu phần chuẩn 1 người ăn được gán vào một **Bữa** của **Ngày thực đơn**. Code `PlannedMeal`.
 
 **Ngày thực đơn (Day Meal Plan)**:
 Gói 4 **Bữa đã lên** của một ngày trong tuần, được phân vào **Đợt đi chợ** 1 hoặc 2. Code `DayMealPlan`.
@@ -54,14 +54,14 @@ Danh sách 7 **Ngày thực đơn** từ Thứ 2 đến Chủ Nhật do `generat
 Thao tác thay thế **Món ăn** của một **Bữa đã lên** bằng một món khác hợp lệ trong **Kho món**.
 _Avoid_: shuffle, random
 
-**Video hướng dẫn (Cooking Video)**:
-Video YouTube minh họa cách nấu một **Món ăn**, phát trực tiếp trong ứng dụng khi món có đường dẫn hợp lệ.
-_Avoid_: clip, tutorial
+**Liên kết công thức (Recipe Bookmark)**:
+Đường dẫn bài đăng hoặc video hướng dẫn nấu (như Facebook Reel, TikTok, YouTube, trang web) được lưu gắn kèm **Món ăn** để người dùng bấm mở lại trực tiếp khi vào bếp thay vì phải tìm kiếm lại.
+_Avoid_: tìm video YouTube, clip, tutorial
 
 ### Đi chợ
 
 **Nguyên liệu (Ingredient)**:
-Thành phần cấu tạo nên **Món ăn** gồm lượng gốc, đơn vị đo và đơn giá VNĐ. Code `FoodIngredient` / `ScaledIngredient`.
+Thành phần cấu tạo nên **Món ăn** gồm ước lượng khẩu phần đời thường, khối lượng gốc, calo và đạm/tinh bột/chất béo riêng cùng đơn giá VNĐ. Code `FoodIngredient` / `ScaledIngredient`.
 
 **Đơn vị thân thuộc (Friendly Unit)**:
 Cách hiển thị định lượng nguyên liệu đời thường (chén cơm, quả trứng, lòng bàn tay, thìa cà phê) thông qua `formatFriendlyUnit()`.

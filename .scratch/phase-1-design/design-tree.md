@@ -126,7 +126,7 @@ Cách hiển thị và phát **Video hướng dẫn** trong trang chi tiết **B
 
 Lý do: Đáp ứng nhu cầu xem hướng dẫn trực quan mà không làm nặng bundle hay vi phạm dữ liệu chưa kiểm chứng.
 
-Trạng thái: tự chốt — chờ user xác nhận
+Trạng thái: đã thay thế bởi Q17–Q21 (chuyển sang Liên kết công thức Bookmark & chuẩn hóa Macro 21 món)
 
 ---
 
@@ -207,3 +207,53 @@ Quy định khi nào sử dụng quy trình chụp và so sánh heap snapshot b�
 Lý do: Tránh lãng phí công sức vào heap snapshot khi thủ phạm thực tế là ảnh PNG quá khổ và re-render đồng loạt, đồng thời vẫn có hàng rào kiểm chứng chặt chẽ nếu xuất hiện dấu hiệu leak thực sự.
 
 Trạng thái: tự chốt — chờ user xác nhận
+
+---
+
+### Q17 — Nguồn dữ liệu 21 món chuẩn hóa & 21 đường dẫn Facebook Reel
+
+Xác định nguồn dữ liệu chuẩn cho bộ món ăn mặc định và bộ đường dẫn công thức gốc.
+
+➡️ Chốt: Lưu bộ dữ liệu chuẩn của 21 món (7 Sáng, 7 Trưa, 7 Tối) kèm bảng nguyên liệu và 21 đường dẫn Facebook Reel (`https://www.facebook.com/reel/...`) trích xuất từ `Trang tính1.html` vào `.scratch/recipe-bookmarks-and-macros/reference-21-dishes.md` làm nguồn tham chiếu cố định trong Git.
+
+Trạng thái: đã chốt cùng user
+
+---
+
+### Q18 — Chuyển từ YouTube Modal/Search sang Liên kết công thức (Bookmark) đa nền tảng
+
+Thay thế hành vi phát video YouTube nhúng và tìm kiếm YouTube khi thiếu link.
+
+➡️ Chốt: Chuyển sang khái niệm **Liên kết công thức (Recipe Bookmark)** chấp nhận mọi URL `http://` hoặc `https://` hợp lệ (Facebook Reel, TikTok, YouTube, website...). Trên trang Chi tiết món ăn, khi có link thì hiển thị nút **"Xem video / công thức gốc"** mở thẳng ở tab/ứng dụng ngoài (`target="_blank"`); khi không có link thì ẩn hoàn toàn mục này và bỏ hẳn nút tìm kiếm YouTube.
+
+Trạng thái: đã chốt cùng user
+
+---
+
+### Q19 — Cấu trúc Kho món mặc định (21 món Sáng/Trưa/Tối + 3 món Bữa xế nhẹ + 3 món giữ bản gốc chưa gồm cơm)
+
+Sắp xếp lại **Kho món** mặc định để khớp bảng 21 món chuẩn hóa mà vẫn vận hành được thực đơn 4 bữa/ngày.
+
+➡️ Chốt: Thay toàn bộ món Sáng / Trưa / Tối cũ bằng đúng 21 món chuẩn hóa (gắn sẵn 21 link Facebook Reel), giữ lại 3 món Bữa xế nhẹ hiện có (`Khoai lang + Sữa chua`, `Chuối + Trứng luộc`, `Sữa chua + Bắp Mỹ`), và giữ nguyên thông số gốc chưa gồm cơm (`310 / 339 / 336 kcal`) cho 3 món `Nấm Bò Nước Tương`, `Ức Gà Đậu Hũ Sốt Cà`, `Canh TomYum Chua Cay` kèm gợi ý ăn thêm cơm trong phần cách chế biến.
+
+Trạng thái: đã chốt cùng user
+
+---
+
+### Q20 — Giữ cố định 1 khẩu phần chuẩn & hiển thị Macro chính xác tới 1 chữ số thập phân kèm từng Nguyên liệu
+
+Xử lý sai lệch macro do nhân tỷ lệ `targetCalories / 1750` và làm tròn số nguyên.
+
+➡️ Chốt: Giữ cố định định lượng và chỉ số dinh dưỡng của **1 khẩu phần chuẩn** theo bảng 21 món (xem ADR 0005), hỗ trợ hiển thị tới 1 chữ số thập phân cho Đạm/Tinh bột/Chất béo và hiển thị đầy đủ ước lượng khẩu phần, khối lượng và `Kcal / P / C / F` của từng **Nguyên liệu** trên trang Chi tiết món ăn.
+
+Trạng thái: đã chốt cùng user
+
+---
+
+### Q21 — Ô nhập Liên kết công thức & tổng Macro thập phân cho Món của tôi + chiến lược Thumbnail
+
+Xác định trải nghiệm thêm **Món của tôi** và ảnh đại diện cho 11 món mới.
+
+➡️ Chốt: Biểu mẫu **Món của tôi** có ô tuỳ chọn **"Link video / công thức"** kiểu bookmark (nhận mọi URL `http(s)://` hợp lệ) và cho nhập nhanh tổng `Calo / Đạm / Tinh bột / Chất béo` (hỗ trợ số thập phân) mà không bắt buộc khai báo macro lẻ từng nguyên liệu. Tái sử dụng bộ ảnh `.webp` sẵn có cho 10 món chính + 2 món xế khớp tên và để 11 món mới hiển thị khung biểu tượng mặc định (`MealThumbnail` placeholder).
+
+Trạng thái: đã chốt cùng user
