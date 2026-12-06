@@ -1,11 +1,9 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Block,
   BlockTitle,
   Card,
   CardContent,
-  List,
-  ListItem,
   PieChart,
 } from 'framework7-react';
 import { motion } from 'motion/react';
@@ -13,29 +11,16 @@ import { navigateSubpageBack, SubpageHeader, type SubpageRouterLike } from '../.
 import {
   BanCircleIcon,
   CheckPopIcon,
+  InfoCircleIcon,
   PlayVideoIcon,
   RollingDiceIcon,
 } from '../../components/ui';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
-import { formatIngredientAmount, formatMacroGrams } from '../../core/unit-converter';
+import { buildIngredientBreakdownRow, formatMacroGrams } from '../../core/unit-converter';
+import { parsePrepNote } from '../../core/prep-note';
 import { useAppStore } from '../../store/useAppStore';
-import type { MealSlotType, ScaledIngredient } from '../../types/domain';
+import type { MealSlotType } from '../../types/domain';
 import { useMealDetailVideo } from './useMealDetailVideo';
-
-function formatIngredientSubtitle(ing: ScaledIngredient): string | undefined {
-  const parts: string[] = [];
-  if (ing.portionNote) {
-    parts.push(ing.portionNote);
-  } else if (ing.friendlyDisplay) {
-    parts.push(ing.friendlyDisplay);
-  }
-  if (ing.calories !== undefined) {
-    parts.push(
-      `${ing.calories} kcal / P ${formatMacroGrams(ing.proteinGrams ?? 0)}g / C ${formatMacroGrams(ing.carbsGrams ?? 0)}g / F ${formatMacroGrams(ing.fatGrams ?? 0)}g`,
-    );
-  }
-  return parts.length > 0 ? parts.join(' / ') : undefined;
-}
 
 const SLOT_NAMES: Record<MealSlotType, string> = {
   breakfast: 'Bữa Sáng (07:15)',
@@ -62,6 +47,8 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
 
   const meal = day?.meals[mIdx];
   const bookmarkUrl = useMealDetailVideo(meal?.foodId);
+
+  const prepGuide = useMemo(() => parsePrepNote(meal?.prepNote), [meal?.prepNote]);
 
   if (!day || !meal) {
     return (
@@ -118,20 +105,20 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
                   </strong>
                 </div>
                 <div>
-                  <div style={{ fontSize: '11px', color: '#0a84ff' }}>Đạm</div>
-                  <strong style={{ fontSize: '16px', color: '#0a84ff' }} className="tabular-nums">
+                  <div style={{ fontSize: '11px', color: 'var(--fm-macro-protein)' }}>Đạm</div>
+                  <strong style={{ fontSize: '16px', color: 'var(--fm-macro-protein)' }} className="tabular-nums">
                     {formatMacroGrams(meal.proteinGrams)}g
                   </strong>
                 </div>
                 <div>
-                  <div style={{ fontSize: '11px', color: '#12b76a' }}>Tinh bột</div>
-                  <strong style={{ fontSize: '16px', color: '#12b76a' }} className="tabular-nums">
+                  <div style={{ fontSize: '11px', color: 'var(--fm-macro-carbs)' }}>Tinh bột</div>
+                  <strong style={{ fontSize: '16px', color: 'var(--fm-macro-carbs)' }} className="tabular-nums">
                     {formatMacroGrams(meal.carbsGrams)}g
                   </strong>
                 </div>
                 <div>
-                  <div style={{ fontSize: '11px', color: '#f79009' }}>Chất béo</div>
-                  <strong style={{ fontSize: '16px', color: '#f79009' }} className="tabular-nums">
+                  <div style={{ fontSize: '11px', color: 'var(--fm-macro-fat)' }}>Chất béo</div>
+                  <strong style={{ fontSize: '16px', color: 'var(--fm-macro-fat)' }} className="tabular-nums">
                     {formatMacroGrams(meal.fatGrams)}g
                   </strong>
                 </div>
@@ -152,26 +139,78 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
               </CardContent>
             </Card>
           ) : (
-            <List mediaList strongIos outlineIos insetIos dividersIos>
-              {meal.ingredients.map((ing) => (
-                <ListItem
-                  key={ing.ingredientId}
-                  title={ing.name}
-                  subtitle={formatIngredientSubtitle(ing)}
-                  after={formatIngredientAmount(ing.scaledAmount, ing.unit)}
-                />
-              ))}
-            </List>
+            <div className="fm-ing-breakdown-card" role="list">
+              {meal.ingredients.map((ing) => {
+                const row = buildIngredientBreakdownRow(ing);
+                return (
+                  <div key={row.ingredientId} className="fm-ing-row" role="listitem">
+                    <div className="fm-ing-top">
+                      <div className="fm-ing-info">
+                        <div className="fm-ing-name">{row.name}</div>
+                        {row.portionLabel && <div className="fm-ing-portion">{row.portionLabel}</div>}
+                      </div>
+                      <span className="fm-ing-amount-pill">{row.amountLabel}</span>
+                    </div>
+                    {row.macros && (
+                      <div className="fm-ing-macros">
+                        <div className="fm-ing-macro-cell">
+                          <span className="fm-ing-macro-lbl">Calo</span>
+                          <span className="fm-ing-macro-val">{row.macros.calories} kcal</span>
+                        </div>
+                        <div className={`fm-ing-macro-cell is-protein${row.macros.isProteinZero ? ' is-zero' : ''}`}>
+                          <span className="fm-ing-macro-lbl">Đạm</span>
+                          <span className="fm-ing-macro-val">{row.macros.proteinText}</span>
+                        </div>
+                        <div className={`fm-ing-macro-cell is-carbs${row.macros.isCarbsZero ? ' is-zero' : ''}`}>
+                          <span className="fm-ing-macro-lbl">Tinh bột</span>
+                          <span className="fm-ing-macro-val">{row.macros.carbsText}</span>
+                        </div>
+                        <div className={`fm-ing-macro-cell is-fat${row.macros.isFatZero ? ' is-zero' : ''}`}>
+                          <span className="fm-ing-macro-lbl">Chất béo</span>
+                          <span className="fm-ing-macro-val">{row.macros.fatText}</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           )}
         </motion.div>
 
         <motion.div variants={widgetItemVariants}>
           <BlockTitle>Cách chế biến nhanh</BlockTitle>
-          <Card outlineIos>
-            <CardContent>
-              <p style={{ margin: 0, fontSize: '14px', lineHeight: 1.55 }}>{meal.prepNote}</p>
-            </CardContent>
-          </Card>
+          {prepGuide.steps.length > 0 || prepGuide.tip ? (
+            <div className="fm-prep-card">
+              {prepGuide.steps.length > 0 && (
+                <ol className={`fm-prep-steps${prepGuide.steps.length === 1 ? ' is-single' : ''}`}>
+                  {prepGuide.steps.map((step, idx) => (
+                    <li key={idx} className={`fm-prep-step${prepGuide.steps.length === 1 ? ' is-single' : ''}`}>
+                      {prepGuide.steps.length > 1 && <span className="fm-prep-step-index">{idx + 1}</span>}
+                      <p className="fm-prep-step-text">
+                        {step.segments.map((seg, sIdx) => (
+                          <span key={sIdx}>
+                            {seg.kind === 'text' ? seg.text : (
+                              <span className={`fm-prep-chip is-${seg.kind}`}>{seg.text}</span>
+                            )}
+                          </span>
+                        ))}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {prepGuide.tip && (
+                <div className="fm-prep-tip">
+                  <span className="fm-prep-tip-icon"><InfoCircleIcon size={16} /></span>
+                  <div className="fm-prep-tip-body">
+                    <span className="fm-prep-tip-label">Mẹo</span>
+                    <p>{prepGuide.tip}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : null}
         </motion.div>
 
         {bookmarkUrl && (

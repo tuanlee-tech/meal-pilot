@@ -1,5 +1,5 @@
 import { NUTRITION_CONSTANTS, UNIT_CONSTANTS } from '../config/constants';
-import type { IngredientUnitCategory } from '../types/domain';
+import type { IngredientUnitCategory, ScaledIngredient } from '../types/domain';
 
 function roundToStep(value: number, step: number): number {
   return Math.round(value / step) * step;
@@ -24,6 +24,70 @@ export function formatMacroGrams(value: number): string {
  */
 export function formatIngredientAmount(amount: number, unit: 'g' | 'ml' | 'piece'): string {
   return `${amount}${unit === 'piece' ? ' quả' : unit}`;
+}
+
+export interface IngredientBreakdownRow {
+  ingredientId: string;
+  name: string;
+  amountLabel: string;
+  portionLabel: string | null;
+  macros: {
+    calories: number;
+    proteinText: string;
+    carbsText: string;
+    fatText: string;
+    isProteinZero: boolean;
+    isCarbsZero: boolean;
+    isFatZero: boolean;
+  } | null;
+}
+
+function normalizePortionComparison(value: string): string {
+  return value.replace(/\s+/g, '').toLowerCase();
+}
+
+/**
+ * Chuẩn hóa dữ liệu hiển thị từng nguyên liệu ở trang chi tiết món ăn,
+ * khử lặp nhãn định lượng trùng nhau và gắn cờ làm mờ giá trị macro 0.0g.
+ */
+export function buildIngredientBreakdownRow(ing: ScaledIngredient): IngredientBreakdownRow {
+  const amountLabel = formatIngredientAmount(ing.scaledAmount, ing.unit);
+  const rawPortion = ing.portionNote?.trim() || ing.friendlyDisplay?.trim() || '';
+  const portionLabel =
+    rawPortion.length > 0 &&
+    normalizePortionComparison(rawPortion) !== normalizePortionComparison(amountLabel)
+      ? rawPortion
+      : null;
+
+  if (ing.calories === undefined) {
+    return {
+      ingredientId: ing.ingredientId,
+      name: ing.name,
+      amountLabel,
+      portionLabel,
+      macros: null,
+    };
+  }
+
+  const proteinRounded = roundMacroToTenth(ing.proteinGrams ?? 0);
+  const carbsRounded = roundMacroToTenth(ing.carbsGrams ?? 0);
+  const fatRounded = roundMacroToTenth(ing.fatGrams ?? 0);
+
+  return {
+    ingredientId: ing.ingredientId,
+    name: ing.name,
+    amountLabel,
+    portionLabel,
+    macros: {
+      calories: ing.calories,
+      proteinText: `${formatMacroGrams(proteinRounded)}g`,
+      carbsText: `${formatMacroGrams(carbsRounded)}g`,
+      fatText: `${formatMacroGrams(fatRounded)}g`,
+      isProteinZero: proteinRounded === 0,
+      isCarbsZero: carbsRounded === 0,
+      isFatZero: fatRounded === 0,
+    },
+  };
 }
 
 function formatHalfStep(value: number): string {

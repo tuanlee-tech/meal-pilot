@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NUTRITION_CONSTANTS, UNIT_CONSTANTS } from '../../config/constants';
 import {
+  buildIngredientBreakdownRow,
   formatFriendlyUnit,
   formatMacroGrams,
   roundMacroToTenth,
@@ -77,5 +78,106 @@ describe('unit-converter (TC-06 .. TC-09)', () => {
     expect(formatMacroGrams(39)).toBe('39.0');
     expect(formatMacroGrams(47.24)).toBe('47.2');
     expect(formatMacroGrams(4.95)).toBe('5.0');
+  });
+
+  it('xây dựng dữ liệu bảng Định lượng & Macro nguyên liệu và khử lặp đơn vị trùng nhau', () => {
+    const shrimpRow = buildIngredientBreakdownRow({
+      ingredientId: 'ing_shrimp',
+      name: 'Tôm thẻ bóc vỏ (sống)',
+      portionNote: '~10-12 con vừa',
+      baseAmount: 120,
+      scaledAmount: 120,
+      unit: 'g',
+      unitCategory: 'protein_meat',
+      groceryCategory: 'meat_seafood',
+      pricePerUnitVnd: 180,
+      friendlyDisplay: '1 lòng bàn tay (120g)',
+      calories: 102,
+      proteinGrams: 24,
+      carbsGrams: 0,
+      fatGrams: 0.6,
+    });
+    expect(shrimpRow).toEqual({
+      ingredientId: 'ing_shrimp',
+      name: 'Tôm thẻ bóc vỏ (sống)',
+      amountLabel: '120g',
+      portionLabel: '~10-12 con vừa',
+      macros: {
+        calories: 102,
+        proteinText: '24.0g',
+        carbsText: '0.0g',
+        fatText: '0.6g',
+        isProteinZero: false,
+        isCarbsZero: true,
+        isFatZero: false,
+      },
+    });
+
+    const quailEggsRow = buildIngredientBreakdownRow({
+      ingredientId: 'ing_quail_egg',
+      name: 'Trứng cút luộc',
+      portionNote: '5 quả',
+      baseAmount: 5,
+      scaledAmount: 5,
+      unit: 'piece',
+      unitCategory: 'egg',
+      groceryCategory: 'meat_seafood',
+      pricePerUnitVnd: 1200,
+      friendlyDisplay: '5 quả trứng nguyên lòng đỏ',
+      calories: 80,
+      proteinGrams: 6.5,
+      carbsGrams: 0.2,
+      fatGrams: 5.5,
+    });
+    expect(quailEggsRow.amountLabel).toBe('5 quả');
+    expect(quailEggsRow.portionLabel).toBeNull();
+
+    const sauceRow = buildIngredientBreakdownRow({
+      ingredientId: 'ing_teriyaki',
+      name: 'Sốt Teriyaki',
+      portionNote: '20 ml',
+      baseAmount: 20,
+      scaledAmount: 20,
+      unit: 'ml',
+      unitCategory: 'other',
+      groceryCategory: 'sauces_spices',
+      pricePerUnitVnd: 150,
+      friendlyDisplay: '20g',
+      calories: 26,
+      proteinGrams: 1,
+      carbsGrams: 5.5,
+      fatGrams: 0,
+    });
+    expect(sauceRow.amountLabel).toBe('20ml');
+    expect(sauceRow.portionLabel).toBeNull();
+
+    const snackPotatoRow = buildIngredientBreakdownRow({
+      ingredientId: 'ing_sweet_potato',
+      name: 'Khoai lang luộc',
+      baseAmount: 130,
+      scaledAmount: 130,
+      unit: 'g',
+      unitCategory: 'other',
+      groceryCategory: 'carbs_snacks',
+      pricePerUnitVnd: 30,
+      friendlyDisplay: '130g',
+    });
+    expect(snackPotatoRow.amountLabel).toBe('130g');
+    expect(snackPotatoRow.portionLabel).toBeNull();
+    expect(snackPotatoRow.macros).toBeNull();
+
+    const customChickenRow = buildIngredientBreakdownRow({
+      ingredientId: 'ing_custom_chicken',
+      name: 'Ức gà tự chọn',
+      baseAmount: 180,
+      scaledAmount: 180,
+      unit: 'g',
+      unitCategory: 'protein_meat',
+      groceryCategory: 'meat_seafood',
+      pricePerUnitVnd: 110,
+      friendlyDisplay: '1.5 lòng bàn tay (180g)',
+    });
+    expect(customChickenRow.portionLabel).toBe('1.5 lòng bàn tay (180g)');
+    expect(customChickenRow.macros).toBeNull();
   });
 });

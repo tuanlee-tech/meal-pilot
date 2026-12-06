@@ -185,14 +185,82 @@ describe('MealDetailPage — Liên kết công thức (Bookmark)', () => {
     expect(screen.getByText('47.2g')).toBeInTheDocument();
     expect(screen.getByText('4.9g')).toBeInTheDocument();
 
-    expect(container.querySelector('.media-list')).not.toBeNull();
+    const breakdownCard = container.querySelector('.fm-ing-breakdown-card');
+    expect(breakdownCard).not.toBeNull();
+    expect(container.querySelectorAll('.fm-ing-row')).toHaveLength(vienUcGa.ingredients.length);
     expect(screen.getByText('Ức gà phi lê (sống)')).toBeInTheDocument();
     expect(screen.getByText('150g')).toBeInTheDocument();
-    expect(screen.getByText(/~1,2 lòng bàn tay/)).toBeInTheDocument();
-    expect(screen.getByText(/173 kcal \/ P 34\.5g \/ C 0\.0g \/ F 2\.3g/)).toBeInTheDocument();
+    expect(screen.getByText('~1,2 lòng bàn tay')).toBeInTheDocument();
+    expect(screen.getByText('173 kcal')).toBeInTheDocument();
+    expect(screen.getByText('34.5g')).toBeInTheDocument();
+    expect(screen.getAllByText('2.3g').length).toBeGreaterThanOrEqual(1);
+    const firstRowZeroCarbs = container.querySelector('.fm-ing-row .fm-ing-macro-cell.is-carbs.is-zero');
+    expect(firstRowZeroCarbs).not.toBeNull();
+    expect(firstRowZeroCarbs).toHaveTextContent('0.0g');
+
+    // Cách chế biến nhanh: timeline 3 bước, chip thời gian, không có tip
+    const prepSteps = container.querySelectorAll('.fm-prep-step');
+    expect(prepSteps).toHaveLength(3);
+    const timeChips = container.querySelectorAll('.fm-prep-chip.is-time');
+    expect(timeChips.length).toBeGreaterThanOrEqual(1);
+    expect(Array.from(timeChips).map((c) => c.textContent)).toContain('5p');
+    const chip10p = Array.from(container.querySelectorAll('.fm-prep-chip')).find(
+      (c) => c.textContent === '10p/mặt',
+    );
+    expect(chip10p).not.toBeUndefined();
+    expect(chip10p!.classList.contains('fm-prep-chip')).toBe(true);
+    expect(container.querySelector('.fm-prep-tip')).toBeNull();
 
     const bookmarkLink = screen.getByRole('link', { name: /Xem video \/ công thức gốc/i });
     expect(bookmarkLink).toHaveAttribute('href', vienUcGa.videoUrl);
+
+    // Khử lặp nhãn định lượng khi portionNote trùng với đơn vị hiển thị ("5 quả")
+    const banhCanhTom = (defaultFoodDb as FoodItem[]).find(
+      (f) => f.id === 'food_bf_banh_canh_tom',
+    );
+    if (banhCanhTom) {
+      cleanup();
+      act(() => {
+        useAppStore.setState({
+          days: [
+            {
+              ...currentDays[0],
+              meals: [
+                {
+                  ...currentDays[0].meals[0],
+                  foodId: banhCanhTom.id,
+                  name: banhCanhTom.name,
+                  calories: banhCanhTom.baseCalories,
+                  proteinGrams: banhCanhTom.baseProtein,
+                  carbsGrams: banhCanhTom.baseCarbs,
+                  fatGrams: banhCanhTom.baseFat,
+                  prepNote: banhCanhTom.prepNote,
+                  ingredients: banhCanhTom.ingredients.map((ing) => ({
+                    ...ing,
+                    scaledAmount: ing.baseAmount,
+                    friendlyDisplay: `${ing.portionNote} (${ing.baseAmount}${ing.unit})`,
+                  })),
+                },
+                ...currentDays[0].meals.slice(1),
+              ],
+            },
+            ...currentDays.slice(1),
+          ],
+        });
+      });
+
+      render(
+        <F7App theme="ios">
+          <View>
+            <Page name="meal-detail">
+              <MealDetailPage dayIndex="0" mealIndex="0" />
+            </Page>
+          </View>
+        </F7App>,
+      );
+
+      expect(screen.getAllByText('5 quả')).toHaveLength(1);
+    }
 
     cleanup();
 
@@ -207,5 +275,61 @@ describe('MealDetailPage — Liên kết công thức (Bookmark)', () => {
     );
     expect(screen.queryByText(/Liên kết công thức/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Xem video \/ công thức gốc/i })).not.toBeInTheDocument();
+  });
+
+  it('món 1 bước chế biến có tip: không hiện số bước, tách tiền tố "Lưu ý" ra callout', () => {
+    useAppStore.getState().resetAllData();
+    const currentDays = useAppStore.getState().days;
+    const namBo = (defaultFoodDb as FoodItem[]).find(
+      (f) => f.id === 'food_bf_nam_bo_nuoc_tuong',
+    )!;
+    act(() => {
+      useAppStore.setState({
+        days: [
+          {
+            ...currentDays[0],
+            meals: [
+              {
+                ...currentDays[0].meals[0],
+                foodId: namBo.id,
+                name: namBo.name,
+                calories: namBo.baseCalories,
+                proteinGrams: namBo.baseProtein,
+                carbsGrams: namBo.baseCarbs,
+                fatGrams: namBo.baseFat,
+                prepNote: namBo.prepNote,
+                ingredients: namBo.ingredients.map((ing) => ({
+                  ...ing,
+                  scaledAmount: ing.baseAmount,
+                  friendlyDisplay: `${ing.portionNote} (${ing.baseAmount}${ing.unit})`,
+                })),
+              },
+              ...currentDays[0].meals.slice(1),
+            ],
+          },
+          ...currentDays.slice(1),
+        ],
+      });
+    });
+
+    const { container } = render(
+      <F7App theme="ios">
+        <View>
+          <Page name="meal-detail">
+            <MealDetailPage dayIndex="0" mealIndex="0" />
+          </Page>
+        </View>
+      </F7App>,
+    );
+
+    const steps = container.querySelectorAll('.fm-prep-step');
+    expect(steps).toHaveLength(1);
+    expect(container.querySelectorAll('.fm-prep-step-index')).toHaveLength(0);
+    expect(steps[0].textContent).toContain('hấp 15-20p');
+
+    const tip = container.querySelector('.fm-prep-tip');
+    expect(tip).not.toBeNull();
+    expect(tip!.textContent).toContain('Món gốc không kèm tinh bột');
+    expect(tip!.textContent).not.toContain('Lưu ý:');
   });
 });
