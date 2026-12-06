@@ -91,12 +91,29 @@ export const PWA_CACHE_CONSTANTS = {
 export const BACKUP_CONSTANTS = {
   APP_ID: 'mealpilot',
   VERSION: 1,
+  MIN_VERSION: 1,
   FILE_PREFIX: 'mealpilot-backup-',
   FILE_EXTENSION: '.json',
   MIME_TYPE: 'application/json',
   SHARE_TITLE: 'Bản sao lưu MealPilot',
   JSON_INDENT_SPACES: 2,
 } as const;
+
+export const BACKUP_ERROR_CODES = {
+  INVALID_JSON: 'INVALID_JSON',
+  INVALID_APP: 'INVALID_APP',
+  NEWER_VERSION: 'NEWER_VERSION',
+  INVALID_SCHEMA: 'INVALID_SCHEMA',
+} as const;
+
+export type BackupErrorCode = (typeof BACKUP_ERROR_CODES)[keyof typeof BACKUP_ERROR_CODES];
+
+export const BACKUP_ERROR_MESSAGES: Record<BackupErrorCode, string> = {
+  INVALID_JSON: 'Tệp không phải định dạng JSON hợp lệ',
+  INVALID_APP: 'Tệp không phải bản sao lưu của MealPilot',
+  NEWER_VERSION: 'Bản sao lưu từ phiên bản mới hơn',
+  INVALID_SCHEMA: 'Cấu trúc bản sao lưu không hợp lệ hoặc bị thiếu dữ liệu',
+};
 
 export const RECIPE_BOOKMARK_CONSTANTS = {
   ALLOWED_PROTOCOLS: ['https:', 'http:'] as readonly string[],

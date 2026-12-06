@@ -1,14 +1,26 @@
-import React, { useState } from 'react';
-import { Block, BlockTitle } from 'framework7-react';
+import React, { useRef, useState } from 'react';
+import { Block, BlockTitle, f7 } from 'framework7-react';
 import { motion } from 'motion/react';
 import { SubpageHeader, type SubpageRouterLike } from '../../components/layout/LazySubpage';
-import { DownloadFileIcon } from '../../components/ui';
+import { DownloadFileIcon, UploadFileIcon } from '../../components/ui';
 import { BACKUP_CONSTANTS } from '../../config/constants';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
 import { useBackupRestore } from './useBackupRestore';
 
 interface BackupRestorePageProps {
   f7router?: SubpageRouterLike;
+}
+
+function readBackupFileText(file: File): Promise<string> {
+  if (typeof file.text === 'function') {
+    return file.text();
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(reader.error ?? new Error('Không thể đọc tệp bản sao lưu'));
+    reader.readAsText(file);
+  });
 }
 
 function triggerBlobDownload(json: string, filename: string): void {
@@ -22,8 +34,11 @@ function triggerBlobDownload(json: string, filename: string): void {
 }
 
 export function BackupRestorePage({ f7router }: BackupRestorePageProps) {
-  const { createBackup, notifyBackupExported, notifyBackupError } = useBackupRestore();
+  const { createBackup, parseBackup, restoreBackup, notifyBackupExported, notifyBackupError } =
+    useBackupRestore();
   const [isExporting, setIsExporting] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleExportBackup = async () => {
     setIsExporting(true);
@@ -62,6 +77,46 @@ export function BackupRestorePage({ f7router }: BackupRestorePageProps) {
       );
     } finally {
       setIsExporting(false);
+    }
+  };
+
+  const handleRestoreFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    setIsRestoring(true);
+    try {
+      const rawText = await readBackupFileText(file);
+      const parsed = parseBackup(rawText);
+      if (!parsed.ok) {
+        notifyBackupError(parsed.message);
+        return;
+      }
+
+      f7.dialog
+        .create({
+          title: 'Xác nhận khôi phục',
+          text: 'Toàn bộ dữ liệu hiện tại sẽ được thay thế bằng nội dung từ bản sao lưu này. Bạn có chắc chắn muốn tiếp tục?',
+          buttons: [
+            { text: 'Hủy' },
+            {
+              text: 'Khôi phục',
+              strong: true,
+              onClick: () => {
+                restoreBackup(parsed.state);
+              },
+            },
+          ],
+        })
+        .open();
+    } catch (err) {
+      notifyBackupError(
+        `Không thể đọc bản sao lưu: ${err instanceof Error ? err.message : 'Lỗi không xác định'}`,
+      );
+    } finally {
+      input.value = '';
+      setIsRestoring(false);
     }
   };
 
@@ -109,6 +164,26 @@ export function BackupRestorePage({ f7router }: BackupRestorePageProps) {
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                 <DownloadFileIcon size={16} />
                 <span>{isExporting ? 'Đang tạo bản sao lưu...' : 'Xuất bản sao lưu'}</span>
+              </span>
+            </button>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              style={{ display: 'none' }}
+              onChange={(event) => void handleRestoreFileChange(event)}
+            />
+
+            <button
+              type="button"
+              className="button button-outline button-round button-large"
+              disabled={isRestoring}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                <UploadFileIcon size={16} />
+                <span>{isRestoring ? 'Đang đọc bản sao lưu...' : 'Khôi phục từ bản sao lưu'}</span>
               </span>
             </button>
           </Block>

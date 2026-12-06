@@ -264,6 +264,35 @@ export function createDefaultAppState(now: Date = new Date()): PersistedAppState
   };
 }
 
+const DEFAULT_IMAGE_BY_FOOD_ID = new Map(
+  (defaultFoodDb as Array<{ id: string; imageUrl?: string }>)
+    .filter((f) => Boolean(f.imageUrl))
+    .map((f) => [f.id, f.imageUrl as string]),
+);
+
+/**
+ * Xác thực dữ liệu thô theo `AppStateSchema` và chuẩn hóa đường dẫn ảnh món ăn.
+ */
+export function hydratePersistedAppState(rawInput: unknown): PersistedAppState | null {
+  const result = AppStateSchema.safeParse(rawInput);
+  if (!result.success) {
+    return null;
+  }
+  return {
+    ...result.data,
+    days: result.data.days.map((day) => ({
+      ...day,
+      meals: day.meals.map((meal) => ({
+        ...meal,
+        imageUrl: resolvePersistedMealImageUrl(
+          meal.imageUrl,
+          DEFAULT_IMAGE_BY_FOOD_ID.get(meal.foodId),
+        ),
+      })),
+    })),
+  };
+}
+
 export function loadAppState(adapter: StorageAdapter = browserStorageAdapter): PersistedAppState {
   const raw = adapter.getItem(STORAGE_KEYS.APP_STATE_V1);
   if (!raw) {
@@ -272,26 +301,12 @@ export function loadAppState(adapter: StorageAdapter = browserStorageAdapter): P
 
   try {
     const parsedJson = JSON.parse(raw);
-    const result = AppStateSchema.safeParse(parsedJson);
-    if (!result.success) {
+    const hydrated = hydratePersistedAppState(parsedJson);
+    if (!hydrated) {
       console.warn('[MealPilot] Invalid persisted schema, falling back to DEFAULT_APP_STATE');
       return createDefaultAppState();
     }
-    const imageByFoodId = new Map(
-      (defaultFoodDb as Array<{ id: string; imageUrl?: string }>)
-        .filter((f) => Boolean(f.imageUrl))
-        .map((f) => [f.id, f.imageUrl as string]),
-    );
-    return {
-      ...result.data,
-      days: result.data.days.map((day) => ({
-        ...day,
-        meals: day.meals.map((meal) => ({
-          ...meal,
-          imageUrl: resolvePersistedMealImageUrl(meal.imageUrl, imageByFoodId.get(meal.foodId)),
-        })),
-      })),
-    };
+    return hydrated;
   } catch (err) {
     console.warn('[MealPilot] Corrupt JSON in storage, falling back to DEFAULT_APP_STATE', err);
     return createDefaultAppState();

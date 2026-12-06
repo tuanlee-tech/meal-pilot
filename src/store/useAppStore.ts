@@ -6,6 +6,7 @@ import { generateWeeklyPlan, rerollSingleMeal, swapMealSlots } from '../core/mea
 import { checkProAccess, redeemProUnlock, rewardAdWatch, rewardReferral } from '../core/quota-engine';
 import {
   createDefaultAppState,
+  flushPendingAppState,
   loadAppState,
   scheduleSaveAppState,
   type BodyMetricEntry,
@@ -55,6 +56,7 @@ interface AppStore extends PersistedAppState {
   setGasUrl: (url: string) => void;
   setThemeMode: (mode: 'dark' | 'light') => void;
   setOsTheme: (os: 'ios' | 'material') => void;
+  restoreFromBackup: (nextState: PersistedAppState) => void;
   resetAllData: () => void;
 }
 
@@ -467,6 +469,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   setOsTheme: (os) => {
     persistAndSet(set, get, { osTheme: os });
+  },
+
+  restoreFromBackup: (nextState) => {
+    set({ ...nextState, customFoods: [] });
+    void scheduleSaveAppState(extractPersistedState(get()));
+    flushPendingAppState();
+    get().showToast('Đã khôi phục dữ liệu từ bản sao lưu!');
   },
 
   resetAllData: () => {

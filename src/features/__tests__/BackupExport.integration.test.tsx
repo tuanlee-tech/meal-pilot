@@ -5,6 +5,10 @@ import React from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import '../../f7-init';
 import { App } from '../../App';
+import { BACKUP_CONSTANTS, BACKUP_ERROR_MESSAGES } from '../../config/constants';
+import { createBackupPayload } from '../../core/backup';
+import { createDefaultAppState, loadAppState } from '../../storage/app-storage';
+import { useAppStore } from '../../store/useAppStore';
 import { installF7JsdomStubs } from '../../test/installF7JsdomStubs';
 
 beforeAll(() => {
@@ -111,5 +115,131 @@ describe('Sao lưu & Khôi phục — Xuất Bản sao lưu JSON', () => {
     });
 
     await screen.findByText(/Đã xuất bản sao lưu/i);
+  });
+});
+
+function createJsonFile(content: string, name = 'backup.json'): File {
+  const file = new File([content], name, { type: 'application/json' });
+  if (typeof file.text !== 'function') {
+    Object.defineProperty(file, 'text', {
+      value: () => Promise.resolve(content),
+      configurable: true,
+    });
+  }
+  return file;
+}
+
+describe('Sao lưu & Khôi phục — Khôi phục từ Bản sao lưu JSON', () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    window.localStorage?.clear?.();
+    useAppStore.getState().resetAllData();
+    useAppStore.getState().clearToast();
+  });
+
+  it('hiển thị hộp thoại xác nhận khi chọn file hợp lệ và giữ nguyên dữ liệu nếu bấm Hủy', async () => {
+    useAppStore.getState().setGasUrl('https://script.google.com/macros/s/existing-url/exec');
+    const restoredState = {
+      ...createDefaultAppState(),
+      gasUrl: 'https://script.google.com/macros/s/new-backup-url/exec',
+      themeMode: 'light' as const,
+    };
+    const payload = createBackupPayload(restoredState, '2026-12-06T09:00:00.000Z');
+
+    const { container } = render(<App />);
+    await openBackupRestoreSubpage(container);
+
+    const restoreBtn = await screen.findByRole('button', { name: /Khôi phục từ bản sao lưu/i });
+    expect(restoreBtn).toBeInTheDocument();
+
+    const fileInput = container.querySelector(
+      '.page[data-name="backup-restore"] input[type="file"]',
+    ) as HTMLInputElement | null;
+    expect(fileInput).not.toBeNull();
+
+    const file = createJsonFile(payload.json, payload.filename);
+    fireEvent.change(fileInput!, { target: { files: [file] } });
+
+    await screen.findByText('Xác nhận khôi phục');
+    const cancelBtn = await screen.findByText('Hủy');
+    fireEvent.click(cancelBtn);
+
+    expect(useAppStore.getState().gasUrl).toBe('https://script.google.com/macros/s/existing-url/exec');
+  });
+
+  it('ghi đè toàn bộ dữ liệu, lưu ngay xuống storage và hiện toast khi xác nhận Khôi phục', async () => {
+    useAppStore.getState().setGasUrl('https://script.google.com/macros/s/old-url/exec');
+    const targetState = {
+      ...createDefaultAppState(),
+      gasUrl: 'https://script.google.com/macros/s/restored-url/exec',
+      earlyBirdFreeMode: true,
+      customPrices: { ing_chicken_breast: 95 },
+    };
+    const payload = createBackupPayload(targetState, '2026-12-06T10:00:00.000Z');
+
+    const { container } = render(<App />);
+    await openBackupRestoreSubpage(container);
+
+    const fileInput = container.querySelector(
+      '.page[data-name="backup-restore"] input[type="file"]',
+    ) as HTMLInputElement;
+    const file = createJsonFile(payload.json, payload.filename);
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    await screen.findByText('Xác nhận khôi phục');
+    const dialogButtons = Array.from(document.querySelectorAll('.dialog-button'));
+    const confirmBtn = dialogButtons.find((btn) => btn.textContent?.trim() === 'Khôi phục');
+    expect(confirmBtn).toBeDefined();
+    fireEvent.click(confirmBtn!);
+
+    await screen.findByText(/Đã khôi phục dữ liệu từ bản sao lưu!/i);
+
+    expect(useAppStore.getState().gasUrl).toBe('https://script.google.com/macros/s/restored-url/exec');
+    expect(useAppStore.getState().earlyBirdFreeMode).toBe(true);
+    expect(useAppStore.getState().customPrices).toEqual({ ing_chicken_breast: 95 });
+
+    const persisted = loadAppState();
+    expect(persisted.gasUrl).toBe('https://script.google.com/macros/s/restored-url/exec');
+    expect(persisted.earlyBirdFreeMode).toBe(true);
+    expect(persisted.customPrices).toEqual({ ing_chicken_breast: 95 });
+  });
+
+  it('báo lỗi cụ thể và giữ nguyên dữ liệu khi chọn JSON hỏng, sai app hoặc phiên bản mới hơn', async () => {
+    useAppStore.getState().setGasUrl('https://script.google.com/macros/s/safe-url/exec');
+
+    const { container } = render(<App />);
+    await openBackupRestoreSubpage(container);
+
+    const fileInput = container.querySelector(
+      '.page[data-name="backup-restore"] input[type="file"]',
+    ) as HTMLInputElement;
+
+    // 1. Invalid JSON
+    fireEvent.change(fileInput, { target: { files: [createJsonFile('{broken', 'broken.json')] } });
+    await screen.findByText(BACKUP_ERROR_MESSAGES.INVALID_JSON);
+    expect(useAppStore.getState().gasUrl).toBe('https://script.google.com/macros/s/safe-url/exec');
+
+    // 2. Wrong app
+    const wrongApp = JSON.stringify({
+      app: 'not-mealpilot',
+      backupVersion: BACKUP_CONSTANTS.VERSION,
+      exportedAt: '2026-12-06T10:00:00.000Z',
+      state: createDefaultAppState(),
+    });
+    fireEvent.change(fileInput, { target: { files: [createJsonFile(wrongApp, 'other.json')] } });
+    await screen.findByText(BACKUP_ERROR_MESSAGES.INVALID_APP);
+    expect(useAppStore.getState().gasUrl).toBe('https://script.google.com/macros/s/safe-url/exec');
+
+    // 3. Newer version
+    const newerVersion = JSON.stringify({
+      app: BACKUP_CONSTANTS.APP_ID,
+      backupVersion: BACKUP_CONSTANTS.VERSION + 1,
+      exportedAt: '2026-12-06T10:00:00.000Z',
+      state: createDefaultAppState(),
+    });
+    fireEvent.change(fileInput, { target: { files: [createJsonFile(newerVersion, 'future.json')] } });
+    await screen.findByText('Bản sao lưu từ phiên bản mới hơn');
+    expect(useAppStore.getState().gasUrl).toBe('https://script.google.com/macros/s/safe-url/exec');
   });
 });
