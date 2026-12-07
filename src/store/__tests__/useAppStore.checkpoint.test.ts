@@ -30,7 +30,6 @@ describe('useAppStore baselineCheckpoint & weekly metabolic recalibration', () =
         goal: 'cut',
         targetWeightKg: 72,
       },
-      undefined,
       '2026-12-01',
     );
 
@@ -58,7 +57,6 @@ describe('useAppStore baselineCheckpoint & weekly metabolic recalibration', () =
         goal: 'cut',
         targetWeightKg: 70,
       },
-      undefined,
       '2026-12-05',
     );
 
@@ -91,7 +89,6 @@ describe('useAppStore baselineCheckpoint & weekly metabolic recalibration', () =
         goal: 'cut',
         targetWeightKg: 70,
       },
-      undefined,
       '2026-12-01',
     );
 
@@ -161,7 +158,6 @@ describe('useAppStore baselineCheckpoint & weekly metabolic recalibration', () =
         goal: 'cut',
         targetWeightKg: 70,
       },
-      undefined,
       '2026-12-01',
     );
     useAppStore.setState({

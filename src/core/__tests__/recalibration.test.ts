@@ -5,6 +5,7 @@ import {
   computeMetabolicRecalibration,
   createDefaultMetabolicAdjustment,
   evaluateRecalibrationEligibility,
+  formatCalorieDelta,
 } from '../recalibration';
 
 const BASE_PROFILE: BodyProfileInput = {
@@ -131,6 +132,33 @@ describe('recalibration eligibility (7-day cycle & >= 3 weigh-ins)', () => {
     expect(res.daysRemaining).toBe(5);
     expect(res.weighInsCount).toBe(1);
     expect(res.weighInsRemaining).toBe(2);
+  });
+
+  it('gộp nhiều bản ghi cân trùng trong cùng một ngày thành 1 lần cân duy nhất (lấy bản ghi mới nhất trong ngày)', () => {
+    const res = evaluateRecalibrationEligibility({
+      baselineCheckpoint: BASE_CHECKPOINT,
+      metabolicAdjustment: createDefaultMetabolicAdjustment(),
+      metrics: [
+        { date: '2026-12-08', weightKg: 79.6, bodyFatPct: 25.0 },
+        { date: '2026-12-08', weightKg: 79.4, bodyFatPct: 24.8 },
+        { date: '2026-12-08', weightKg: 79.2, bodyFatPct: 24.6 },
+      ],
+      currentDate: '2026-12-08',
+    });
+
+    expect(res.eligible).toBe(false);
+    expect(res.reason).toBe('LOCKED');
+    expect(res.weighInsCount).toBe(1);
+    expect(res.weighInsRemaining).toBe(2);
+    expect(res.rollingAvgWeightKg).toBe(79.2);
+    expect(res.rollingAvgBodyFatPct).toBe(24.6);
+  });
+
+  it('formatCalorieDelta định dạng nhất quán dấu cộng/trừ và trạng thái giữ nguyên calo', () => {
+    expect(formatCalorieDelta(150)).toBe('+150 kcal');
+    expect(formatCalorieDelta(-200)).toBe('-200 kcal');
+    expect(formatCalorieDelta(0)).toBe('giữ nguyên calo');
+    expect(formatCalorieDelta(0, 'Giữ nguyên calo')).toBe('Giữ nguyên calo');
   });
 });
 

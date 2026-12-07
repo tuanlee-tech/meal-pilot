@@ -55,7 +55,6 @@ function DashboardTabContent({
   onGoToMealPlan: () => void;
 }) {
   const {
-    startWeightKg,
     checkpointWeightKg,
     currentWeightKg,
     isSampleProfile,
@@ -500,7 +499,6 @@ function DashboardTabContent({
         opened={profileSheetOpen}
         onClose={() => setProfileSheetOpen(false)}
         profile={profile}
-        startWeightKg={startWeightKg}
         baselineCheckpoint={baselineCheckpoint}
         metabolicAdjustment={metabolicAdjustment}
         recalibrationEligibility={recalibrationEligibility}

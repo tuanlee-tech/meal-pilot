@@ -110,6 +110,61 @@ describe('app-storage (Zod Schema Versioning)', () => {
     });
   });
 
+  it('tự động khôi phục Mốc khởi điểm từ startWeightKg cho dữ liệu người dùng thật phiên bản cũ thiếu baselineCheckpoint', () => {
+    const adapter = createMemoryAdapter();
+    const state = createDefaultAppState(new Date('2026-11-20T08:00:00.000Z'));
+    const legacyActiveUserRaw: Record<string, unknown> = {
+      ...state,
+      startWeightKg: 82,
+      profile: {
+        ...state.profile,
+        weightKg: 78.5,
+        bodyFatPct: 24.5,
+        dailySteps: 8500,
+        targetWeightKg: 70,
+      },
+      metrics: [
+        {
+          id: 10,
+          date: '2026-11-20',
+          weightKg: 82,
+          waistCm: 96,
+          bodyFatPct: 26,
+          sleepHours: 7.5,
+          energyScore: 8,
+          waterLiters: 2.5,
+          note: 'Bắt đầu giảm mỡ',
+        },
+        {
+          id: 11,
+          date: '2026-12-01',
+          weightKg: 78.5,
+          waistCm: 93,
+          bodyFatPct: 24.5,
+          sleepHours: 7.5,
+          energyScore: 8,
+          waterLiters: 2.5,
+          note: 'Tuần 2',
+        },
+      ],
+    };
+    delete legacyActiveUserRaw.baselineCheckpoint;
+    delete legacyActiveUserRaw.metabolicAdjustment;
+    adapter.setItem(STORAGE_KEYS.APP_STATE_V1, JSON.stringify(legacyActiveUserRaw));
+
+    const loaded = loadAppState(adapter);
+    expect(loaded.baselineCheckpoint).toEqual({
+      weightKg: 82,
+      bodyFatPct: 26,
+      capturedAt: '2026-11-20',
+      targetWeightKg: 70,
+    });
+    expect(loaded.profile.weightKg).toBe(82);
+    expect(loaded.profile.bodyFatPct).toBe(26);
+    expect(loaded.metabolicAdjustment.referenceWeightKg).toBe(78.5);
+    expect(loaded.metabolicAdjustment.referenceBodyFatPct).toBe(24.5);
+  });
+
   it('lưu và đọc round-trip baselineCheckpoint và metabolicAdjustment', () => {
     const adapter = createMemoryAdapter();
     const state = {

@@ -91,7 +91,7 @@
 /* ==================== EDITORIAL ASYMMETRIC BENTO (TAB 1) ==================== */
 .fm-bento-hero-grid {
   display: grid;
-  grid-template-columns: 1.42fr 1fr;
+  grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
   gap: 10px;
   margin: 10px 16px;
   align-items: stretch;
@@ -232,7 +232,7 @@
 /* Middle Reversed Asymmetric Bento (44% / 56%) */
 .fm-bento-mid-grid {
   display: grid;
-  grid-template-columns: 0.82fr 1.05fr;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.05fr);
   gap: 10px;
   margin: 10px 16px;
   align-items: stretch;

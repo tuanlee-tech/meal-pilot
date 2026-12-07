@@ -1,6 +1,11 @@
 import { get as idbGet, set as idbSet } from 'idb-keyval';
 import { z } from 'zod';
-import { CUSTOM_FOOD_CONSTANTS, PERSISTENCE_CONSTANTS, STORAGE_KEYS } from '../config/constants';
+import {
+  CUSTOM_FOOD_CONSTANTS,
+  NUTRITION_CONSTANTS,
+  PERSISTENCE_CONSTANTS,
+  STORAGE_KEYS,
+} from '../config/constants';
 import { ENV } from '../config/env';
 import { calculateNutritionPlan } from '../core/calculator';
 import { resolvePersistedMealImageUrl } from '../core/meal-image';
@@ -196,9 +201,19 @@ export const AppStateSchema = z.object({
     createDefaultMetabolicAdjustment(),
   ),
   profile: z.object({
-    sex: z.enum(['male', 'female']).optional().default('male'),
-    ageYears: z.number().min(14).max(90).optional().default(28),
-    heightCm: z.number().min(120).max(230).optional().default(172),
+    sex: z.enum(['male', 'female']).optional().default(NUTRITION_CONSTANTS.DEFAULT_SEX),
+    ageYears: z
+      .number()
+      .min(NUTRITION_CONSTANTS.MIN_AGE_YEARS)
+      .max(NUTRITION_CONSTANTS.MAX_AGE_YEARS)
+      .optional()
+      .default(NUTRITION_CONSTANTS.DEFAULT_AGE_YEARS),
+    heightCm: z
+      .number()
+      .min(NUTRITION_CONSTANTS.MIN_HEIGHT_CM)
+      .max(NUTRITION_CONSTANTS.MAX_HEIGHT_CM)
+      .optional()
+      .default(NUTRITION_CONSTANTS.DEFAULT_HEIGHT_CM),
     weightKg: z.number().positive(),
     bodyFatPct: z.number(),
     dailySteps: z.number().nonnegative(),
@@ -285,17 +300,45 @@ const browserStorageAdapter: StorageAdapter = {
   },
 };
 
+export function isUntouchedSampleMetric(metrics: readonly BodyMetricEntry[]): boolean {
+  return (
+    metrics.length === 1 &&
+    metrics[0].id === NUTRITION_CONSTANTS.SAMPLE_METRIC_ID &&
+    metrics[0].note.startsWith(NUTRITION_CONSTANTS.SAMPLE_METRIC_NOTE_PREFIX)
+  );
+}
+
+function isLegacyDefaultSampleState(state: PersistedAppState): boolean {
+  const { profile, startWeightKg, metrics } = state;
+  return (
+    startWeightKg === NUTRITION_CONSTANTS.DEFAULT_START_WEIGHT_KG &&
+    (profile.sex ?? NUTRITION_CONSTANTS.DEFAULT_SEX) === NUTRITION_CONSTANTS.DEFAULT_SEX &&
+    (profile.ageYears ?? NUTRITION_CONSTANTS.DEFAULT_AGE_YEARS) ===
+      NUTRITION_CONSTANTS.DEFAULT_AGE_YEARS &&
+    (profile.heightCm ?? NUTRITION_CONSTANTS.DEFAULT_HEIGHT_CM) ===
+      NUTRITION_CONSTANTS.DEFAULT_HEIGHT_CM &&
+    profile.weightKg === NUTRITION_CONSTANTS.DEFAULT_START_WEIGHT_KG &&
+    profile.bodyFatPct === NUTRITION_CONSTANTS.DEFAULT_BODY_FAT_PCT &&
+    profile.dailySteps === NUTRITION_CONSTANTS.DEFAULT_DAILY_STEPS &&
+    profile.workoutsPerWeek === NUTRITION_CONSTANTS.DEFAULT_WORKOUTS_PER_WEEK &&
+    profile.goal === 'cut' &&
+    (profile.targetWeightKg ?? NUTRITION_CONSTANTS.DEFAULT_TARGET_WEIGHT_KG) ===
+      NUTRITION_CONSTANTS.DEFAULT_TARGET_WEIGHT_KG &&
+    isUntouchedSampleMetric(metrics)
+  );
+}
+
 export function createDefaultAppState(now: Date = new Date()): PersistedAppState {
   const defaultProfile: BodyProfileInput = {
-    sex: 'male',
-    ageYears: 28,
-    heightCm: 172,
-    weightKg: 79,
-    bodyFatPct: 29.5,
-    dailySteps: 7000,
-    workoutsPerWeek: 3,
+    sex: NUTRITION_CONSTANTS.DEFAULT_SEX,
+    ageYears: NUTRITION_CONSTANTS.DEFAULT_AGE_YEARS,
+    heightCm: NUTRITION_CONSTANTS.DEFAULT_HEIGHT_CM,
+    weightKg: NUTRITION_CONSTANTS.DEFAULT_START_WEIGHT_KG,
+    bodyFatPct: NUTRITION_CONSTANTS.DEFAULT_BODY_FAT_PCT,
+    dailySteps: NUTRITION_CONSTANTS.DEFAULT_DAILY_STEPS,
+    workoutsPerWeek: NUTRITION_CONSTANTS.DEFAULT_WORKOUTS_PER_WEEK,
     goal: 'cut',
-    targetWeightKg: 65,
+    targetWeightKg: NUTRITION_CONSTANTS.DEFAULT_TARGET_WEIGHT_KG,
   };
   const plan = calculateNutritionPlan(defaultProfile);
   const generated = generateWeeklyPlan({
@@ -308,21 +351,21 @@ export function createDefaultAppState(now: Date = new Date()): PersistedAppState
   const nowIso = now.toISOString();
   return {
     schemaVersion: STORAGE_KEYS.SCHEMA_VERSION,
-    startWeightKg: 79,
+    startWeightKg: NUTRITION_CONSTANTS.DEFAULT_START_WEIGHT_KG,
     baselineCheckpoint: null,
     metabolicAdjustment: createDefaultMetabolicAdjustment(),
     profile: defaultProfile,
     metrics: [
       {
-        id: 1,
+        id: NUTRITION_CONSTANTS.SAMPLE_METRIC_ID,
         date: nowIso.slice(0, 10),
-        weightKg: 79.0,
+        weightKg: NUTRITION_CONSTANTS.DEFAULT_START_WEIGHT_KG,
         waistCm: 98.5,
-        bodyFatPct: 29.5,
+        bodyFatPct: NUTRITION_CONSTANTS.DEFAULT_BODY_FAT_PCT,
         sleepHours: 7.5,
         energyScore: 8,
         waterLiters: 2.5,
-        note: 'Ngày 1 khởi động: Tự động tính khẩu phần + 7.000 bước',
+        note: `${NUTRITION_CONSTANTS.SAMPLE_METRIC_NOTE_PREFIX}: Tự động tính khẩu phần + 7.000 bước`,
       },
     ],
     cookingStyle: 'all',
@@ -366,8 +409,63 @@ export function hydratePersistedAppState(rawInput: unknown): PersistedAppState |
   if (!result.success) {
     return null;
   }
+
+  const rawObject =
+    typeof rawInput === 'object' && rawInput !== null
+      ? (rawInput as Record<string, unknown>)
+      : null;
+  const omittedBaselineCheckpoint = rawObject !== null && rawObject.baselineCheckpoint === undefined;
+
+  let baselineCheckpoint = result.data.baselineCheckpoint;
+  let profile = result.data.profile;
+  let metabolicAdjustment = result.data.metabolicAdjustment;
+
+  if (
+    omittedBaselineCheckpoint &&
+    baselineCheckpoint === null &&
+    !isLegacyDefaultSampleState(result.data)
+  ) {
+    const sortedMetrics = [...result.data.metrics].sort(
+      (a, b) => a.date.localeCompare(b.date) || a.id - b.id,
+    );
+    const earliestMetric = sortedMetrics[0];
+    const baselineBodyFatPct = Math.max(
+      0,
+      earliestMetric?.bodyFatPct ?? result.data.profile.bodyFatPct,
+    );
+    const capturedAt = (earliestMetric?.date ?? result.data.wallet.trialStartedAt).slice(0, 10);
+
+    baselineCheckpoint = {
+      weightKg: result.data.startWeightKg,
+      bodyFatPct: baselineBodyFatPct,
+      capturedAt,
+      targetWeightKg:
+        result.data.profile.targetWeightKg ?? NUTRITION_CONSTANTS.DEFAULT_TARGET_WEIGHT_KG,
+    };
+
+    const hadLegacyWeightDrift =
+      result.data.profile.weightKg !== baselineCheckpoint.weightKg ||
+      result.data.profile.bodyFatPct !== baselineCheckpoint.bodyFatPct;
+    if (hadLegacyWeightDrift && metabolicAdjustment.referenceWeightKg === null) {
+      metabolicAdjustment = {
+        ...metabolicAdjustment,
+        referenceWeightKg: result.data.profile.weightKg,
+        referenceBodyFatPct: Math.max(0, result.data.profile.bodyFatPct),
+      };
+    }
+
+    profile = {
+      ...result.data.profile,
+      weightKg: baselineCheckpoint.weightKg,
+      bodyFatPct: baselineCheckpoint.bodyFatPct,
+    };
+  }
+
   return {
     ...result.data,
+    baselineCheckpoint,
+    profile,
+    metabolicAdjustment,
     days: result.data.days.map((day) => ({
       ...day,
       meals: day.meals.map((meal) => ({

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React from 'react';
 import {
   Block,
   BlockTitle,
@@ -12,8 +12,7 @@ import {
   Stepper,
 } from 'framework7-react';
 import { CloseXIcon, LockGlyphIcon, SegmentedTabs } from '../../components/ui';
-import { NUTRITION_CONSTANTS } from '../../config/constants';
-import { calculateNutritionPlan } from '../../core/calculator';
+import { NUTRITION_CONSTANTS, RECALIBRATION_CONSTANTS } from '../../config/constants';
 import type {
   BaselineCheckpoint,
   BiologicalSex,
@@ -23,17 +22,17 @@ import type {
   RecalibrationComputationResult,
   RecalibrationEligibility,
 } from '../../types/domain';
+import { useProfileForm } from './useProfileForm';
 
 interface ProfileSheetModalProps {
   opened: boolean;
   onClose: () => void;
   profile: BodyProfileInput;
-  startWeightKg: number;
   baselineCheckpoint: BaselineCheckpoint | null;
   metabolicAdjustment: MetabolicAdjustment;
   recalibrationEligibility: RecalibrationEligibility;
   recalibrationPreview: RecalibrationComputationResult | null;
-  onSave: (nextProfile: BodyProfileInput, startWeightKg: number) => void;
+  onSave: (nextProfile: BodyProfileInput) => void;
   onRecalibrate: () => void;
   onResetCheckpoint: () => void;
 }
@@ -53,7 +52,6 @@ export function ProfileSheetModal({
   opened,
   onClose,
   profile,
-  startWeightKg,
   baselineCheckpoint,
   metabolicAdjustment,
   recalibrationEligibility,
@@ -62,71 +60,40 @@ export function ProfileSheetModal({
   onRecalibrate,
   onResetCheckpoint,
 }: ProfileSheetModalProps) {
-  const [sex, setSex] = useState<BiologicalSex>(profile.sex ?? NUTRITION_CONSTANTS.DEFAULT_SEX);
-  const [ageYears, setAgeYears] = useState(
-    String(profile.ageYears ?? NUTRITION_CONSTANTS.DEFAULT_AGE_YEARS),
-  );
-  const [heightCm, setHeightCm] = useState(
-    String(profile.heightCm ?? NUTRITION_CONSTANTS.DEFAULT_HEIGHT_CM),
-  );
-  const [weightKg, setWeightKg] = useState(String(profile.weightKg));
-  const [targetWeightKg, setTargetWeightKg] = useState(String(profile.targetWeightKg ?? 65));
-  const [bodyFatPct, setBodyFatPct] = useState(String(profile.bodyFatPct || ''));
-  const [dailySteps, setDailySteps] = useState(String(profile.dailySteps));
-  const [workoutsPerWeek, setWorkoutsPerWeek] = useState(profile.workoutsPerWeek);
-  const [goal, setGoal] = useState<GoalType>(profile.goal);
-
-  useEffect(() => {
-    if (opened || baselineCheckpoint === null) {
-      setSex(profile.sex ?? NUTRITION_CONSTANTS.DEFAULT_SEX);
-      setAgeYears(String(profile.ageYears ?? NUTRITION_CONSTANTS.DEFAULT_AGE_YEARS));
-      setHeightCm(String(profile.heightCm ?? NUTRITION_CONSTANTS.DEFAULT_HEIGHT_CM));
-      setWeightKg(String(baselineCheckpoint ? baselineCheckpoint.weightKg : profile.weightKg));
-      setTargetWeightKg(String(profile.targetWeightKg ?? 65));
-      const sourceBf = baselineCheckpoint ? baselineCheckpoint.bodyFatPct : profile.bodyFatPct;
-      setBodyFatPct(sourceBf > 0 ? String(sourceBf) : '');
-      setDailySteps(String(profile.dailySteps));
-      setWorkoutsPerWeek(profile.workoutsPerWeek);
-      setGoal(profile.goal);
-    }
-  }, [opened, profile, baselineCheckpoint]);
-
-  const parsedBodyFat = baselineCheckpoint
-    ? baselineCheckpoint.bodyFatPct
-    : Math.max(0, Number(bodyFatPct) || 0);
-  const effectiveWeightKg = baselineCheckpoint
-    ? baselineCheckpoint.weightKg
-    : Number(weightKg) || profile.weightKg;
-
-  const previewPlan = useMemo(
-    () =>
-      calculateNutritionPlan(
-        {
-          sex,
-          ageYears: Number(ageYears) || NUTRITION_CONSTANTS.DEFAULT_AGE_YEARS,
-          heightCm: Number(heightCm) || NUTRITION_CONSTANTS.DEFAULT_HEIGHT_CM,
-          weightKg: effectiveWeightKg,
-          bodyFatPct: parsedBodyFat,
-          dailySteps: Number(dailySteps) || 0,
-          workoutsPerWeek,
-          goal,
-          targetWeightKg: Number(targetWeightKg) || 65,
-        },
-        metabolicAdjustment,
-      ),
-    [
-      sex,
-      ageYears,
-      heightCm,
-      effectiveWeightKg,
-      parsedBodyFat,
-      dailySteps,
-      workoutsPerWeek,
-      goal,
-      targetWeightKg,
-      metabolicAdjustment,
-    ],
-  );
+  const {
+    sex,
+    setSex,
+    ageYears,
+    setAgeYears,
+    heightCm,
+    setHeightCm,
+    weightKg,
+    setWeightKg,
+    targetWeightKg,
+    setTargetWeightKg,
+    bodyFatPct,
+    setBodyFatPct,
+    dailySteps,
+    setDailySteps,
+    workoutsPerWeek,
+    setWorkoutsPerWeek,
+    goal,
+    setGoal,
+    previewPlan,
+    isCheckpointLocked,
+    isAtCalorieFloor,
+    deltaBadge,
+    rateText,
+    projectedStepText,
+    submitProfile,
+  } = useProfileForm({
+    opened,
+    profile,
+    baselineCheckpoint,
+    metabolicAdjustment,
+    recalibrationPreview,
+    onSave,
+  });
 
   const handleClose = () => {
     try {
@@ -138,20 +105,7 @@ export function ProfileSheetModal({
   };
 
   const handleSave = () => {
-    onSave(
-      {
-        sex,
-        ageYears: Math.min(90, Math.max(14, Number(ageYears) || NUTRITION_CONSTANTS.DEFAULT_AGE_YEARS)),
-        heightCm: Math.min(230, Math.max(120, Number(heightCm) || NUTRITION_CONSTANTS.DEFAULT_HEIGHT_CM)),
-        weightKg: effectiveWeightKg,
-        bodyFatPct: parsedBodyFat,
-        dailySteps: Math.max(0, Number(dailySteps) || 0),
-        workoutsPerWeek,
-        goal,
-        targetWeightKg: Number(targetWeightKg) || 65,
-      },
-      baselineCheckpoint ? baselineCheckpoint.weightKg : startWeightKg,
-    );
+    submitProfile();
     handleClose();
   };
 
@@ -174,28 +128,6 @@ export function ProfileSheetModal({
       .open();
   };
 
-  const isCheckpointLocked = baselineCheckpoint !== null;
-  const deltaBadge =
-    metabolicAdjustment.deltaCalories > 0
-      ? `+${metabolicAdjustment.deltaCalories} kcal hiệu chỉnh`
-      : metabolicAdjustment.deltaCalories < 0
-        ? `${metabolicAdjustment.deltaCalories} kcal hiệu chỉnh`
-        : null;
-
-  const rateText =
-    recalibrationPreview !== null
-      ? `${recalibrationPreview.weeklyRatePct > 0 ? '+' : ''}${recalibrationPreview.weeklyRatePct}%/tuần`
-      : '';
-
-  const projectedStepText =
-    recalibrationPreview !== null
-      ? recalibrationPreview.stepCalories > 0
-        ? `+${recalibrationPreview.stepCalories} kcal`
-        : recalibrationPreview.stepCalories < 0
-          ? `${recalibrationPreview.stepCalories} kcal`
-          : 'Giữ nguyên calo'
-      : '';
-
   return (
     <Sheet
       className="fm-profile-sheet"
@@ -213,7 +145,7 @@ export function ProfileSheetModal({
         </button>
       </div>
 
-      <PageContent style={{ paddingTop: 0, paddingBottom: '28px' }}>
+      <PageContent style={{ paddingTop: 0, paddingBottom: 'calc(28px + var(--f7-safe-area-bottom, 0px))' }}>
         <div className="fm-profile-preview-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontWeight: 600, fontSize: '14px' }}>
             <span>Khẩu phần đề xuất</span>
@@ -235,7 +167,7 @@ export function ProfileSheetModal({
               Đang áp dụng: {deltaBadge}
             </div>
           )}
-          {previewPlan.targetCalories === NUTRITION_CONSTANTS.MIN_SAFE_CALORIES && (
+          {isAtCalorieFloor && (
             <div style={{ marginTop: '4px', fontSize: '12px', fontWeight: 600, color: '#f79009' }}>
               Đã khóa sàn an toàn {NUTRITION_CONSTANTS.MIN_SAFE_CALORIES} kcal/ngày
             </div>
@@ -243,7 +175,7 @@ export function ProfileSheetModal({
         </div>
 
         {/* KHỐI MỐC KHỞI ĐIỂM BẤT BIẾN */}
-        {isCheckpointLocked ? (
+        {baselineCheckpoint ? (
           <section className="fm-checkpoint-card" aria-label="Checkpoint gốc">
             <div className="fm-checkpoint-head">
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '13px' }}>
@@ -306,16 +238,16 @@ export function ProfileSheetModal({
           <ListInput
             label="Tuổi (năm)"
             type="number"
-            min="14"
-            max="90"
+            min={String(NUTRITION_CONSTANTS.MIN_AGE_YEARS)}
+            max={String(NUTRITION_CONSTANTS.MAX_AGE_YEARS)}
             value={ageYears}
             onInput={(e) => setAgeYears((e.target as HTMLInputElement).value)}
           />
           <ListInput
             label="Chiều cao (cm)"
             type="number"
-            min="120"
-            max="230"
+            min={String(NUTRITION_CONSTANTS.MIN_HEIGHT_CM)}
+            max={String(NUTRITION_CONSTANTS.MAX_HEIGHT_CM)}
             value={heightCm}
             onInput={(e) => setHeightCm((e.target as HTMLInputElement).value)}
           />
@@ -357,7 +289,7 @@ export function ProfileSheetModal({
               slot="after"
               value={workoutsPerWeek}
               min={0}
-              max={7}
+              max={NUTRITION_CONSTANTS.MAX_WORKOUTS_PER_WEEK}
               round
               onStepperChange={(val) => setWorkoutsPerWeek(Number(val))}
             />
@@ -410,13 +342,13 @@ export function ProfileSheetModal({
                   <>
                     <div>
                       {recalibrationEligibility.daysRemaining > 0
-                        ? `Còn thiếu ${recalibrationEligibility.daysRemaining} ngày để đủ chu kỳ 7 ngày (đã qua ${recalibrationEligibility.daysElapsed} ngày).`
-                        : 'Đã đủ chu kỳ 7 ngày.'}
+                        ? `Còn thiếu ${recalibrationEligibility.daysRemaining} ngày để đủ chu kỳ ${RECALIBRATION_CONSTANTS.MIN_CYCLE_DAYS} ngày (đã qua ${recalibrationEligibility.daysElapsed} ngày).`
+                        : `Đã đủ chu kỳ ${RECALIBRATION_CONSTANTS.MIN_CYCLE_DAYS} ngày.`}
                     </div>
                     <div style={{ marginTop: '3px' }}>
                       {recalibrationEligibility.weighInsRemaining > 0
-                        ? `Còn thiếu ${recalibrationEligibility.weighInsRemaining} lần cân (${recalibrationEligibility.weighInsCount}/3 lần trong 7 ngày gần nhất).`
-                        : `Đã đủ ${recalibrationEligibility.weighInsCount}/3 lần cân trong 7 ngày gần nhất.`}
+                        ? `Còn thiếu ${recalibrationEligibility.weighInsRemaining} lần cân (${recalibrationEligibility.weighInsCount}/${RECALIBRATION_CONSTANTS.MIN_WEIGH_INS_IN_WINDOW} lần trong ${RECALIBRATION_CONSTANTS.ROLLING_WINDOW_DAYS} ngày gần nhất).`
+                        : `Đã đủ ${recalibrationEligibility.weighInsCount}/${RECALIBRATION_CONSTANTS.MIN_WEIGH_INS_IN_WINDOW} lần cân trong ${RECALIBRATION_CONSTANTS.ROLLING_WINDOW_DAYS} ngày gần nhất.`}
                     </div>
                   </>
                 )}

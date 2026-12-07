@@ -169,4 +169,53 @@ describe('parseBackupPayload', () => {
       });
     }
   });
+
+  it('bảo toàn Mốc khởi điểm gốc từ startWeightKg khi khôi phục Bản sao lưu cũ của người dùng đã có lịch sử thật', () => {
+    const base = createDefaultAppState(new Date('2026-11-15T08:00:00.000Z'));
+    const legacyUserState: Record<string, unknown> = {
+      ...base,
+      startWeightKg: 75,
+      profile: {
+        ...base.profile,
+        sex: 'female',
+        weightKg: 72.4,
+        bodyFatPct: 27,
+        targetWeightKg: 62,
+      },
+      metrics: [
+        {
+          id: 100,
+          date: '2026-11-15',
+          weightKg: 75,
+          waistCm: 84,
+          bodyFatPct: 29,
+          sleepHours: 8,
+          energyScore: 8,
+          waterLiters: 2.2,
+          note: 'Mốc đầu',
+        },
+      ],
+    };
+    delete legacyUserState.baselineCheckpoint;
+    delete legacyUserState.metabolicAdjustment;
+
+    const legacyBackup = JSON.stringify({
+      app: BACKUP_CONSTANTS.APP_ID,
+      backupVersion: BACKUP_CONSTANTS.VERSION,
+      exportedAt: '2026-12-01T08:00:00.000Z',
+      state: legacyUserState,
+    });
+
+    const result = parseBackupPayload(legacyBackup);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.state.baselineCheckpoint).toEqual({
+        weightKg: 75,
+        bodyFatPct: 29,
+        capturedAt: '2026-11-15',
+        targetWeightKg: 62,
+      });
+      expect(result.state.startWeightKg).toBe(75);
+    }
+  });
 });

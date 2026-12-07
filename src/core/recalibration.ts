@@ -52,6 +52,15 @@ export function createDefaultMetabolicAdjustment(): MetabolicAdjustment {
 }
 
 /**
+ * Định dạng độ lệch calo có dấu (`+150 kcal`, `-200 kcal`, hoặc nhãn giữ nguyên khi `0`).
+ */
+export function formatCalorieDelta(kcal: number, zeroLabel = 'giữ nguyên calo'): string {
+  if (kcal > 0) return `+${kcal} kcal`;
+  if (kcal < 0) return `${kcal} kcal`;
+  return zeroLabel;
+}
+
+/**
  * Trả về ngày hiện tại theo múi giờ cục bộ ở định dạng `YYYY-MM-DD`.
  */
 export function getLocalIsoDate(now: Date = new Date()): string {
@@ -101,10 +110,16 @@ export function evaluateRecalibrationEligibility(params: {
     anchorMs + MS_PER_DAY,
   );
 
-  const recentMetrics = metrics.filter((sample) => {
+  const latestSampleByDayMs = new Map<number, RecalibrationMetricSample>();
+  for (const sample of metrics) {
     const sampleMs = parseCalendarDayUtcMs(sample.date);
-    return sampleMs !== null && sampleMs >= windowStartMs && sampleMs <= currentMs;
-  });
+    if (sampleMs !== null && sampleMs >= windowStartMs && sampleMs <= currentMs) {
+      latestSampleByDayMs.set(sampleMs, sample);
+    }
+  }
+  const recentMetrics = Array.from(latestSampleByDayMs.entries())
+    .sort(([dayA], [dayB]) => dayA - dayB)
+    .map(([, sample]) => sample);
 
   const weighInsCount = recentMetrics.length;
   const weighInsRemaining = Math.max(

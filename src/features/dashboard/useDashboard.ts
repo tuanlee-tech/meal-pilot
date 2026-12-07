@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { NUTRITION_CONSTANTS } from '../../config/constants';
 import { calculateNutritionPlan, calculateWeightMilestones } from '../../core/calculator';
 import {
   computeMetabolicRecalibration,
@@ -34,7 +35,10 @@ export function useDashboard({ isActive = true }: { isActive?: boolean } = {}) {
     [profile, metabolicAdjustment],
   );
   const checkpointWeightKg = baselineCheckpoint?.weightKg ?? startWeightKg;
-  const targetWeightKg = profile.targetWeightKg ?? baselineCheckpoint?.targetWeightKg ?? 65;
+  const targetWeightKg =
+    profile.targetWeightKg ??
+    baselineCheckpoint?.targetWeightKg ??
+    NUTRITION_CONSTANTS.DEFAULT_TARGET_WEIGHT_KG;
 
   const latestMetric = metrics[metrics.length - 1];
   const currentWeightKg = latestMetric?.weightKg ?? checkpointWeightKg;

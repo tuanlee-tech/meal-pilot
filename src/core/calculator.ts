@@ -76,8 +76,16 @@ function computeBodyComposition(
 
 function computeBaseEnergyMetrics(profile: BodyProfileInput) {
   const sex = profile.sex ?? NUTRITION_CONSTANTS.DEFAULT_SEX;
-  const ageYears = clamp(profile.ageYears ?? NUTRITION_CONSTANTS.DEFAULT_AGE_YEARS, 14, 90);
-  const heightCm = clamp(profile.heightCm ?? NUTRITION_CONSTANTS.DEFAULT_HEIGHT_CM, 120, 230);
+  const ageYears = clamp(
+    profile.ageYears ?? NUTRITION_CONSTANTS.DEFAULT_AGE_YEARS,
+    NUTRITION_CONSTANTS.MIN_AGE_YEARS,
+    NUTRITION_CONSTANTS.MAX_AGE_YEARS,
+  );
+  const heightCm = clamp(
+    profile.heightCm ?? NUTRITION_CONSTANTS.DEFAULT_HEIGHT_CM,
+    NUTRITION_CONSTANTS.MIN_HEIGHT_CM,
+    NUTRITION_CONSTANTS.MAX_HEIGHT_CM,
+  );
 
   const baseComposition = computeBodyComposition(
     profile.weightKg,

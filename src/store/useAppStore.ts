@@ -1,6 +1,6 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
-import { ERROR_CODES } from '../config/constants';
+import { ERROR_CODES, NUTRITION_CONSTANTS } from '../config/constants';
 import { calculateNutritionPlan } from '../core/calculator';
 import { mergeFoodPool, validateCustomFoodInput, type CustomFoodDraft } from '../core/custom-food';
 import { generateWeeklyPlan, rerollSingleMeal, swapMealSlots } from '../core/meal-matcher';
@@ -9,12 +9,14 @@ import {
   computeMetabolicRecalibration,
   createDefaultMetabolicAdjustment,
   evaluateRecalibrationEligibility,
+  formatCalorieDelta,
   getLocalIsoDate,
 } from '../core/recalibration';
 import defaultFoodDb from '../data/food-database.json';
 import {
   createDefaultAppState,
   flushPendingAppState,
+  isUntouchedSampleMetric,
   loadAppState,
   loadAppStateFromAsyncStorage,
   scheduleSaveAppState,
@@ -53,7 +55,6 @@ interface AppStore extends PersistedAppState {
   showToast: (text: string, tone?: ToastMessage['tone']) => void;
   updateProfileAndRecalculate: (
     nextProfile: BodyProfileInput,
-    startWeightKg?: number,
     nowIso?: string,
   ) => void;
   runMetabolicRecalibration: (
@@ -137,14 +138,6 @@ function resolveCalendarDate(nowIso?: string): string {
   return (typeof nowIso === 'string' ? nowIso : getLocalIsoDate()).slice(0, 10);
 }
 
-function isUntouchedSampleMetric(metrics: readonly BodyMetricEntry[]): boolean {
-  return (
-    metrics.length === 1 &&
-    metrics[0].id === 1 &&
-    metrics[0].note.startsWith('Ngày 1 khởi động')
-  );
-}
-
 const hasIndexedDbRuntime =
   typeof (globalThis as { indexedDB?: unknown }).indexedDB !== 'undefined';
 
@@ -185,7 +178,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   clearToast: () => set({ toast: null }),
   showToast: (text, tone = 'success') => set({ toast: { id: Date.now(), text, tone } }),
 
-  updateProfileAndRecalculate: (nextProfile, _startWeightKg, nowIso) => {
+  updateProfileAndRecalculate: (nextProfile, nowIso) => {
     const state = get();
     const existingCheckpoint = state.baselineCheckpoint;
     const isFirstCheckpoint = existingCheckpoint === null;
@@ -197,7 +190,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
             weightKg: nextProfile.weightKg,
             bodyFatPct: nextProfile.bodyFatPct,
             capturedAt,
-            targetWeightKg: nextProfile.targetWeightKg ?? 65,
+            targetWeightKg:
+              nextProfile.targetWeightKg ?? NUTRITION_CONSTANTS.DEFAULT_TARGET_WEIGHT_KG,
           }
         : existingCheckpoint;
 
@@ -275,12 +269,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       metabolicAdjustment: result.nextAdjustment,
     });
 
-    const deltaLabel =
-      result.stepCalories > 0
-        ? `+${result.stepCalories} kcal`
-        : result.stepCalories < 0
-          ? `${result.stepCalories} kcal`
-          : 'giữ nguyên calo';
+    const deltaLabel = formatCalorieDelta(result.stepCalories);
     get().showToast(
       `Đã hiệu chỉnh sinh học (${deltaLabel}): ${result.nextPlan.targetCalories} kcal, ${result.nextPlan.proteinGrams}g Đạm`,
     );
@@ -292,7 +281,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       baselineCheckpoint: null,
       metabolicAdjustment: createDefaultMetabolicAdjustment(),
     });
-    get().showToast('Đã mở khóa Checkpoint mới. Nhập thông số và bấm Lưu để chốt chu kỳ.', 'info');
+    get().showToast('Đã mở khóa Mốc khởi điểm mới. Nhập thông số và bấm Lưu để chốt chu kỳ.', 'info');
   },
 
   addBodyMetric: (entry) => {
