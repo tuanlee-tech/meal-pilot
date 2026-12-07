@@ -245,7 +245,7 @@
   line-height: 1.45;
 }
 
-.fm-auth-google-btn {
+button.fm-auth-google-btn {
   width: 100%;
   min-height: 46px;
   padding: 0 16px;

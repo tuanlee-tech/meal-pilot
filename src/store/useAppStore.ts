@@ -257,7 +257,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   pendingMealFocus: null,
   authScope: AUTH_CONSTANTS.GUEST_SCOPE,
   authUser: null,
-  authConfigured: false,
+  authConfigured: isSupabaseConfigured(),
   authInitialized: false,
   authBusy: false,
 
@@ -267,6 +267,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   setAuthAdapter: (adapter) => {
     customAuthAdapter = adapter;
+    set({ authConfigured: adapter ? adapter.isConfigured() : isSupabaseConfigured() });
   },
 
   hydrate: async (options) => {
@@ -337,7 +338,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const configured = adapter.isConfigured();
     set({ authConfigured: configured });
 
-    const sessionUser = configured ? await adapter.getSession() : null;
+    let sessionUser: AuthUser | null = null;
+    if (configured) {
+      try {
+        sessionUser = await adapter.getSession();
+      } catch {
+        sessionUser = null;
+      }
+    }
     const initialScope = buildAuthScope(sessionUser?.id);
     setActiveStorageScope(initialScope);
     set({

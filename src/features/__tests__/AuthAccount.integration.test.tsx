@@ -184,4 +184,32 @@ describe('AuthSheetModal & Thẻ Tài khoản người dùng (Google & Email)', 
     fireEvent.click(screen.getByRole('tab', { name: /Đăng ký/i }));
     expect(container.querySelector('.fm-auth-sheet [data-auth-submit="true"]')).toHaveTextContent(/Đăng ký/i);
   });
+
+  it('giữ nguyên subscription onAuthStateChange sau khi hydrated chuyển sang true', async () => {
+    let authListener: ((user: AuthUser | null) => void) | undefined;
+    const reactiveAdapter: AuthAdapter = {
+      ...createMockAuthAdapter(true),
+      onAuthStateChange: (cb) => {
+        authListener = cb;
+        return () => {
+          authListener = undefined;
+        };
+      },
+    };
+    useAppStore.getState().setAuthAdapter(reactiveAdapter);
+    useAppStore.setState({
+      ...createDefaultAppState(new Date('2026-12-07T00:00:00.000Z')),
+      hydrated: false,
+      authInitialized: false,
+    });
+
+    render(<App />);
+    await waitFor(() => expect(useAppStore.getState().hydrated).toBe(true));
+    expect(authListener).not.toBeNull();
+
+    authListener?.({ id: 'usr-oauth-callback', email: 'oauth@example.com', provider: 'google' });
+    await waitFor(() => {
+      expect(useAppStore.getState().authScope).toBe('user:usr-oauth-callback');
+    });
+  });
 });

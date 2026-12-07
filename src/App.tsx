@@ -46,7 +46,7 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
   }, [isDark]);
 
   useEffect(() => {
-    if (hydrated) return;
+    if (useAppStore.getState().hydrated) return;
     void requestPersistentStorage();
     let active = true;
     let unsubscribe: (() => void) | undefined;
@@ -61,7 +61,7 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
       active = false;
       unsubscribe?.();
     };
-  }, [hydrated, initAuthAndHydrate]);
+  }, [initAuthAndHydrate]);
 
   const switchToTab = useCallback((key: TabKey, href: string) => {
     setActiveTab(key);
