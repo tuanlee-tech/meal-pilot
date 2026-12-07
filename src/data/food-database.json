@@ -87,7 +87,8 @@
         "carbsGrams": 4.0,
         "fatGrams": 2.3
       }
-    ]
+    ],
+    "imageUrl": "/meals/food_bf_vien_uc_ga_khoai_tay_1332d804-160w.webp"
   },
   {
     "id": "food_bf_mandu_kim_chi",
@@ -630,7 +631,8 @@
         "carbsGrams": 4.5,
         "fatGrams": 5.0
       }
-    ]
+    ],
+    "imageUrl": "/meals/food_bf_khoai_tay_sot_kem_93e84906-160w.webp"
   },
   {
     "id": "food_ln_suon_cot_let",
@@ -825,7 +827,8 @@
         "carbsGrams": 1.0,
         "fatGrams": 0.0
       }
-    ]
+    ],
+    "imageUrl": "/meals/food_ln_trung_chien_tom_960cd5b0-160w.webp"
   },
   {
     "id": "food_ln_mi_tron_tom_trung",
@@ -1111,7 +1114,8 @@
         "carbsGrams": 2.5,
         "fatGrams": 5.5
       }
-    ]
+    ],
+    "imageUrl": "/meals/food_ln_ga_sot_teriyaki_d767453d-160w.webp"
   },
   {
     "id": "food_ln_com_ga_oyakodon",
@@ -1201,7 +1205,8 @@
         "carbsGrams": 3.8,
         "fatGrams": 0.0
       }
-    ]
+    ],
+    "imageUrl": "/meals/food_ln_com_ga_oyakodon_ecdd8643-160w.webp"
   },
   {
     "id": "food_ln_bo_pepper_lunch",
@@ -1291,7 +1296,8 @@
         "carbsGrams": 7.5,
         "fatGrams": 2.5
       }
-    ]
+    ],
+    "imageUrl": "/meals/food_ln_bo_pepper_lunch_02153b2c-160w.webp"
   },
   {
     "id": "food_sn_khoai_sua_chua",
@@ -1350,7 +1356,8 @@
         "carbsGrams": 1.0,
         "fatGrams": 2.9
       }
-    ]
+    ],
+    "imageUrl": "/meals/food_sn_khoai_sua_chua_b37b98bd-160w.webp"
   },
   {
     "id": "food_sn_chuoi_trung_hat_bi",
@@ -1545,7 +1552,8 @@
         "carbsGrams": 11.2,
         "fatGrams": 8.7
       }
-    ]
+    ],
+    "imageUrl": "/meals/food_dn_com_tron_han_quoc_76a12da2-160w.webp"
   },
   {
     "id": "food_dn_uc_ga_dau_hu_sot_ca",
@@ -1621,7 +1629,8 @@
         "carbsGrams": 4.0,
         "fatGrams": 5.0
       }
-    ]
+    ],
+    "imageUrl": "/meals/food_dn_uc_ga_dau_hu_sot_ca_c4e88d2b-160w.webp"
   },
   {
     "id": "food_dn_uc_ga_gion_sot_kem",
@@ -1724,7 +1733,8 @@
         "carbsGrams": 0.5,
         "fatGrams": 5.2
       }
-    ]
+    ],
+    "imageUrl": "/meals/food_dn_uc_ga_gion_sot_kem_c312aa55-160w.webp"
   },
   {
     "id": "food_dn_ma_dui_ga_mam_tac",
@@ -1800,7 +1810,8 @@
         "carbsGrams": 7.5,
         "fatGrams": 2.5
       }
-    ]
+    ],
+    "imageUrl": "/meals/food_dn_ma_dui_ga_mam_tac_39df66aa-160w.webp"
   },
   {
     "id": "food_dn_tom_tomyum",
@@ -1994,7 +2005,8 @@
         "carbsGrams": 0.5,
         "fatGrams": 5.2
       }
-    ]
+    ],
+    "imageUrl": "/meals/food_dn_tom_gion_sot_kem_aaf72529-160w.webp"
   },
   {
     "id": "food_dn_tok_ga_sot_bo_cay",

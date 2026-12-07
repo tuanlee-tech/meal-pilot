@@ -106,9 +106,9 @@ describe('meal-image (responsive WebP & priority attributes)', () => {
     expect(pattern.test('https://mealpilot.pages.dev/assets/app.js')).toBe(false);
   });
 
-  it('toàn bộ 12 món có ảnh trong food-database.json đều trỏ tới /meals/*-160w.webp và không còn .png', () => {
+  it('toàn bộ 24 món có ảnh trong food-database.json đều trỏ tới /meals/*-160w.webp và không còn .png', () => {
     const withImages = defaultFoodDb.filter((item) => Boolean(item.imageUrl));
-    expect(withImages).toHaveLength(12);
+    expect(withImages).toHaveLength(24);
 
     for (const item of withImages) {
       expect(item.imageUrl).toMatch(/^\/meals\/[^/?#]+-160w\.webp$/);
