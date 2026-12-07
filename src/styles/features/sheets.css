@@ -49,3 +49,105 @@
   cursor: pointer;
 }
 
+/* Profile checkpoint & weekly recalibration blocks */
+.fm-profile-preview-card {
+  margin: 4px 16px 10px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgba(18, 183, 106, 0.12);
+}
+
+.fm-sample-sheet-notice {
+  margin: 0 16px 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(247, 144, 9, 0.12);
+  border: 1px solid rgba(247, 144, 9, 0.28);
+  color: var(--fm-text-primary);
+}
+
+.fm-checkpoint-card,
+.fm-recal-card {
+  margin: 8px 16px 10px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--fm-surface-subtle);
+  border: 1px solid var(--fm-border);
+}
+
+.fm-checkpoint-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fm-checkpoint-grid,
+.fm-recal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.fm-checkpoint-label {
+  font-size: var(--fm-text-micro);
+  font-weight: 600;
+  color: var(--fm-text-muted);
+}
+
+.fm-checkpoint-val {
+  margin-top: 2px;
+  font-size: var(--fm-text-title);
+  font-weight: 700;
+  color: var(--fm-text-primary);
+}
+
+.fm-checkpoint-note {
+  margin-top: 8px;
+  font-size: var(--fm-text-caption);
+  color: var(--fm-text-muted);
+  line-height: 1.4;
+}
+
+.fm-recal-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: var(--fm-text-micro);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.fm-recal-status-pill.is-ready {
+  background: rgba(18, 183, 106, 0.16);
+  color: #12b76a;
+}
+
+.fm-recal-status-pill.is-locked,
+.fm-recal-status-pill.is-locked-badge {
+  background: rgba(142, 142, 147, 0.16);
+  color: var(--fm-text-muted);
+}
+
+.fm-recal-summary {
+  margin-top: 10px;
+  font-size: var(--fm-text-caption);
+  color: var(--fm-text-primary);
+  line-height: 1.45;
+}
+
+.fm-recal-locked-text {
+  margin-top: 8px;
+  font-size: var(--fm-text-caption);
+  color: var(--fm-text-muted);
+  line-height: 1.45;
+}
+
+button.fm-recal-btn-disabled,
+.fm-recal-btn-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+

@@ -44,6 +44,53 @@ export interface MilestoneCheckResult {
   updatedPlan: NutritionPlanResult;
 }
 
+export interface BaselineCheckpoint {
+  weightKg: number;
+  bodyFatPct: number;
+  capturedAt: string;
+  targetWeightKg: number;
+}
+
+export interface MetabolicAdjustment {
+  deltaCalories: number;
+  lastRecalibratedAt: string | null;
+  referenceWeightKg: number | null;
+  referenceBodyFatPct: number | null;
+}
+
+export interface RecalibrationMetricSample {
+  date: string;
+  weightKg: number;
+  bodyFatPct?: number;
+}
+
+export type RecalibrationDirection = 'increase' | 'decrease' | 'on_track';
+
+export interface RecalibrationEligibility {
+  eligible: boolean;
+  reason: 'NO_CHECKPOINT' | 'LOCKED' | 'READY';
+  anchorDate: string | null;
+  daysElapsed: number;
+  daysRemaining: number;
+  weighInsCount: number;
+  weighInsRemaining: number;
+  rollingAvgWeightKg: number | null;
+  rollingAvgBodyFatPct: number | null;
+  previousReferenceWeightKg: number | null;
+  weeklyRatePct: number | null;
+}
+
+export interface RecalibrationComputationResult {
+  direction: RecalibrationDirection;
+  stepCalories: number;
+  weeklyRatePct: number;
+  rollingAvgWeightKg: number;
+  rollingAvgBodyFatPct: number;
+  hitCalorieFloor: boolean;
+  nextAdjustment: MetabolicAdjustment;
+  nextPlan: NutritionPlanResult;
+}
+
 export type IngredientUnitCategory =
   | 'protein_meat'
   | 'carb_rice'

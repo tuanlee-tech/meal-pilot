@@ -90,4 +90,47 @@ describe('app-storage (Zod Schema Versioning)', () => {
     expect(loaded.days[0].meals[0].ingredients[0].carbsGrams).toBe(0);
     expect(loaded.days[0].meals[0].ingredients[0].fatGrams).toBe(2.3);
   });
+
+  it('tương thích ngược dữ liệu cũ thiếu baselineCheckpoint & metabolicAdjustment mà không tăng SCHEMA_VERSION', () => {
+    const adapter = createMemoryAdapter();
+    const state = createDefaultAppState();
+    const legacyRaw = { ...state } as Record<string, unknown>;
+    delete legacyRaw.baselineCheckpoint;
+    delete legacyRaw.metabolicAdjustment;
+    adapter.setItem(STORAGE_KEYS.APP_STATE_V1, JSON.stringify(legacyRaw));
+
+    const loaded = loadAppState(adapter);
+    expect(loaded.schemaVersion).toBe(1);
+    expect(loaded.baselineCheckpoint).toBeNull();
+    expect(loaded.metabolicAdjustment).toEqual({
+      deltaCalories: 0,
+      lastRecalibratedAt: null,
+      referenceWeightKg: null,
+      referenceBodyFatPct: null,
+    });
+  });
+
+  it('lưu và đọc round-trip baselineCheckpoint và metabolicAdjustment', () => {
+    const adapter = createMemoryAdapter();
+    const state = {
+      ...createDefaultAppState(),
+      baselineCheckpoint: {
+        weightKg: 79,
+        bodyFatPct: 28,
+        capturedAt: '2026-12-01',
+        targetWeightKg: 68,
+      },
+      metabolicAdjustment: {
+        deltaCalories: -150,
+        lastRecalibratedAt: '2026-12-08',
+        referenceWeightKg: 78.6,
+        referenceBodyFatPct: 27.5,
+      },
+    };
+    saveAppState(state, adapter);
+
+    const loaded = loadAppState(adapter);
+    expect(loaded.baselineCheckpoint).toEqual(state.baselineCheckpoint);
+    expect(loaded.metabolicAdjustment).toEqual(state.metabolicAdjustment);
+  });
 });

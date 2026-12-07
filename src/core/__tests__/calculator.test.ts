@@ -152,6 +152,41 @@ describe('calculator (TC-01 .. TC-05)', () => {
     expect(femalePlan.clampedBodyFatPct).toBeGreaterThan(malePlan.clampedBodyFatPct);
     expect(femalePlan.tdee).toBeLessThan(malePlan.tdee);
   });
+
+  it('TC-07: áp dụng deltaCalories, khóa sàn 1200 kcal và cập nhật LBM/Đạm theo referenceWeightKg/referenceBodyFatPct', () => {
+    const profile: BodyProfileInput = {
+      sex: 'male',
+      ageYears: 28,
+      heightCm: 172,
+      weightKg: 79,
+      bodyFatPct: 29.5,
+      dailySteps: 7000,
+      workoutsPerWeek: 3,
+      goal: 'cut',
+      targetWeightKg: 65,
+    };
+
+    const basePlan = calculateNutritionPlan(profile);
+    const adjustedPlan = calculateNutritionPlan(profile, {
+      deltaCalories: -200,
+      lastRecalibratedAt: '2026-12-08',
+      referenceWeightKg: 75,
+      referenceBodyFatPct: 25,
+    });
+
+    expect(adjustedPlan.targetCalories).toBe(basePlan.targetCalories - 200);
+    expect(adjustedPlan.tdee).toBe(basePlan.tdee);
+    expect(adjustedPlan.lbmKg).toBe(56.3);
+    expect(adjustedPlan.proteinGrams).toBe(Math.round(56.3 * NUTRITION_CONSTANTS.PROTEIN_PER_KG_LBM));
+
+    const flooredPlan = calculateNutritionPlan(profile, {
+      deltaCalories: -2000,
+      lastRecalibratedAt: '2026-12-08',
+      referenceWeightKg: 75,
+      referenceBodyFatPct: 25,
+    });
+    expect(flooredPlan.targetCalories).toBe(NUTRITION_CONSTANTS.MIN_SAFE_CALORIES);
+  });
 });
 
 describe('clampUnitRatio', () => {

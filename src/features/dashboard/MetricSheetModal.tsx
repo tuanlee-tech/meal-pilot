@@ -176,7 +176,7 @@ export function MetricSheetModal({
 
         <Block>
           <Button fill round large onClick={handleSave}>
-            {isBackfill ? `Lưu vào lịch sử ngày ${date}` : 'Lưu chỉ số & Kiểm tra cột mốc'}
+            {isBackfill ? `Lưu vào lịch sử ngày ${date}` : 'Lưu chỉ số cơ thể'}
           </Button>
         </Block>
       </PageContent>

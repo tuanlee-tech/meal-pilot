@@ -5,8 +5,10 @@ import { ENV } from '../config/env';
 import { calculateNutritionPlan } from '../core/calculator';
 import { resolvePersistedMealImageUrl } from '../core/meal-image';
 import { generateWeeklyPlan } from '../core/meal-matcher';
+import { createDefaultMetabolicAdjustment } from '../core/recalibration';
 import defaultFoodDb from '../data/food-database.json';
 import type {
+  BaselineCheckpoint,
   BodyProfileInput,
   CookingStyleFilter,
   DayMealPlan,
@@ -14,6 +16,7 @@ import type {
   GroceryCategory,
   GroceryMode,
   MealSlotType,
+  MetabolicAdjustment,
   WalletState,
 } from '../types/domain';
 
@@ -64,6 +67,8 @@ export interface ManualGroceryItem {
 export interface PersistedAppState {
   schemaVersion: number;
   startWeightKg: number;
+  baselineCheckpoint: BaselineCheckpoint | null;
+  metabolicAdjustment: MetabolicAdjustment;
   profile: BodyProfileInput;
   metrics: BodyMetricEntry[];
   cookingStyle: CookingStyleFilter;
@@ -169,9 +174,27 @@ const DayMealPlanSchema = z.object({
   meals: z.array(PlannedMealSchema),
 });
 
+const BaselineCheckpointSchema = z.object({
+  weightKg: z.number().positive(),
+  bodyFatPct: z.number().nonnegative(),
+  capturedAt: z.string(),
+  targetWeightKg: z.number().positive(),
+});
+
+const MetabolicAdjustmentSchema = z.object({
+  deltaCalories: z.number(),
+  lastRecalibratedAt: z.string().nullable(),
+  referenceWeightKg: z.number().positive().nullable(),
+  referenceBodyFatPct: z.number().nonnegative().nullable(),
+});
+
 export const AppStateSchema = z.object({
   schemaVersion: z.literal(STORAGE_KEYS.SCHEMA_VERSION),
   startWeightKg: z.number().positive(),
+  baselineCheckpoint: BaselineCheckpointSchema.nullable().optional().default(null),
+  metabolicAdjustment: MetabolicAdjustmentSchema.optional().default(() =>
+    createDefaultMetabolicAdjustment(),
+  ),
   profile: z.object({
     sex: z.enum(['male', 'female']).optional().default('male'),
     ageYears: z.number().min(14).max(90).optional().default(28),
@@ -286,6 +309,8 @@ export function createDefaultAppState(now: Date = new Date()): PersistedAppState
   return {
     schemaVersion: STORAGE_KEYS.SCHEMA_VERSION,
     startWeightKg: 79,
+    baselineCheckpoint: null,
+    metabolicAdjustment: createDefaultMetabolicAdjustment(),
     profile: defaultProfile,
     metrics: [
       {

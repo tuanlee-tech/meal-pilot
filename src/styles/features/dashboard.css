@@ -530,3 +530,45 @@ button.fm-roadmap-btn,
   cursor: pointer;
 }
 
+/* Sample profile notice banner on Dashboard */
+.fm-sample-banner {
+  margin: 8px 16px 2px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: rgba(247, 144, 9, 0.12);
+  border: 1px solid rgba(247, 144, 9, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fm-sample-banner-title {
+  font-size: var(--fm-text-body-sm);
+  font-weight: 700;
+  color: var(--fm-text-primary);
+}
+
+.fm-sample-banner-sub {
+  margin-top: 2px;
+  font-size: var(--fm-text-caption);
+  color: var(--fm-text-muted);
+  line-height: 1.35;
+}
+
+button.fm-sample-banner-btn,
+.fm-sample-banner-btn {
+  width: auto !important;
+  flex: 0 0 auto !important;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: none;
+  background: #f79009;
+  color: #111315;
+  font-size: var(--fm-text-caption);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+

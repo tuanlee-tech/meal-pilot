@@ -19,7 +19,7 @@ describe('MealPilot 2026 Bento + Framework7 App Integration', () => {
   it('render trọn vẹn 4 tab Bento iOS (Hôm nay, Thực đơn, Mua sắm, Tài khoản)', () => {
     const { container } = render(<App />);
 
-    expect(screen.getByText(/3 Cột mốc cân nặng tự động/i)).toBeInTheDocument();
+    expect(screen.getByText(/3 Cột mốc cân nặng/i)).toBeInTheDocument();
     expect(screen.getAllByText('Thực đơn').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Mua sắm').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Tài khoản').length).toBeGreaterThanOrEqual(1);

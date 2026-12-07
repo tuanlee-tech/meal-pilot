@@ -145,4 +145,28 @@ describe('parseBackupPayload', () => {
       message: BACKUP_ERROR_MESSAGES.INVALID_SCHEMA,
     });
   });
+
+  it('khôi phục an toàn Bản sao lưu JSON cũ thiếu baselineCheckpoint & metabolicAdjustment', () => {
+    const legacyState = { ...createDefaultAppState() } as Record<string, unknown>;
+    delete legacyState.baselineCheckpoint;
+    delete legacyState.metabolicAdjustment;
+    const legacyBackup = JSON.stringify({
+      app: BACKUP_CONSTANTS.APP_ID,
+      backupVersion: BACKUP_CONSTANTS.VERSION,
+      exportedAt: '2026-12-06T08:00:00.000Z',
+      state: legacyState,
+    });
+
+    const result = parseBackupPayload(legacyBackup);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.state.baselineCheckpoint).toBeNull();
+      expect(result.state.metabolicAdjustment).toEqual({
+        deltaCalories: 0,
+        lastRecalibratedAt: null,
+        referenceWeightKg: null,
+        referenceBodyFatPct: null,
+      });
+    }
+  });
 });

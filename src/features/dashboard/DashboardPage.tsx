@@ -56,6 +56,13 @@ function DashboardTabContent({
 }) {
   const {
     startWeightKg,
+    checkpointWeightKg,
+    currentWeightKg,
+    isSampleProfile,
+    baselineCheckpoint,
+    metabolicAdjustment,
+    recalibrationEligibility,
+    recalibrationPreview,
     targetWeightKg,
     profile,
     plan,
@@ -72,6 +79,8 @@ function DashboardTabContent({
     metricSheetOpen,
     setMetricSheetOpen,
     updateProfileAndRecalculate,
+    runMetabolicRecalibration,
+    resetBaselineCheckpoint,
     addBodyMetric,
   } = useDashboard({ isActive });
 
@@ -143,6 +152,24 @@ function DashboardTabContent({
         initial="hidden"
         animate="visible"
       >
+        {isSampleProfile && (
+          <motion.section className="fm-sample-banner" variants={widgetItemVariants}>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div className="fm-sample-banner-title">Thông số mẫu tham khảo</div>
+              <div className="fm-sample-banner-sub">
+                Lưu Hồ sơ cơ thể để chốt Mốc khởi điểm bất biến cho hành trình của bạn.
+              </div>
+            </div>
+            <button
+              type="button"
+              className="fm-sample-banner-btn"
+              onClick={() => setProfileSheetOpen(true)}
+            >
+              Thiết lập
+            </button>
+          </motion.section>
+        )}
+
         {/* TẦNG 1: ASYMMETRIC BENTO 60 / 40 (HERO CALO TRÁI + 2 TILE PHẢI) */}
         <section className="fm-bento-hero-grid">
           {/* Card Calo cao 2 tầng bên trái — Minimal Ring Chart */}
@@ -215,9 +242,9 @@ function DashboardTabContent({
                 <span className="fm-mini-kicker">Ghi cân</span>
               </div>
               <div style={{ marginTop: '10px' }}>
-                <div className="fm-bento-big-num">{profile.weightKg.toFixed(1)} kg</div>
+                <div className="fm-bento-big-num">{currentWeightKg.toFixed(1)} kg</div>
                 <div className="fm-bento-sub" style={{ fontSize: '11px' }}>
-                  {weightDelta > 0 ? `+${weightDelta.toFixed(1)}` : weightDelta.toFixed(1)}kg từ đầu
+                  {weightDelta > 0 ? `+${weightDelta.toFixed(1)}` : weightDelta.toFixed(1)}kg so với mốc {checkpointWeightKg.toFixed(1)}kg
                 </div>
               </div>
             </motion.button>
@@ -432,9 +459,9 @@ function DashboardTabContent({
         <motion.section className="fm-dark-roadmap" variants={widgetItemVariants}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
             <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ fontSize: '13.5px', fontWeight: 600 }}>3 Cột mốc cân nặng tự động</div>
+              <div style={{ fontSize: '13.5px', fontWeight: 600 }}>3 Cột mốc cân nặng</div>
               <div style={{ fontSize: '11.5px', opacity: 0.68, marginTop: '2px' }}>
-                LBM {plan.lbmKg}kg, tự cập nhật khẩu phần khi chạm mốc
+                Mốc gốc {checkpointWeightKg.toFixed(1)}kg, LBM {plan.lbmKg}kg (theo dõi, không tự đổi calo)
               </div>
             </div>
             <button type="button" className="fm-roadmap-btn" onClick={navigateHistory}>
@@ -474,14 +501,20 @@ function DashboardTabContent({
         onClose={() => setProfileSheetOpen(false)}
         profile={profile}
         startWeightKg={startWeightKg}
+        baselineCheckpoint={baselineCheckpoint}
+        metabolicAdjustment={metabolicAdjustment}
+        recalibrationEligibility={recalibrationEligibility}
+        recalibrationPreview={recalibrationPreview}
         onSave={updateProfileAndRecalculate}
+        onRecalibrate={runMetabolicRecalibration}
+        onResetCheckpoint={resetBaselineCheckpoint}
       />
 
       <MetricSheetModal
         opened={metricSheetOpen}
         onClose={() => setMetricSheetOpen(false)}
-        defaultWeightKg={profile.weightKg}
-        defaultBodyFatPct={profile.bodyFatPct}
+        defaultWeightKg={currentWeightKg}
+        defaultBodyFatPct={latestMetric?.bodyFatPct || profile.bodyFatPct}
         latestMetricDate={latestMetric?.date}
         onAddMetric={addBodyMetric}
       />

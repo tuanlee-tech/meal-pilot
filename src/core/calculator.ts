@@ -2,16 +2,17 @@ import { NUTRITION_CONSTANTS } from '../config/constants';
 import type {
   BiologicalSex,
   BodyProfileInput,
+  MetabolicAdjustment,
   MilestoneCheckResult,
   NutritionPlanResult,
   WeightMilestone,
 } from '../types/domain';
 
-function round1(value: number): number {
+export function round1(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-function clamp(value: number, min: number, max: number): number {
+export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
@@ -38,28 +39,54 @@ export function estimateBodyFatFromBmi(
   return round1(1.2 * bmi + 0.23 * ageYears - 10.8 * sexFactor - 5.4);
 }
 
-/**
- * Tính toán BMI, BMR (Katch-McArdle), PAL, TDEE, Calo mục tiêu (khóa sàn an toàn)
- * và phân bổ Macro chuẩn sinh học từ hồ sơ cơ thể.
- */
-export function calculateNutritionPlan(profile: BodyProfileInput): NutritionPlanResult {
-  const sex = profile.sex ?? NUTRITION_CONSTANTS.DEFAULT_SEX;
-  const ageYears = clamp(profile.ageYears ?? NUTRITION_CONSTANTS.DEFAULT_AGE_YEARS, 14, 90);
-  const heightCm = clamp(profile.heightCm ?? NUTRITION_CONSTANTS.DEFAULT_HEIGHT_CM, 120, 230);
+interface BodyCompositionMetrics {
+  bmi: number;
+  bodyFatEstimated: boolean;
+  clampedBodyFatPct: number;
+  lbmKg: number;
+}
 
-  const bmi = round1(profile.weightKg / Math.pow(heightCm / 100, 2));
-  const bodyFatEstimated = !(profile.bodyFatPct > 0);
+function computeBodyComposition(
+  weightKg: number,
+  bodyFatPct: number,
+  ageYears: number,
+  heightCm: number,
+  sex: BiologicalSex,
+): BodyCompositionMetrics {
+  const bmi = round1(weightKg / Math.pow(heightCm / 100, 2));
+  const bodyFatEstimated = !(bodyFatPct > 0);
   const rawBodyFatPct = bodyFatEstimated
     ? estimateBodyFatFromBmi(bmi, ageYears, sex)
-    : profile.bodyFatPct;
+    : bodyFatPct;
 
   const clampedBodyFatPct = clamp(
     rawBodyFatPct,
     NUTRITION_CONSTANTS.MIN_BODY_FAT_PCT,
     NUTRITION_CONSTANTS.MAX_BODY_FAT_PCT,
   );
-  const lbmKg = round1(profile.weightKg * (1 - clampedBodyFatPct / 100));
-  const bmr = Math.round(370 + 21.6 * lbmKg);
+  const lbmKg = round1(weightKg * (1 - clampedBodyFatPct / 100));
+
+  return {
+    bmi,
+    bodyFatEstimated,
+    clampedBodyFatPct,
+    lbmKg,
+  };
+}
+
+function computeBaseEnergyMetrics(profile: BodyProfileInput) {
+  const sex = profile.sex ?? NUTRITION_CONSTANTS.DEFAULT_SEX;
+  const ageYears = clamp(profile.ageYears ?? NUTRITION_CONSTANTS.DEFAULT_AGE_YEARS, 14, 90);
+  const heightCm = clamp(profile.heightCm ?? NUTRITION_CONSTANTS.DEFAULT_HEIGHT_CM, 120, 230);
+
+  const baseComposition = computeBodyComposition(
+    profile.weightKg,
+    profile.bodyFatPct,
+    ageYears,
+    heightCm,
+    sex,
+  );
+  const bmr = Math.round(370 + 21.6 * baseComposition.lbmKg);
 
   const stepsBonus = Math.min(
     NUTRITION_CONSTANTS.PAL_MAX_STEPS_BONUS,
@@ -72,15 +99,58 @@ export function calculateNutritionPlan(profile: BodyProfileInput): NutritionPlan
   const pal = Number((NUTRITION_CONSTANTS.PAL_BASE + stepsBonus + workoutBonus).toFixed(3));
 
   const tdee = Math.round(bmr * pal);
-  const rawCalories =
+  const rawBaseCalories =
     profile.goal === 'cut'
       ? tdee - NUTRITION_CONSTANTS.DEFAULT_DEFICIT_KCAL
       : profile.goal === 'bulk'
         ? tdee + NUTRITION_CONSTANTS.DEFAULT_BULK_SURPLUS_KCAL
         : tdee;
 
-  const targetCalories = Math.max(NUTRITION_CONSTANTS.MIN_SAFE_CALORIES, rawCalories);
-  const proteinGrams = Math.round(lbmKg * NUTRITION_CONSTANTS.PROTEIN_PER_KG_LBM);
+  return {
+    sex,
+    ageYears,
+    heightCm,
+    baseComposition,
+    bmr,
+    pal,
+    tdee,
+    rawBaseCalories,
+  };
+}
+
+/**
+ * Tính calo mục tiêu thô (chưa kẹp sàn an toàn và chưa cộng delta hiệu chỉnh) từ hồ sơ gốc.
+ */
+export function calculateBaseRawCalories(profile: BodyProfileInput): number {
+  return computeBaseEnergyMetrics(profile).rawBaseCalories;
+}
+
+/**
+ * Tính toán BMI, BMR (Katch-McArdle), PAL, TDEE, Calo mục tiêu (khóa sàn an toàn)
+ * và phân bổ Macro chuẩn sinh học từ hồ sơ cơ thể (có thể kèm bộ hiệu chỉnh sinh học).
+ */
+export function calculateNutritionPlan(
+  profile: BodyProfileInput,
+  metabolicAdjustment?: MetabolicAdjustment | null,
+): NutritionPlanResult {
+  const { sex, ageYears, heightCm, baseComposition, bmr, pal, tdee, rawBaseCalories } =
+    computeBaseEnergyMetrics(profile);
+
+  const refWeightKg = metabolicAdjustment?.referenceWeightKg ?? profile.weightKg;
+  const refBodyFatPct = metabolicAdjustment?.referenceBodyFatPct ?? profile.bodyFatPct;
+  const effectiveComposition =
+    refWeightKg === profile.weightKg && refBodyFatPct === profile.bodyFatPct
+      ? baseComposition
+      : computeBodyComposition(refWeightKg, refBodyFatPct, ageYears, heightCm, sex);
+
+  const deltaCalories = metabolicAdjustment?.deltaCalories ?? 0;
+  const targetCalories = Math.max(
+    NUTRITION_CONSTANTS.MIN_SAFE_CALORIES,
+    rawBaseCalories + deltaCalories,
+  );
+  const proteinGrams = Math.round(
+    effectiveComposition.lbmKg * NUTRITION_CONSTANTS.PROTEIN_PER_KG_LBM,
+  );
   const fatGrams = Math.max(
     NUTRITION_CONSTANTS.MIN_FAT_GRAMS,
     Math.round((targetCalories * NUTRITION_CONSTANTS.FAT_CALORIE_RATIO) / 9),
@@ -91,10 +161,10 @@ export function calculateNutritionPlan(profile: BodyProfileInput): NutritionPlan
   );
 
   return {
-    bmi,
-    bodyFatEstimated,
-    clampedBodyFatPct,
-    lbmKg,
+    bmi: effectiveComposition.bmi,
+    bodyFatEstimated: effectiveComposition.bodyFatEstimated,
+    clampedBodyFatPct: effectiveComposition.clampedBodyFatPct,
+    lbmKg: effectiveComposition.lbmKg,
     bmr,
     pal,
     tdee,

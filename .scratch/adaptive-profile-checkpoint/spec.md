@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** resolved
 
 # Mốc khởi điểm bất biến & Hiệu chỉnh sinh học theo tuần
 

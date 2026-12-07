@@ -1,10 +1,17 @@
 import { useMemo, useState } from 'react';
 import { calculateNutritionPlan, calculateWeightMilestones } from '../../core/calculator';
+import {
+  computeMetabolicRecalibration,
+  evaluateRecalibrationEligibility,
+  getLocalIsoDate,
+} from '../../core/recalibration';
 import { roundMacroToTenth } from '../../core/unit-converter';
 import { useActiveAppStore } from '../../store/useAppStore';
 
 export function useDashboard({ isActive = true }: { isActive?: boolean } = {}) {
   const startWeightKg = useActiveAppStore((s) => s.startWeightKg, isActive);
+  const baselineCheckpoint = useActiveAppStore((s) => s.baselineCheckpoint, isActive);
+  const metabolicAdjustment = useActiveAppStore((s) => s.metabolicAdjustment, isActive);
   const profile = useActiveAppStore((s) => s.profile, isActive);
   const metrics = useActiveAppStore((s) => s.metrics, isActive);
   const days = useActiveAppStore((s) => s.days, isActive);
@@ -13,19 +20,61 @@ export function useDashboard({ isActive = true }: { isActive?: boolean } = {}) {
   const setThemeMode = useActiveAppStore((s) => s.setThemeMode, isActive);
   const toggleMealEaten = useActiveAppStore((s) => s.toggleMealEaten, isActive);
   const updateProfileAndRecalculate = useActiveAppStore((s) => s.updateProfileAndRecalculate, isActive);
+  const runMetabolicRecalibration = useActiveAppStore((s) => s.runMetabolicRecalibration, isActive);
+  const resetBaselineCheckpoint = useActiveAppStore((s) => s.resetBaselineCheckpoint, isActive);
   const addBodyMetric = useActiveAppStore((s) => s.addBodyMetric, isActive);
   const deleteBodyMetric = useActiveAppStore((s) => s.deleteBodyMetric, isActive);
 
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [metricSheetOpen, setMetricSheetOpen] = useState(false);
 
-  const plan = useMemo(() => calculateNutritionPlan(profile), [profile]);
-  const targetWeightKg = profile.targetWeightKg ?? 65;
+  const isSampleProfile = baselineCheckpoint === null;
+  const plan = useMemo(
+    () => calculateNutritionPlan(profile, metabolicAdjustment),
+    [profile, metabolicAdjustment],
+  );
+  const checkpointWeightKg = baselineCheckpoint?.weightKg ?? startWeightKg;
+  const targetWeightKg = profile.targetWeightKg ?? baselineCheckpoint?.targetWeightKg ?? 65;
+
+  const latestMetric = metrics[metrics.length - 1];
+  const currentWeightKg = latestMetric?.weightKg ?? checkpointWeightKg;
+  const weightDelta = Number((currentWeightKg - checkpointWeightKg).toFixed(1));
 
   const milestones = useMemo(
-    () => calculateWeightMilestones(startWeightKg, targetWeightKg, profile.weightKg),
-    [startWeightKg, targetWeightKg, profile.weightKg],
+    () => calculateWeightMilestones(checkpointWeightKg, targetWeightKg, currentWeightKg),
+    [checkpointWeightKg, targetWeightKg, currentWeightKg],
   );
+
+  const todayIso = getLocalIsoDate();
+  const recalibrationEligibility = useMemo(
+    () =>
+      evaluateRecalibrationEligibility({
+        baselineCheckpoint,
+        metabolicAdjustment,
+        metrics,
+        currentDate: todayIso,
+      }),
+    [baselineCheckpoint, metabolicAdjustment, metrics, todayIso],
+  );
+
+  const recalibrationPreview = useMemo(() => {
+    if (!recalibrationEligibility.eligible || !baselineCheckpoint) {
+      return null;
+    }
+    return computeMetabolicRecalibration({
+      profile,
+      baselineCheckpoint,
+      metabolicAdjustment,
+      eligibility: recalibrationEligibility,
+      currentDate: todayIso,
+    });
+  }, [
+    recalibrationEligibility,
+    baselineCheckpoint,
+    profile,
+    metabolicAdjustment,
+    todayIso,
+  ]);
 
   const activeDay = days[activeDayIndex] ?? days[0];
   const eatenStats = useMemo(() => {
@@ -40,10 +89,6 @@ export function useDashboard({ isActive = true }: { isActive?: boolean } = {}) {
       fat: roundMacroToTenth(eatenMeals.reduce((sum, m) => sum + m.fatGrams, 0)),
     };
   }, [activeDay]);
-
-  const latestMetric = metrics[metrics.length - 1];
-  const firstMetric = metrics[0];
-  const weightDelta = latestMetric && firstMetric ? latestMetric.weightKg - firstMetric.weightKg : 0;
 
   const exportMetricsCsv = () => {
     const headers = ['Ngay', 'CanNang_kg', 'VongEo_cm', 'BodyFat_pct', 'Ngu_h', 'NangLuong', 'Nuoc_L', 'GhiChu'];
@@ -73,6 +118,13 @@ export function useDashboard({ isActive = true }: { isActive?: boolean } = {}) {
 
   return {
     startWeightKg,
+    checkpointWeightKg,
+    currentWeightKg,
+    isSampleProfile,
+    baselineCheckpoint,
+    metabolicAdjustment,
+    recalibrationEligibility,
+    recalibrationPreview,
     targetWeightKg,
     profile,
     plan,
@@ -90,6 +142,8 @@ export function useDashboard({ isActive = true }: { isActive?: boolean } = {}) {
     metricSheetOpen,
     setMetricSheetOpen,
     updateProfileAndRecalculate,
+    runMetabolicRecalibration,
+    resetBaselineCheckpoint,
     addBodyMetric,
     deleteBodyMetric,
     exportMetricsCsv,

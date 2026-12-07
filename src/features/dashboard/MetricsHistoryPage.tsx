@@ -17,6 +17,7 @@ export function MetricsHistoryPage({ f7router }: MetricsHistoryPageProps) {
   const {
     metrics,
     profile,
+    currentWeightKg,
     latestMetric,
     targetWeightKg,
     addBodyMetric,
@@ -101,8 +102,8 @@ export function MetricsHistoryPage({ f7router }: MetricsHistoryPageProps) {
       <MetricSheetModal
         opened={logSheetOpen}
         onClose={() => setLogSheetOpen(false)}
-        defaultWeightKg={profile.weightKg}
-        defaultBodyFatPct={profile.bodyFatPct}
+        defaultWeightKg={currentWeightKg}
+        defaultBodyFatPct={latestMetric?.bodyFatPct || profile.bodyFatPct}
         latestMetricDate={latestMetric?.date}
         onAddMetric={addBodyMetric}
       />

@@ -1,10 +1,16 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { ERROR_CODES } from '../config/constants';
-import { calculateNutritionPlan, recalculateOnMilestoneCheck } from '../core/calculator';
+import { calculateNutritionPlan } from '../core/calculator';
 import { mergeFoodPool, validateCustomFoodInput, type CustomFoodDraft } from '../core/custom-food';
 import { generateWeeklyPlan, rerollSingleMeal, swapMealSlots } from '../core/meal-matcher';
 import { checkProAccess, redeemProUnlock, rewardAdWatch, rewardReferral } from '../core/quota-engine';
+import {
+  computeMetabolicRecalibration,
+  createDefaultMetabolicAdjustment,
+  evaluateRecalibrationEligibility,
+  getLocalIsoDate,
+} from '../core/recalibration';
 import defaultFoodDb from '../data/food-database.json';
 import {
   createDefaultAppState,
@@ -19,11 +25,14 @@ import {
   type StorageAdapter,
 } from '../storage/app-storage';
 import type {
+  BaselineCheckpoint,
   BodyProfileInput,
   CookingStyleFilter,
   FoodItem,
   GroceryCategory,
   GroceryMode,
+  RecalibrationComputationResult,
+  RecalibrationEligibility,
 } from '../types/domain';
 
 export interface ToastMessage {
@@ -42,7 +51,17 @@ interface AppStore extends PersistedAppState {
   }) => Promise<void>;
   clearToast: () => void;
   showToast: (text: string, tone?: ToastMessage['tone']) => void;
-  updateProfileAndRecalculate: (nextProfile: BodyProfileInput, startWeightKg?: number) => void;
+  updateProfileAndRecalculate: (
+    nextProfile: BodyProfileInput,
+    startWeightKg?: number,
+    nowIso?: string,
+  ) => void;
+  runMetabolicRecalibration: (
+    nowIso?: string,
+  ) =>
+    | { ok: true; result: RecalibrationComputationResult }
+    | { ok: false; eligibility: RecalibrationEligibility };
+  resetBaselineCheckpoint: () => void;
   addBodyMetric: (entry: Omit<BodyMetricEntry, 'id'>) => void;
   deleteBodyMetric: (id: number) => void;
   setActiveDayIndex: (dayIndex: number) => void;
@@ -78,6 +97,8 @@ export function extractPersistedState(state: AppStore): PersistedAppState {
   return {
     schemaVersion: state.schemaVersion,
     startWeightKg: state.startWeightKg,
+    baselineCheckpoint: state.baselineCheckpoint,
+    metabolicAdjustment: state.metabolicAdjustment,
     profile: state.profile,
     metrics: state.metrics,
     cookingStyle: state.cookingStyle,
@@ -110,6 +131,18 @@ function persistAndSet(
 
 function getMergedFoodPool(customFoods: readonly FoodItem[]): FoodItem[] {
   return mergeFoodPool(defaultFoodDb as FoodItem[], customFoods);
+}
+
+function resolveCalendarDate(nowIso?: string): string {
+  return (typeof nowIso === 'string' ? nowIso : getLocalIsoDate()).slice(0, 10);
+}
+
+function isUntouchedSampleMetric(metrics: readonly BodyMetricEntry[]): boolean {
+  return (
+    metrics.length === 1 &&
+    metrics[0].id === 1 &&
+    metrics[0].note.startsWith('Ngày 1 khởi động')
+  );
 }
 
 const hasIndexedDbRuntime =
@@ -152,93 +185,145 @@ export const useAppStore = create<AppStore>((set, get) => ({
   clearToast: () => set({ toast: null }),
   showToast: (text, tone = 'success') => set({ toast: { id: Date.now(), text, tone } }),
 
-  updateProfileAndRecalculate: (nextProfile, startWeightKg) => {
+  updateProfileAndRecalculate: (nextProfile, _startWeightKg, nowIso) => {
     const state = get();
-    const plan = calculateNutritionPlan(nextProfile);
-    const result = generateWeeklyPlan({
-      targetCalories: plan.targetCalories,
-      cookingStyle: state.cookingStyle,
-      excludedFoodIds: state.excludedFoodIds,
-      foodDatabase: getMergedFoodPool(state.customFoods),
-    });
+    const existingCheckpoint = state.baselineCheckpoint;
+    const isFirstCheckpoint = existingCheckpoint === null;
+    const capturedAt = resolveCalendarDate(nowIso);
+
+    const nextCheckpoint: BaselineCheckpoint =
+      existingCheckpoint === null
+        ? {
+            weightKg: nextProfile.weightKg,
+            bodyFatPct: nextProfile.bodyFatPct,
+            capturedAt,
+            targetWeightKg: nextProfile.targetWeightKg ?? 65,
+          }
+        : existingCheckpoint;
+
+    const sanitizedProfile: BodyProfileInput = {
+      ...nextProfile,
+      weightKg: nextCheckpoint.weightKg,
+      bodyFatPct: nextCheckpoint.bodyFatPct,
+    };
+
+    const plan = calculateNutritionPlan(sanitizedProfile, state.metabolicAdjustment);
+    let nextDays = state.days;
+    let nextMissingMeal = state.emptyPoolMissingMeal;
+
+    if (nextDays.length === 0) {
+      const result = generateWeeklyPlan({
+        targetCalories: plan.targetCalories,
+        cookingStyle: state.cookingStyle,
+        excludedFoodIds: state.excludedFoodIds,
+        foodDatabase: getMergedFoodPool(state.customFoods),
+      });
+      if (result.status === 'OK') {
+        nextDays = result.days;
+        nextMissingMeal = null;
+      } else {
+        nextMissingMeal = result.missingMealType;
+      }
+    }
+
+    const nextMetrics =
+      isFirstCheckpoint && isUntouchedSampleMetric(state.metrics) ? [] : state.metrics;
+
     persistAndSet(set, get, {
-      profile: nextProfile,
-      startWeightKg: startWeightKg ?? state.startWeightKg,
-      days: result.status === 'OK' ? result.days : state.days,
-      emptyPoolMissingMeal: result.status === ERROR_CODES.EMPTY_FOOD_POOL ? result.missingMealType : null,
+      profile: sanitizedProfile,
+      startWeightKg: nextCheckpoint.weightKg,
+      baselineCheckpoint: nextCheckpoint,
+      metrics: nextMetrics,
+      days: nextDays,
+      emptyPoolMissingMeal: nextMissingMeal,
     });
-    get().showToast(`Đã cập nhật khẩu phần: ${plan.targetCalories} kcal/ngày`);
+    get().showToast(
+      isFirstCheckpoint
+        ? `Đã chốt Mốc khởi điểm ${nextCheckpoint.weightKg.toFixed(1)}kg (${plan.targetCalories} kcal/ngày)`
+        : `Đã cập nhật hồ sơ: ${plan.targetCalories} kcal/ngày`,
+    );
+  },
+
+  runMetabolicRecalibration: (nowIso) => {
+    const state = get();
+    const currentDate = resolveCalendarDate(nowIso);
+    const eligibility = evaluateRecalibrationEligibility({
+      baselineCheckpoint: state.baselineCheckpoint,
+      metabolicAdjustment: state.metabolicAdjustment,
+      metrics: state.metrics,
+      currentDate,
+    });
+
+    if (!eligibility.eligible || !state.baselineCheckpoint) {
+      const message =
+        eligibility.reason === 'NO_CHECKPOINT'
+          ? 'Hãy lưu Hồ sơ cơ thể để chốt Mốc khởi điểm trước khi hiệu chỉnh.'
+          : `Cần thêm ${eligibility.daysRemaining} ngày và ${eligibility.weighInsRemaining} lần cân để mở khóa hiệu chỉnh.`;
+      get().showToast(message, 'info');
+      return { ok: false, eligibility };
+    }
+
+    const result = computeMetabolicRecalibration({
+      profile: state.profile,
+      baselineCheckpoint: state.baselineCheckpoint,
+      metabolicAdjustment: state.metabolicAdjustment,
+      eligibility,
+      currentDate,
+    });
+
+    persistAndSet(set, get, {
+      metabolicAdjustment: result.nextAdjustment,
+    });
+
+    const deltaLabel =
+      result.stepCalories > 0
+        ? `+${result.stepCalories} kcal`
+        : result.stepCalories < 0
+          ? `${result.stepCalories} kcal`
+          : 'giữ nguyên calo';
+    get().showToast(
+      `Đã hiệu chỉnh sinh học (${deltaLabel}): ${result.nextPlan.targetCalories} kcal, ${result.nextPlan.proteinGrams}g Đạm`,
+    );
+    return { ok: true, result };
+  },
+
+  resetBaselineCheckpoint: () => {
+    persistAndSet(set, get, {
+      baselineCheckpoint: null,
+      metabolicAdjustment: createDefaultMetabolicAdjustment(),
+    });
+    get().showToast('Đã mở khóa Checkpoint mới. Nhập thông số và bấm Lưu để chốt chu kỳ.', 'info');
   },
 
   addBodyMetric: (entry) => {
     const state = get();
-    const newEntry: BodyMetricEntry = { ...entry, id: Date.now() };
+    const nextId = Math.max(Date.now(), ...state.metrics.map((m) => m.id + 1));
+    const newEntry: BodyMetricEntry = { ...entry, id: nextId };
     const nextMetrics = [...state.metrics, newEntry].sort(
       (a, b) => a.date.localeCompare(b.date) || a.id - b.id,
     );
-    const earliestMetric = nextMetrics[0];
-    const latestMetric = nextMetrics[nextMetrics.length - 1];
-    const isLatestLog = latestMetric?.id === newEntry.id;
-    const nextStartWeightKg =
-      earliestMetric?.id === newEntry.id ? newEntry.weightKg : state.startWeightKg;
-
-    if (!isLatestLog) {
-      persistAndSet(set, get, {
-        startWeightKg: nextStartWeightKg,
-        metrics: nextMetrics,
-      });
-      get().showToast(`Đã bổ sung chỉ số ngày ${entry.date} vào lịch sử`);
-      return;
-    }
-
-    const updatedProfile: BodyProfileInput = {
-      ...state.profile,
-      weightKg: entry.weightKg,
-      bodyFatPct: entry.bodyFatPct || state.profile.bodyFatPct,
-    };
-    const targetKg = updatedProfile.targetWeightKg ?? 65;
-    const check = recalculateOnMilestoneCheck(updatedProfile, nextStartWeightKg, targetKg);
-
-    const regenerated = generateWeeklyPlan({
-      targetCalories: check.updatedPlan.targetCalories,
-      cookingStyle: state.cookingStyle,
-      excludedFoodIds: state.excludedFoodIds,
-      foodDatabase: getMergedFoodPool(state.customFoods),
-    });
+    const latestExistingDate = state.metrics[state.metrics.length - 1]?.date;
+    const isBackfill = Boolean(latestExistingDate && entry.date < latestExistingDate);
 
     persistAndSet(set, get, {
-      startWeightKg: nextStartWeightKg,
       metrics: nextMetrics,
-      profile: updatedProfile,
-      days: regenerated.status === 'OK' ? regenerated.days : state.days,
-      emptyPoolMissingMeal:
-        regenerated.status === ERROR_CODES.EMPTY_FOOD_POOL ? regenerated.missingMealType : null,
     });
 
-    if (check.milestoneReached) {
-      get().showToast(
-        `Chạm cột mốc ${check.milestoneReached.stage} (${check.milestoneReached.targetKg}kg)! Khẩu phần tự động chỉnh còn ${check.updatedPlan.targetCalories} kcal.`,
-      );
-    } else {
-      get().showToast('Đã lưu chỉ số buổi sáng & đồng bộ lộ trình!');
-    }
+    get().showToast(
+      isBackfill
+        ? `Đã bổ sung chỉ số ngày ${entry.date} vào lịch sử`
+        : 'Đã lưu chỉ số cơ thể vào lịch sử xu hướng',
+    );
   },
 
   deleteBodyMetric: (id) => {
     const state = get();
-    if (state.metrics.length <= 1) {
-      get().showToast('Cần giữ lại ít nhất 1 mốc khởi điểm', 'info');
+    const remaining = state.metrics.filter((m) => m.id !== id);
+    if (remaining.length === state.metrics.length) {
       return;
     }
-    const remaining = state.metrics.filter((m) => m.id !== id);
-    const latestRemaining = remaining[remaining.length - 1];
-    const updatedProfile = latestRemaining
-      ? { ...state.profile, weightKg: latestRemaining.weightKg }
-      : state.profile;
     persistAndSet(set, get, {
       metrics: remaining,
-      startWeightKg: remaining[0]?.weightKg ?? state.startWeightKg,
-      profile: updatedProfile,
     });
     get().showToast('Đã xóa dòng chỉ số', 'info');
   },
@@ -249,7 +334,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   setCookingStyle: (style) => {
     const state = get();
-    const plan = calculateNutritionPlan(state.profile);
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
     const result = generateWeeklyPlan({
       targetCalories: plan.targetCalories,
       cookingStyle: style,
@@ -272,7 +357,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       get().showToast('Đã hết 7 ngày dùng thử Tự động hóa. Vào tab Ví để tích điểm gia hạn!', 'error');
       return;
     }
-    const plan = calculateNutritionPlan(state.profile);
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
     const result = generateWeeklyPlan({
       targetCalories: plan.targetCalories,
       cookingStyle: state.cookingStyle,
@@ -297,7 +382,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       get().showToast('Cần gói Tự động hóa để xúc xắc đổi món!', 'error');
       return;
     }
-    const plan = calculateNutritionPlan(state.profile);
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
     const nextDays = state.days.map((d, idx) =>
       idx === dayIndex
         ? rerollSingleMeal(d, mealIndex, {
@@ -337,7 +422,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const state = get();
     if (state.excludedFoodIds.includes(foodId)) return;
     const nextExcluded = [...state.excludedFoodIds, foodId];
-    const plan = calculateNutritionPlan(state.profile);
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
     const result = generateWeeklyPlan({
       targetCalories: plan.targetCalories,
       cookingStyle: state.cookingStyle,
@@ -354,7 +439,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   restoreDefaultFoodPool: () => {
     const state = get();
-    const plan = calculateNutritionPlan(state.profile);
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
     const result = generateWeeklyPlan({
       targetCalories: plan.targetCalories,
       cookingStyle: 'all',
