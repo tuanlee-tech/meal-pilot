@@ -36,7 +36,7 @@ const LazyCustomFoodsPage = createLazySubpage(
   () => import('./features/custom-foods/CustomFoodsPage'),
   {
     pageName: 'custom-foods',
-    title: 'Món ăn của tôi',
+    title: 'Kho món',
   },
 );
 

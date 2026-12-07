@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { calculateNutritionPlan } from '../../core/calculator';
-import { mergeFoodPool } from '../../core/custom-food';
+import { resolveEffectiveFoodPool } from '../../core/food-catalog';
 import {
   filterFoodPoolForPicker,
   getSlotCalorieBudget,
@@ -27,11 +27,15 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
   const cookingStyle = useActiveAppStore((s) => s.cookingStyle, isActive);
   const excludedFoodIds = useActiveAppStore((s) => s.excludedFoodIds, isActive);
   const customFoods = useActiveAppStore((s) => s.customFoods, isActive);
+  const defaultFoodOverrides = useActiveAppStore((s) => s.defaultFoodOverrides, isActive);
+  const deletedDefaultFoodIds = useActiveAppStore((s) => s.deletedDefaultFoodIds, isActive);
+  const pendingMealFocus = useActiveAppStore((s) => s.pendingMealFocus, isActive);
   const profile = useActiveAppStore((s) => s.profile, isActive);
   const metabolicAdjustment = useActiveAppStore((s) => s.metabolicAdjustment, isActive);
   const emptyPoolMissingMeal = useActiveAppStore((s) => s.emptyPoolMissingMeal, isActive);
 
   const setActiveDayIndex = useActiveAppStore((s) => s.setActiveDayIndex, isActive);
+  const clearPendingMealFocus = useActiveAppStore((s) => s.clearPendingMealFocus, isActive);
   const setMealStructure = useActiveAppStore((s) => s.setMealStructure, isActive);
   const setCookingStyle = useActiveAppStore((s) => s.setCookingStyle, isActive);
   const regenerateMealPlan = useActiveAppStore((s) => s.regenerateMealPlan, isActive);
@@ -59,8 +63,14 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
   );
 
   const foodPool = useMemo(
-    () => mergeFoodPool(defaultFoodDb as FoodItem[], customFoods),
-    [customFoods],
+    () =>
+      resolveEffectiveFoodPool(
+        defaultFoodDb as FoodItem[],
+        customFoods,
+        defaultFoodOverrides,
+        deletedDefaultFoodIds,
+      ),
+    [customFoods, defaultFoodOverrides, deletedDefaultFoodIds],
   );
 
   const pickerFoods = useMemo(
@@ -132,6 +142,8 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
     days,
     activeDay,
     activeDayIndex,
+    pendingMealFocus,
+    clearPendingMealFocus,
     filteredMeals,
     searchQuery,
     setSearchQuery,

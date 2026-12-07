@@ -43,7 +43,7 @@ function WalletTabContent({ isActive }: { isActive: boolean }) {
     earlyBirdFreeMode,
     gasUrl,
     themeMode,
-    customFoodsCount,
+    catalogFoodsCount,
     watchAdForPoints,
     claimReferralBonus,
     unlockProWithPoints,
@@ -211,8 +211,8 @@ function WalletTabContent({ isActive }: { isActive: boolean }) {
 
           <ListItem
             link="/custom-foods/"
-            title="Món ăn của tôi"
-            after={`${customFoodsCount} món`}
+            title="Kho món"
+            after={`${catalogFoodsCount} món`}
           >
             <div slot="media" className="fm-ios-icon-box" style={{ background: '#10b981' }}>
               <MenuPlateIcon size={16} />

@@ -5,7 +5,7 @@ Các quyết định thiết kế đã chốt của đợt này lưu tại [phas
 
 > **Nguyên tắc thực thi**: Mỗi ticket triển khai trong **1 phiên chat mới sạch bối cảnh** bằng skill `/implement`, chọn model theo cột `Model` (tra tên model tại [docs/agents/model-routing.md](../docs/agents/model-routing.md)).
 
-## Phase 2 (Đang mở)
+## Phase 2 (Đã hoàn thành)
 
 Thiết lập số bữa ăn động theo Cấu trúc bữa ăn, CRUD hai lớp trên tab Thực đơn, quản lý Kho món toàn diện, truy vết chéo Thực đơn-Mua sắm và Mốc khởi điểm bất biến & Hiệu chỉnh sinh học theo tuần.
 
@@ -21,8 +21,8 @@ Thiết lập số bữa ăn động theo Cấu trúc bữa ăn, CRUD hai lớp 
 | 1 | [adaptive-profile-checkpoint/01 — Mốc khởi điểm bất biến, Ghi cân độc lập và Hiệu chỉnh sinh học chu kỳ 7 ngày](adaptive-profile-checkpoint/issues/01-moc-khoi-diem-va-hieu-chinh-sinh-hoc-tuan.md) | None | `resolved` | Mạnh |
 | 2 | [dynamic-meal-plan-and-grocery/01 — Co giãn nguyên liệu có chọn lọc và Thiết lập Cấu trúc 2/3/4 bữa ăn](dynamic-meal-plan-and-grocery/issues/01-co-gian-chon-loc-va-cau-truc-bua-an.md) | `adaptive-profile-checkpoint/01` | `resolved` | Mạnh |
 | 3 | [dynamic-meal-plan-and-grocery/02 — CRUD Bữa đã lên trên Lịch ngày và Đổi buổi xuyên ngày](dynamic-meal-plan-and-grocery/issues/02-crud-lich-an-ngay-va-doi-buoi-xuyen-ngay.md) | `dynamic-meal-plan-and-grocery/01` | `resolved` | Mạnh |
-| 4a *(song song được)* | [dynamic-meal-plan-and-grocery/03 — Quản lý Kho món toàn diện từ tab Thực đơn và Đồng bộ ngược vào tuần](dynamic-meal-plan-and-grocery/issues/03-quan-ly-kho-mon-toan-dien-tu-thuc-don.md) | `dynamic-meal-plan-and-grocery/02` | `ready-for-agent` | Mạnh |
-| 4b *(song song được)* | [dynamic-meal-plan-and-grocery/04 — Truy vết quan hệ chéo Thực đơn - Mua sắm và Ghi nhận khối lượng thực tế đã mua](dynamic-meal-plan-and-grocery/issues/04-truy-vet-cheo-mua-sam-va-khoi-luong-da-mua.md) | `dynamic-meal-plan-and-grocery/02` | `ready-for-agent` | Mạnh |
+| 4a *(song song được)* | [dynamic-meal-plan-and-grocery/03 — Quản lý Kho món toàn diện từ tab Thực đơn và Đồng bộ ngược vào tuần](dynamic-meal-plan-and-grocery/issues/03-quan-ly-kho-mon-toan-dien-tu-thuc-don.md) | `dynamic-meal-plan-and-grocery/02` | `resolved` | Mạnh |
+| 4b *(song song được)* | [dynamic-meal-plan-and-grocery/04 — Truy vết quan hệ chéo Thực đơn - Mua sắm và Ghi nhận khối lượng thực tế đã mua](dynamic-meal-plan-and-grocery/issues/04-truy-vet-cheo-mua-sam-va-khoi-luong-da-mua.md) | `dynamic-meal-plan-and-grocery/02` | `resolved` | Mạnh |
 
 ## Đặc tả (Specs) Phase 1 (Đã hoàn thành)
 

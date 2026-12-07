@@ -1,20 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
-import { calculateNutritionPlan } from '../../core/calculator';
 import {
-  validateFoodOverrideInput,
   type CustomFoodDraft,
   type CustomIngredientDraft,
 } from '../../core/custom-food';
 import {
   buildCatalogEntries,
-  cleanExcludedFoodIds,
   filterCatalogEntries,
   inferIngredientScalable,
-  resolveEffectiveFoodPool,
-  restoreAllDefaultFoodsState,
-  restoreSingleDefaultFoodState,
-  syncFoodDeletionToWeeklyPlan,
-  syncFoodUpdateToWeeklyPlan,
   type CatalogOriginFilter,
   type CatalogSlotFilter,
 } from '../../core/food-catalog';
@@ -177,6 +169,10 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
   const addCustomFoodStore = useAppStore((s) => s.addCustomFood);
   const updateCustomFoodStore = useAppStore((s) => s.updateCustomFood);
   const deleteCustomFoodStore = useAppStore((s) => s.deleteCustomFood);
+  const updateDefaultFoodOverrideStore = useAppStore((s) => s.updateDefaultFoodOverride);
+  const deleteDefaultFoodStore = useAppStore((s) => s.deleteDefaultFood);
+  const restoreDefaultFoodStore = useAppStore((s) => s.restoreDefaultFood);
+  const restoreAllDefaultFoodsStore = useAppStore((s) => s.restoreAllDefaultFoods);
 
   const [query, setQuery] = useState('');
   const [originFilter, setOriginFilter] = useState<CatalogOriginFilter>('all');
@@ -273,52 +269,9 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
       if (actionsOverride?.updateDefaultFoodOverride) {
         return actionsOverride.updateDefaultFoodOverride(foodId, draft);
       }
-      const storeActions = useAppStore.getState() as unknown as Partial<FoodCatalogStoreActions>;
-      if (typeof storeActions.updateDefaultFoodOverride === 'function') {
-        return storeActions.updateDefaultFoodOverride(foodId, draft);
-      }
-
-      const state = useAppStore.getState();
-      const baseFood = DEFAULT_FOODS.find((f) => f.id === foodId);
-      if (!baseFood) {
-        return { ok: false, error: 'Không tìm thấy món mặc định cần cập nhật' };
-      }
-      const existing = state.defaultFoodOverrides[foodId] ?? baseFood;
-      const validated = validateFoodOverrideInput(existing, draft);
-      if (!validated.ok) {
-        return validated;
-      }
-      const updatedItem: FoodItem = {
-        ...validated.item,
-        id: baseFood.id,
-        ...(baseFood.imageUrl ? { imageUrl: baseFood.imageUrl } : {}),
-      };
-      const nextOverrides = {
-        ...state.defaultFoodOverrides,
-        [foodId]: updatedItem,
-      };
-      const nextDeleted = state.deletedDefaultFoodIds.filter((id) => id !== foodId);
-      const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
-      const nextPool = resolveEffectiveFoodPool(
-        DEFAULT_FOODS,
-        state.customFoods,
-        nextOverrides,
-        nextDeleted,
-      );
-      const nextDays = syncFoodUpdateToWeeklyPlan(state.days, updatedItem, {
-        targetCalories: plan.targetCalories,
-        mealStructure: state.mealStructure,
-        foodDatabase: nextPool,
-      });
-      useAppStore.setState({
-        defaultFoodOverrides: nextOverrides,
-        deletedDefaultFoodIds: nextDeleted,
-        days: nextDays,
-      });
-      state.showToast(`Đã lưu tùy chỉnh "${updatedItem.name}" vào Kho món!`);
-      return { ok: true, item: updatedItem };
+      return updateDefaultFoodOverrideStore(foodId, draft);
     },
-    [actionsOverride],
+    [actionsOverride, updateDefaultFoodOverrideStore],
   );
 
   const deleteDefaultFood = useCallback(
@@ -327,38 +280,9 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
         actionsOverride.deleteDefaultFood(foodId);
         return;
       }
-      const storeActions = useAppStore.getState() as unknown as Partial<FoodCatalogStoreActions>;
-      if (typeof storeActions.deleteDefaultFood === 'function') {
-        storeActions.deleteDefaultFood(foodId);
-        return;
-      }
-
-      const state = useAppStore.getState();
-      if (!DEFAULT_FOODS.some((f) => f.id === foodId)) return;
-      const nextDeleted = state.deletedDefaultFoodIds.includes(foodId)
-        ? state.deletedDefaultFoodIds
-        : [...state.deletedDefaultFoodIds, foodId];
-      const nextExcluded = cleanExcludedFoodIds(state.excludedFoodIds, foodId);
-      const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
-      const nextPool = resolveEffectiveFoodPool(
-        DEFAULT_FOODS,
-        state.customFoods,
-        state.defaultFoodOverrides,
-        nextDeleted,
-      );
-      const nextDays = syncFoodDeletionToWeeklyPlan(state.days, foodId, {
-        targetCalories: plan.targetCalories,
-        mealStructure: state.mealStructure,
-        foodDatabase: nextPool,
-      });
-      useAppStore.setState({
-        deletedDefaultFoodIds: nextDeleted,
-        excludedFoodIds: nextExcluded,
-        days: nextDays,
-      });
-      state.showToast('Đã xóa món mặc định khỏi Kho món (có thể khôi phục bất cứ lúc nào)', 'info');
+      deleteDefaultFoodStore(foodId);
     },
-    [actionsOverride],
+    [actionsOverride, deleteDefaultFoodStore],
   );
 
   const restoreDefaultFood = useCallback(
@@ -367,34 +291,9 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
         actionsOverride.restoreDefaultFood(foodId);
         return;
       }
-      const storeActions = useAppStore.getState() as unknown as Partial<FoodCatalogStoreActions>;
-      if (typeof storeActions.restoreDefaultFood === 'function') {
-        storeActions.restoreDefaultFood(foodId);
-        return;
-      }
-
-      const state = useAppStore.getState();
-      const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
-      const restored = restoreSingleDefaultFoodState({
-        foodId,
-        defaultFoods: DEFAULT_FOODS,
-        customFoods: state.customFoods,
-        defaultFoodOverrides: state.defaultFoodOverrides,
-        deletedDefaultFoodIds: state.deletedDefaultFoodIds,
-        days: state.days,
-        targetCalories: plan.targetCalories,
-        mealStructure: state.mealStructure,
-      });
-      useAppStore.setState({
-        defaultFoodOverrides: restored.defaultFoodOverrides,
-        deletedDefaultFoodIds: restored.deletedDefaultFoodIds,
-        days: restored.days,
-      });
-      if (restored.restoredFood) {
-        state.showToast(`Đã khôi phục mặc định cho "${restored.restoredFood.name}"!`);
-      }
+      restoreDefaultFoodStore(foodId);
     },
-    [actionsOverride],
+    [actionsOverride, restoreDefaultFoodStore],
   );
 
   const restoreAllDefaultFoods = useCallback((): void => {
@@ -402,30 +301,8 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
       actionsOverride.restoreAllDefaultFoods();
       return;
     }
-    const storeActions = useAppStore.getState() as unknown as Partial<FoodCatalogStoreActions>;
-    if (typeof storeActions.restoreAllDefaultFoods === 'function') {
-      storeActions.restoreAllDefaultFoods();
-      return;
-    }
-
-    const state = useAppStore.getState();
-    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
-    const restoredAll = restoreAllDefaultFoodsState({
-      defaultFoods: DEFAULT_FOODS,
-      customFoods: state.customFoods,
-      defaultFoodOverrides: state.defaultFoodOverrides,
-      deletedDefaultFoodIds: state.deletedDefaultFoodIds,
-      days: state.days,
-      targetCalories: plan.targetCalories,
-      mealStructure: state.mealStructure,
-    });
-    useAppStore.setState({
-      defaultFoodOverrides: restoredAll.defaultFoodOverrides,
-      deletedDefaultFoodIds: restoredAll.deletedDefaultFoodIds,
-      days: restoredAll.days,
-    });
-    state.showToast('Đã khôi phục toàn bộ 24 món mặc định gốc!');
-  }, [actionsOverride]);
+    restoreAllDefaultFoodsStore();
+  }, [actionsOverride, restoreAllDefaultFoodsStore]);
 
   const saveFoodEdit = useCallback(
     (entry: CatalogFoodEntry, draft: CustomFoodDraft): FoodMutationResult => {

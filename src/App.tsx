@@ -10,6 +10,7 @@ import { WalletPage } from './features/wallet/WalletPage';
 import { appRoutes } from './routes';
 import { requestPersistentStorage } from './storage/app-storage';
 import { useAppStore } from './store/useAppStore';
+import type { MealSlotType } from './types/domain';
 
 export function App() {
   const themeMode = useAppStore((s) => s.themeMode);
@@ -46,6 +47,16 @@ export function App() {
   const handleGoToMealPlan = useCallback(() => {
     switchToTab('mealplan', '#view-mealplan');
   }, [switchToTab]);
+
+  const handleJumpToMeal = useCallback(
+    (dayIndex: number, slotType: MealSlotType) => {
+      const store = useAppStore.getState();
+      store.setActiveDayIndex(dayIndex);
+      store.setPendingMealFocus({ dayIndex, slotType });
+      switchToTab('mealplan', '#view-mealplan');
+    },
+    [switchToTab],
+  );
 
   if (!hydrated) {
     return (
@@ -100,7 +111,10 @@ export function App() {
             onTabShow={() => setActiveTab('grocery')}
           >
             <FeatureErrorBoundary featureName="Mua sắm">
-              <GroceryPage isActive={activeTab === 'grocery'} />
+              <GroceryPage
+                isActive={activeTab === 'grocery'}
+                onJumpToMeal={handleJumpToMeal}
+              />
             </FeatureErrorBoundary>
           </View>
 

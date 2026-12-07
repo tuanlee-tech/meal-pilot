@@ -1,7 +1,11 @@
 import { useMemo, useState } from 'react';
+import { resolveEffectiveFoodPool } from '../../core/food-catalog';
 import { checkProAccess } from '../../core/quota-engine';
-import { GOOGLE_APPS_SCRIPT_TEMPLATE } from '../../storage/app-storage';
+import defaultFoodDb from '../../data/food-database.json';
 import { useActiveAppStore, useAppStore } from '../../store/useAppStore';
+import type { FoodItem } from '../../types/domain';
+
+const DEFAULT_FOODS = defaultFoodDb as FoodItem[];
 
 export function useWalletSync({ isActive = true }: { isActive?: boolean } = {}) {
   const wallet = useActiveAppStore((s) => s.wallet, isActive);
@@ -9,7 +13,20 @@ export function useWalletSync({ isActive = true }: { isActive?: boolean } = {}) 
   const gasUrl = useActiveAppStore((s) => s.gasUrl, isActive);
   const themeMode = useActiveAppStore((s) => s.themeMode, isActive);
   const osTheme = useActiveAppStore((s) => s.osTheme, isActive);
-  const customFoodsCount = useActiveAppStore((s) => s.customFoods.length, isActive);
+  const customFoods = useActiveAppStore((s) => s.customFoods, isActive);
+  const defaultFoodOverrides = useActiveAppStore((s) => s.defaultFoodOverrides, isActive);
+  const deletedDefaultFoodIds = useActiveAppStore((s) => s.deletedDefaultFoodIds, isActive);
+  const customFoodsCount = customFoods.length;
+  const catalogFoodsCount = useMemo(
+    () =>
+      resolveEffectiveFoodPool(
+        DEFAULT_FOODS,
+        customFoods,
+        defaultFoodOverrides,
+        deletedDefaultFoodIds,
+      ).length,
+    [customFoods, defaultFoodOverrides, deletedDefaultFoodIds],
+  );
 
   const watchAdForPoints = useActiveAppStore((s) => s.watchAdForPoints, isActive);
   const claimReferralBonus = useActiveAppStore((s) => s.claimReferralBonus, isActive);
@@ -55,6 +72,7 @@ export function useWalletSync({ isActive = true }: { isActive?: boolean } = {}) 
   const copyAppsScript = async () => {
     try {
       if (navigator.clipboard?.writeText) {
+        const { GOOGLE_APPS_SCRIPT_TEMPLATE } = await import('../../storage/gas-template');
         await navigator.clipboard.writeText(GOOGLE_APPS_SCRIPT_TEMPLATE);
         showToast('Đã copy mã Code.gs vào bộ nhớ tạm!');
       } else {
@@ -73,6 +91,7 @@ export function useWalletSync({ isActive = true }: { isActive?: boolean } = {}) 
     themeMode,
     osTheme,
     customFoodsCount,
+    catalogFoodsCount,
     isSyncing,
     watchAdForPoints,
     claimReferralBonus,

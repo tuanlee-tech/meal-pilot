@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   Block,
   Button,
@@ -16,6 +16,7 @@ import {
   CloseXIcon,
   EditPenIcon,
   MealSlotBadgeIcon,
+  MenuPlateIcon,
   PlusTinyIcon,
   RefreshIcon,
   SearchGlassIcon,
@@ -34,7 +35,7 @@ import {
   widgetItemVariants,
 } from '../../config/motion';
 import { getSlotCalorieBudget, isEmptyMeal } from '../../core/meal-matcher';
-import type { MealStructure, PlannedMeal } from '../../types/domain';
+import type { MealSlotType, MealStructure, PlannedMeal } from '../../types/domain';
 import {
   COOKING_FILTERS,
   compactFriendlyChip,
@@ -42,11 +43,11 @@ import {
   SLOT_META,
   type MealStructureTabId,
 } from './constants';
-import { MealImageModal } from './MealImageModal';
 import { MealThumbnail } from './MealThumbnail';
 import { useMealPlan } from './useMealPlan';
 
 const LazyMealPlanSheets = lazy(() => import('./MealPlanSheets'));
+const LazyMealImageModal = lazy(() => import('./MealImageModal'));
 
 export function MealPlanPage({ isActive = true }: { isActive?: boolean }) {
   return (
@@ -61,6 +62,8 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
     days,
     activeDay,
     activeDayIndex,
+    pendingMealFocus,
+    clearPendingMealFocus,
     filteredMeals,
     searchQuery,
     setSearchQuery,
@@ -103,11 +106,58 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
   const [dayPickerOpen, setDayPickerOpen] = useState(false);
   const [previewMeal, setPreviewMeal] = useState<PlannedMeal | null>(null);
   const [sheetsMounted, setSheetsMounted] = useState(false);
+  const [focusedSlot, setFocusedSlot] = useState<{ dayIndex: number; slotType: MealSlotType } | null>(null);
+  const mealCardRefs = useRef<Partial<Record<MealSlotType, HTMLDivElement | null>>>({});
   if ((swapSource !== null || pickerTarget !== null) && !sheetsMounted) setSheetsMounted(true);
+
+  useEffect(() => {
+    if (!isActive || !pendingMealFocus) return;
+    const { dayIndex, slotType } = pendingMealFocus;
+    if (activeDayIndex !== dayIndex) {
+      setActiveDayIndex(dayIndex);
+    }
+    setSearchOpen(false);
+    setSearchQuery('');
+    setSortableEnabled(false);
+    setDayPickerOpen(false);
+    setFocusedSlot({ dayIndex, slotType });
+    clearPendingMealFocus();
+  }, [
+    isActive,
+    pendingMealFocus,
+    activeDayIndex,
+    setActiveDayIndex,
+    setSearchQuery,
+    clearPendingMealFocus,
+  ]);
+
+  useEffect(() => {
+    if (!focusedSlot || focusedSlot.dayIndex !== activeDayIndex) return;
+    const targetEl = mealCardRefs.current[focusedSlot.slotType];
+    if (targetEl && typeof targetEl.scrollIntoView === 'function') {
+      try {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch {
+        // Fallback an toàn trong jsdom
+      }
+    }
+    const timer = window.setTimeout(() => {
+      setFocusedSlot(null);
+    }, 2600);
+    return () => window.clearTimeout(timer);
+  }, [focusedSlot, activeDayIndex]);
 
   const openMealDetail = (dayIdx: number, mealIdx: number) => {
     try {
       f7?.views?.current?.router?.navigate(`/meal-detail/${dayIdx}/${mealIdx}/`);
+    } catch {
+      // Fallback
+    }
+  };
+
+  const openFoodCatalog = () => {
+    try {
+      f7?.views?.current?.router?.navigate('/custom-foods/');
     } catch {
       // Fallback
     }
@@ -125,6 +175,16 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
         </div>
 
         <div className="fm-top-actions">
+          <motion.button
+            type="button"
+            aria-label="Mở Kho món"
+            className="fm-icon-btn"
+            whileTap={{ scale: 0.9 }}
+            onClick={openFoodCatalog}
+            title="Kho món"
+          >
+            <MenuPlateIcon size={18} />
+          </motion.button>
           <motion.button
             type="button"
             aria-label={searchOpen ? 'Đóng tìm kiếm' : 'Tìm kiếm món ăn'}
@@ -443,10 +503,19 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                         const empty = isEmptyMeal(meal);
                         const slotBudget = getSlotCalorieBudget(targetCalories, mealStructure, meal.slotType);
                         const chips = meal.ingredients.slice(0, 3);
+                        const isFocused =
+                          focusedSlot !== null &&
+                          focusedSlot.dayIndex === activeDay.dayIndex &&
+                          focusedSlot.slotType === meal.slotType;
+                        const bindCardRef = (node: HTMLDivElement | null) => {
+                          mealCardRefs.current[meal.slotType] = node;
+                        };
                         const cardNode = empty ? (
                           <motion.div
+                            ref={bindCardRef}
                             key={`${activeDay.dayIndex}-${meal.slotType}-empty-${idx}`}
-                            className="fm-meal-card is-empty"
+                            data-meal-slot={meal.slotType}
+                            className={`fm-meal-card is-empty ${isFocused ? 'is-focused-from-grocery' : ''}`}
                             variants={widgetItemVariants}
                           >
                             <div className="fm-meal-card-main">
@@ -496,8 +565,10 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                           </motion.div>
                         ) : (
                           <motion.div
+                            ref={bindCardRef}
                             key={`${activeDay.dayIndex}-${meal.slotType}-${meal.foodId}-${idx}`}
-                            className={`fm-meal-card ${meal.eaten ? 'is-eaten' : ''}`}
+                            data-meal-slot={meal.slotType}
+                            className={`fm-meal-card ${meal.eaten ? 'is-eaten' : ''} ${isFocused ? 'is-focused-from-grocery' : ''}`}
                             variants={widgetItemVariants}
                             whileTap={WIDGET_TAP}
                             onClick={() => openMealDetail(activeDay.dayIndex, idx)}
@@ -644,10 +715,14 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
           </>
         )}
       </motion.div>
-      <MealImageModal
-        meal={previewMeal}
-        onClose={() => setPreviewMeal(null)}
-      />
+      {previewMeal !== null && (
+        <Suspense fallback={null}>
+          <LazyMealImageModal
+            meal={previewMeal}
+            onClose={() => setPreviewMeal(null)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

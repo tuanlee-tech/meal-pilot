@@ -2,7 +2,23 @@ import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { ERROR_CODES, NUTRITION_CONSTANTS } from '../config/constants';
 import { calculateNutritionPlan } from '../core/calculator';
-import { mergeFoodPool, validateCustomFoodInput, type CustomFoodDraft } from '../core/custom-food';
+import {
+  validateCustomFoodInput,
+  validateFoodOverrideInput,
+  type CustomFoodDraft,
+} from '../core/custom-food';
+import {
+  cleanExcludedFoodIds,
+  resolveEffectiveFoodPool,
+  restoreAllDefaultFoodsState,
+  restoreSingleDefaultFoodState,
+  syncFoodDeletionToWeeklyPlan,
+  syncFoodUpdateToWeeklyPlan,
+} from '../core/food-catalog';
+import {
+  computeNextGroceryPurchaseState,
+  resetAllGroceryPurchases,
+} from '../core/grocery-tracker';
 import {
   applyMealPortionMultiplier,
   applyMealStructureToWeeklyPlan,
@@ -45,8 +61,10 @@ import type {
   GroceryCategory,
   GroceryMode,
   MealStructure,
+  PendingMealFocus,
   RecalibrationComputationResult,
   RecalibrationEligibility,
+  TrackedGroceryItem,
 } from '../types/domain';
 
 export interface ToastMessage {
@@ -58,6 +76,7 @@ export interface ToastMessage {
 interface AppStore extends PersistedAppState {
   hydrated: boolean;
   toast: ToastMessage | null;
+  pendingMealFocus: PendingMealFocus | null;
   setStorageAdapter: (adapter?: AsyncStorageAdapter) => void;
   hydrate: (options?: {
     asyncAdapter?: AsyncStorageAdapter;
@@ -65,6 +84,8 @@ interface AppStore extends PersistedAppState {
   }) => Promise<void>;
   clearToast: () => void;
   showToast: (text: string, tone?: ToastMessage['tone']) => void;
+  setPendingMealFocus: (focus: PendingMealFocus | null) => void;
+  clearPendingMealFocus: () => void;
   updateProfileAndRecalculate: (
     nextProfile: BodyProfileInput,
     nowIso?: string,
@@ -102,9 +123,14 @@ interface AppStore extends PersistedAppState {
   addCustomFood: (draft: CustomFoodDraft) => { ok: true; item: FoodItem } | { ok: false; error: string };
   updateCustomFood: (foodId: string, draft: CustomFoodDraft) => { ok: true; item: FoodItem } | { ok: false; error: string };
   deleteCustomFood: (foodId: string) => void;
+  updateDefaultFoodOverride: (foodId: string, draft: CustomFoodDraft) => { ok: true; item: FoodItem } | { ok: false; error: string };
+  deleteDefaultFood: (foodId: string) => void;
+  restoreDefaultFood: (foodId: string) => void;
+  restoreAllDefaultFoods: () => void;
   setGroceryMode: (mode: GroceryMode) => void;
   toggleCustomGroceryDay: (dayIndex: number) => void;
   toggleGroceryChecked: (groceryKey: string, dayIndices?: number[]) => void;
+  toggleTrackedGroceryItem: (item: TrackedGroceryItem) => void;
   resetGroceryChecked: () => void;
   setCustomIngredientPrice: (ingredientId: string, priceVnd: number) => void;
   addManualGroceryItem: (name: string, category: GroceryCategory, costVnd: number) => void;
@@ -160,8 +186,17 @@ function persistAndSet(
   void scheduleSaveAppState(extractPersistedState(get()));
 }
 
-function getMergedFoodPool(customFoods: readonly FoodItem[]): FoodItem[] {
-  return mergeFoodPool(defaultFoodDb as FoodItem[], customFoods);
+const DEFAULT_FOODS = defaultFoodDb as FoodItem[];
+
+function getEffectiveFoodPool(
+  state: Pick<PersistedAppState, 'customFoods' | 'defaultFoodOverrides' | 'deletedDefaultFoodIds'>,
+): FoodItem[] {
+  return resolveEffectiveFoodPool(
+    DEFAULT_FOODS,
+    state.customFoods,
+    state.defaultFoodOverrides,
+    state.deletedDefaultFoodIds,
+  );
 }
 
 function resolveCalendarDate(nowIso?: string): string {
@@ -179,6 +214,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   ...initial,
   hydrated: !hasIndexedDbRuntime,
   toast: null,
+  pendingMealFocus: null,
 
   setStorageAdapter: (adapter) => {
     setActiveAsyncStorageAdapter(adapter);
@@ -207,6 +243,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   clearToast: () => set({ toast: null }),
   showToast: (text, tone = 'success') => set({ toast: { id: Date.now(), text, tone } }),
+  setPendingMealFocus: (focus) => set({ pendingMealFocus: focus }),
+  clearPendingMealFocus: () => set({ pendingMealFocus: null }),
 
   updateProfileAndRecalculate: (nextProfile, nowIso) => {
     const state = get();
@@ -241,7 +279,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         mealStructure: state.mealStructure,
         cookingStyle: state.cookingStyle,
         excludedFoodIds: state.excludedFoodIds,
-        foodDatabase: getMergedFoodPool(state.customFoods),
+        foodDatabase: getEffectiveFoodPool(state),
       });
       if (result.status === 'OK') {
         nextDays = result.days;
@@ -253,7 +291,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       nextDays = rescaleWeeklyPlan(nextDays, {
         targetCalories: plan.targetCalories,
         mealStructure: state.mealStructure,
-        foodDatabase: getMergedFoodPool(state.customFoods),
+        foodDatabase: getEffectiveFoodPool(state),
       });
     }
 
@@ -305,7 +343,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const nextDays = rescaleWeeklyPlan(state.days, {
       targetCalories: result.nextPlan.targetCalories,
       mealStructure: state.mealStructure,
-      foodDatabase: getMergedFoodPool(state.customFoods),
+      foodDatabase: getEffectiveFoodPool(state),
     });
 
     persistAndSet(set, get, {
@@ -373,7 +411,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       targetCalories: plan.targetCalories,
       cookingStyle: state.cookingStyle,
       excludedFoodIds: state.excludedFoodIds,
-      foodDatabase: getMergedFoodPool(state.customFoods),
+      foodDatabase: getEffectiveFoodPool(state),
     });
     if (result.status === 'OK') {
       persistAndSet(set, get, {
@@ -398,7 +436,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       mealStructure: state.mealStructure,
       cookingStyle: style,
       excludedFoodIds: state.excludedFoodIds,
-      foodDatabase: getMergedFoodPool(state.customFoods),
+      foodDatabase: getEffectiveFoodPool(state),
     });
     persistAndSet(set, get, {
       cookingStyle: style,
@@ -422,7 +460,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       mealStructure: state.mealStructure,
       cookingStyle: state.cookingStyle,
       excludedFoodIds: state.excludedFoodIds,
-      foodDatabase: getMergedFoodPool(state.customFoods),
+      foodDatabase: getEffectiveFoodPool(state),
     });
     persistAndSet(set, get, {
       days: result.status === 'OK' ? result.days : state.days,
@@ -450,7 +488,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
             mealStructure: state.mealStructure,
             cookingStyle: state.cookingStyle,
             excludedFoodIds: state.excludedFoodIds,
-            foodDatabase: getMergedFoodPool(state.customFoods),
+            foodDatabase: getEffectiveFoodPool(state),
           })
         : d,
     );
@@ -461,7 +499,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   assignMealSlotFood: (dayIndex, mealIndex, foodId) => {
     const state = get();
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
-    const pool = getMergedFoodPool(state.customFoods);
+    const pool = getEffectiveFoodPool(state);
     const nextDays = state.days.map((d, idx) =>
       idx === dayIndex
         ? assignFoodToMealSlot(d, mealIndex, foodId, {
@@ -481,7 +519,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   clearMealSlot: (dayIndex, mealIndex) => {
     const state = get();
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
-    const pool = getMergedFoodPool(state.customFoods);
+    const pool = getEffectiveFoodPool(state);
     const nextDays = state.days.map((d, idx) =>
       idx === dayIndex
         ? clearPlannedMealSlot(d, mealIndex, {
@@ -498,7 +536,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   scaleMealPortion: (dayIndex, mealIndex, multiplier) => {
     const state = get();
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
-    const pool = getMergedFoodPool(state.customFoods);
+    const pool = getEffectiveFoodPool(state);
     const opts = {
       targetCalories: plan.targetCalories,
       mealStructure: state.mealStructure,
@@ -522,7 +560,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   setMealIngredientAmount: (dayIndex, mealIndex, ingredientIndex, amount) => {
     const state = get();
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
-    const pool = getMergedFoodPool(state.customFoods);
+    const pool = getEffectiveFoodPool(state);
     const nextDays = state.days.map((d, idx) =>
       idx === dayIndex
         ? updateMealIngredientAmount(d, mealIndex, ingredientIndex, amount, {
@@ -538,7 +576,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   swapMeals: (source, target) => {
     const state = get();
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
-    const pool = getMergedFoodPool(state.customFoods);
+    const pool = getEffectiveFoodPool(state);
     const nextDays = swapMealsAcrossWeek(state.days, source, target, {
       targetCalories: plan.targetCalories,
       mealStructure: state.mealStructure,
@@ -575,9 +613,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
     const result = generateWeeklyPlan({
       targetCalories: plan.targetCalories,
+      mealStructure: state.mealStructure,
       cookingStyle: state.cookingStyle,
       excludedFoodIds: nextExcluded,
-      foodDatabase: getMergedFoodPool(state.customFoods),
+      foodDatabase: getEffectiveFoodPool(state),
     });
     persistAndSet(set, get, {
       excludedFoodIds: nextExcluded,
@@ -590,15 +629,23 @@ export const useAppStore = create<AppStore>((set, get) => ({
   restoreDefaultFoodPool: () => {
     const state = get();
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
+    const restoredPool = resolveEffectiveFoodPool(
+      DEFAULT_FOODS,
+      state.customFoods,
+      state.defaultFoodOverrides,
+      [],
+    );
     const result = generateWeeklyPlan({
       targetCalories: plan.targetCalories,
+      mealStructure: state.mealStructure,
       cookingStyle: 'all',
       excludedFoodIds: [],
-      foodDatabase: getMergedFoodPool(state.customFoods),
+      foodDatabase: restoredPool,
     });
     persistAndSet(set, get, {
       cookingStyle: 'all',
       excludedFoodIds: [],
+      deletedDefaultFoodIds: [],
       days: result.status === 'OK' ? result.days : state.days,
       emptyPoolMissingMeal: null,
     });
@@ -614,7 +661,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     persistAndSet(set, get, {
       customFoods: [validated.item, ...state.customFoods],
     });
-    get().showToast(`Đã thêm "${validated.item.name}" vào Món ăn của tôi!`);
+    get().showToast(`Đã thêm "${validated.item.name}" vào Kho món!`);
     return { ok: true, item: validated.item };
   },
 
@@ -634,10 +681,24 @@ export const useAppStore = create<AppStore>((set, get) => ({
       ...(existing.imageUrl ? { imageUrl: existing.imageUrl } : {}),
       ingredients: draft.ingredients !== undefined ? validated.item.ingredients : existing.ingredients,
     };
-    persistAndSet(set, get, {
-      customFoods: state.customFoods.map((item) => (item.id === foodId ? updatedItem : item)),
+    const nextCustomFoods = state.customFoods.map((item) => (item.id === foodId ? updatedItem : item));
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
+    const nextPool = resolveEffectiveFoodPool(
+      DEFAULT_FOODS,
+      nextCustomFoods,
+      state.defaultFoodOverrides,
+      state.deletedDefaultFoodIds,
+    );
+    const nextDays = syncFoodUpdateToWeeklyPlan(state.days, updatedItem, {
+      targetCalories: plan.targetCalories,
+      mealStructure: state.mealStructure,
+      foodDatabase: nextPool,
     });
-    get().showToast(`Đã cập nhật "${updatedItem.name}"!`);
+    persistAndSet(set, get, {
+      customFoods: nextCustomFoods,
+      days: nextDays,
+    });
+    get().showToast(`Đã cập nhật "${updatedItem.name}" và đồng bộ thực đơn tuần!`);
     return { ok: true, item: updatedItem };
   },
 
@@ -646,11 +707,140 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (!state.customFoods.some((item) => item.id === foodId)) {
       return;
     }
-    persistAndSet(set, get, {
-      customFoods: state.customFoods.filter((item) => item.id !== foodId),
-      excludedFoodIds: state.excludedFoodIds.filter((id) => id !== foodId),
+    const nextCustomFoods = state.customFoods.filter((item) => item.id !== foodId);
+    const nextExcluded = cleanExcludedFoodIds(state.excludedFoodIds, foodId);
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
+    const nextPool = resolveEffectiveFoodPool(
+      DEFAULT_FOODS,
+      nextCustomFoods,
+      state.defaultFoodOverrides,
+      state.deletedDefaultFoodIds,
+    );
+    const nextDays = syncFoodDeletionToWeeklyPlan(state.days, foodId, {
+      targetCalories: plan.targetCalories,
+      mealStructure: state.mealStructure,
+      foodDatabase: nextPool,
     });
-    get().showToast('Đã xóa món ăn khỏi danh sách Món của tôi', 'info');
+    persistAndSet(set, get, {
+      customFoods: nextCustomFoods,
+      excludedFoodIds: nextExcluded,
+      days: nextDays,
+    });
+    get().showToast('Đã xóa món ăn khỏi Kho món và cập nhật lịch ăn tuần', 'info');
+  },
+
+  updateDefaultFoodOverride: (foodId, draft) => {
+    const state = get();
+    const baseFood = DEFAULT_FOODS.find((f) => f.id === foodId);
+    if (!baseFood) {
+      return { ok: false, error: 'Không tìm thấy món mặc định cần cập nhật' };
+    }
+    const existing = state.defaultFoodOverrides[foodId] ?? baseFood;
+    const validated = validateFoodOverrideInput(existing, draft);
+    if (!validated.ok) {
+      return validated;
+    }
+    const updatedItem: FoodItem = {
+      ...validated.item,
+      id: baseFood.id,
+      ...(baseFood.imageUrl ? { imageUrl: baseFood.imageUrl } : {}),
+    };
+    const nextOverrides = {
+      ...state.defaultFoodOverrides,
+      [foodId]: updatedItem,
+    };
+    const nextDeleted = state.deletedDefaultFoodIds.filter((id) => id !== foodId);
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
+    const nextPool = resolveEffectiveFoodPool(
+      DEFAULT_FOODS,
+      state.customFoods,
+      nextOverrides,
+      nextDeleted,
+    );
+    const nextDays = syncFoodUpdateToWeeklyPlan(state.days, updatedItem, {
+      targetCalories: plan.targetCalories,
+      mealStructure: state.mealStructure,
+      foodDatabase: nextPool,
+    });
+    persistAndSet(set, get, {
+      defaultFoodOverrides: nextOverrides,
+      deletedDefaultFoodIds: nextDeleted,
+      days: nextDays,
+    });
+    get().showToast(`Đã lưu tùy chỉnh "${updatedItem.name}" và đồng bộ thực đơn tuần!`);
+    return { ok: true, item: updatedItem };
+  },
+
+  deleteDefaultFood: (foodId) => {
+    const state = get();
+    if (!DEFAULT_FOODS.some((f) => f.id === foodId)) {
+      return;
+    }
+    const nextDeleted = state.deletedDefaultFoodIds.includes(foodId)
+      ? state.deletedDefaultFoodIds
+      : [...state.deletedDefaultFoodIds, foodId];
+    const nextExcluded = cleanExcludedFoodIds(state.excludedFoodIds, foodId);
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
+    const nextPool = resolveEffectiveFoodPool(
+      DEFAULT_FOODS,
+      state.customFoods,
+      state.defaultFoodOverrides,
+      nextDeleted,
+    );
+    const nextDays = syncFoodDeletionToWeeklyPlan(state.days, foodId, {
+      targetCalories: plan.targetCalories,
+      mealStructure: state.mealStructure,
+      foodDatabase: nextPool,
+    });
+    persistAndSet(set, get, {
+      deletedDefaultFoodIds: nextDeleted,
+      excludedFoodIds: nextExcluded,
+      days: nextDays,
+    });
+    get().showToast('Đã xóa món mặc định khỏi Kho món (có thể khôi phục bất cứ lúc nào)', 'info');
+  },
+
+  restoreDefaultFood: (foodId) => {
+    const state = get();
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
+    const restored = restoreSingleDefaultFoodState({
+      foodId,
+      defaultFoods: DEFAULT_FOODS,
+      customFoods: state.customFoods,
+      defaultFoodOverrides: state.defaultFoodOverrides,
+      deletedDefaultFoodIds: state.deletedDefaultFoodIds,
+      days: state.days,
+      targetCalories: plan.targetCalories,
+      mealStructure: state.mealStructure,
+    });
+    persistAndSet(set, get, {
+      defaultFoodOverrides: restored.defaultFoodOverrides,
+      deletedDefaultFoodIds: restored.deletedDefaultFoodIds,
+      days: restored.days,
+    });
+    if (restored.restoredFood) {
+      get().showToast(`Đã khôi phục mặc định cho "${restored.restoredFood.name}"!`);
+    }
+  },
+
+  restoreAllDefaultFoods: () => {
+    const state = get();
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
+    const restoredAll = restoreAllDefaultFoodsState({
+      defaultFoods: DEFAULT_FOODS,
+      customFoods: state.customFoods,
+      defaultFoodOverrides: state.defaultFoodOverrides,
+      deletedDefaultFoodIds: state.deletedDefaultFoodIds,
+      days: state.days,
+      targetCalories: plan.targetCalories,
+      mealStructure: state.mealStructure,
+    });
+    persistAndSet(set, get, {
+      defaultFoodOverrides: restoredAll.defaultFoodOverrides,
+      deletedDefaultFoodIds: restoredAll.deletedDefaultFoodIds,
+      days: restoredAll.days,
+    });
+    get().showToast('Đã khôi phục toàn bộ 24 món mặc định gốc!');
   },
 
   setGroceryMode: (mode) => {
@@ -711,10 +901,23 @@ export const useAppStore = create<AppStore>((set, get) => ({
     persistAndSet(set, get, { checkedGroceryKeys: [...otherKeys, ...updatedBaseKeys] });
   },
 
+  toggleTrackedGroceryItem: (item) => {
+    const state = get();
+    const nextPurchase = computeNextGroceryPurchaseState(
+      item,
+      state.purchasedGroceryAmounts,
+      state.checkedGroceryKeys,
+    );
+    persistAndSet(set, get, {
+      purchasedGroceryAmounts: nextPurchase.purchasedGroceryAmounts,
+      checkedGroceryKeys: nextPurchase.checkedGroceryKeys,
+    });
+  },
+
   resetGroceryChecked: () => {
     const state = get();
     persistAndSet(set, get, {
-      checkedGroceryKeys: [],
+      ...resetAllGroceryPurchases(),
       manualGroceryItems: state.manualGroceryItems.map((m) => ({ ...m, checked: false })),
     });
     get().showToast('Đã bỏ tích toàn bộ danh sách mua', 'info');

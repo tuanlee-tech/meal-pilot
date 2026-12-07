@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import '../../../f7-init';
@@ -52,7 +52,7 @@ describe('MealImageOptimization (above-the-fold vs lazy list vs modal 640w)', ()
     cleanup();
   });
 
-  it('xuất đúng srcset, sizes, width/height, decoding và loading/fetchpriority cho từng ngữ cảnh ảnh', () => {
+  it('xuất đúng srcset, sizes, width/height, decoding và loading/fetchpriority cho từng ngữ cảnh ảnh', async () => {
     useAppStore.getState().resetAllData();
     const { container } = render(<App />);
 
@@ -97,8 +97,11 @@ describe('MealImageOptimization (above-the-fold vs lazy list vs modal 640w)', ()
     expect(zoomBtn).toBeDefined();
     fireEvent.click(zoomBtn!);
 
-    const previewImg = container.querySelector('.fm-image-sheet img.fm-image-preview-img');
-    expect(previewImg).not.toBeNull();
+    let previewImg: Element | null = null;
+    await waitFor(() => {
+      previewImg = container.querySelector('.fm-image-sheet img.fm-image-preview-img');
+      expect(previewImg).not.toBeNull();
+    });
     expect(previewImg!.getAttribute('src')).toMatch(/^\/meals\/[^/?#]+-640w\.webp$/);
     expect(previewImg).toHaveAttribute('width', '640');
     expect(previewImg).toHaveAttribute('height', '640');

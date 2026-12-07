@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** resolved
 
 # Thực đơn động theo Cấu trúc bữa ăn, CRUD hai lớp & Truy vết Mua sắm
 

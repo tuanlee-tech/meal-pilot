@@ -887,3 +887,9 @@ button.fm-ing-step-btn,
   cursor: pointer;
 }
 
+.fm-meal-card.is-focused-from-grocery {
+  border-color: var(--f7-theme-color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--f7-theme-color) 28%, transparent), var(--fm-shadow);
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+

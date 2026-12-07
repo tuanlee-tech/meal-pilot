@@ -10,7 +10,7 @@ describe('useAppStore customFoods edit & delete', () => {
     useAppStore.setState({ ...fresh, earlyBirdFreeMode: true, toast: null });
   });
 
-  it('editing a custom food updates customFoods, preserves existing days snapshots, and applies updated values on next rerollMeal / regenerateMealPlan', () => {
+  it('editing a custom food updates customFoods, syncs uneaten meals immediately while preserving eaten meals, and applies updated values on next rerollMeal / regenerateMealPlan', () => {
     const created = useAppStore.getState().addCustomFood({
       name: 'Ức gà luộc sơ',
       mealTypes: ['lunch'],
@@ -37,6 +37,19 @@ describe('useAppStore customFoods edit & delete', () => {
     expect(snapshotBeforeEdit.name).toBe('Ức gà luộc sơ');
     expect(snapshotBeforeEdit.calories).toBe(400);
 
+    // Đánh dấu 1 bữa ngày khác đã tích ăn để xác minh bữa đã ăn vẫn giữ nguyên bản chụp
+    const daysWithEatenCopy = useAppStore.getState().days.map((day, idx) =>
+      idx === 2
+        ? {
+            ...day,
+            meals: day.meals.map((m, mIdx) =>
+              mIdx === 1 ? { ...snapshotBeforeEdit, eaten: true } : m,
+            ),
+          }
+        : day,
+    );
+    useAppStore.setState({ days: daysWithEatenCopy });
+
     // Sửa thông tin món ăn
     const updated = useAppStore.getState().updateCustomFood(created.item.id, {
       name: 'Ức gà áp chảo mật ong',
@@ -52,12 +65,17 @@ describe('useAppStore customFoods edit & delete', () => {
     expect(updated.ok).toBe(true);
     if (!updated.ok) return;
 
-    // customFoods đã cập nhật nhưng snapshot hiện tại trong days KHÔNG bị ghi đè
+    // customFoods đã cập nhật và bữa chưa ăn trong tuần được đồng bộ ngược tức thì
     expect(useAppStore.getState().customFoods[0].name).toBe('Ức gà áp chảo mật ong');
     expect(useAppStore.getState().customFoods[0].baseCalories).toBe(520);
-    const snapshotAfterEdit = useAppStore.getState().days[0].meals[1];
-    expect(snapshotAfterEdit.name).toBe('Ức gà luộc sơ');
-    expect(snapshotAfterEdit.calories).toBe(400);
+    const syncedUneatenMeal = useAppStore.getState().days[0].meals[1];
+    expect(syncedUneatenMeal.name).toBe('Ức gà áp chảo mật ong');
+    expect(syncedUneatenMeal.calories).toBe(520);
+    // Bữa đã tích ăn (day 2) giữ nguyên bản chụp cũ
+    const preservedEatenMeal = useAppStore.getState().days[2].meals[1];
+    expect(preservedEatenMeal.name).toBe('Ức gà luộc sơ');
+    expect(preservedEatenMeal.calories).toBe(400);
+    expect(preservedEatenMeal.eaten).toBe(true);
 
     // Đổi món (rerollMeal) ở ngày khác sẽ lấy giá trị mới từ Kho món
     useAppStore.getState().rerollMeal(1, 1);
@@ -74,7 +92,7 @@ describe('useAppStore customFoods edit & delete', () => {
     expect(regeneratedLunch.calories).toBe(520);
   });
 
-  it('deleting a custom food removes it from customFoods, cleans excludedFoodIds, keeps existing days snapshots intact, and prevents future selection', () => {
+  it('deleting a custom food removes it from customFoods, cleans excludedFoodIds, clears uneaten meals to empty slot while preserving eaten snapshots, and prevents future selection', () => {
     const created = useAppStore.getState().addCustomFood({
       name: 'Bò xào bông cải',
       mealTypes: ['dinner'],
@@ -105,10 +123,24 @@ describe('useAppStore customFoods edit & delete', () => {
               foodId: created.item.id,
               name: created.item.name,
               calories: 460,
+              eaten: false,
             },
           ],
         },
-        ...currentDays.slice(1),
+        {
+          ...currentDays[1],
+          meals: [
+            ...currentDays[1].meals.slice(0, 3),
+            {
+              ...currentDays[1].meals[3],
+              foodId: created.item.id,
+              name: created.item.name,
+              calories: 460,
+              eaten: true,
+            },
+          ],
+        },
+        ...currentDays.slice(2),
       ],
       excludedFoodIds: [...defaultDinnerIds, created.item.id],
     });
@@ -122,11 +154,14 @@ describe('useAppStore customFoods edit & delete', () => {
     // 2. Đã dọn khỏi excludedFoodIds
     expect(afterDelete.excludedFoodIds).not.toContain(created.item.id);
     expect(afterDelete.excludedFoodIds).toEqual(defaultDinnerIds);
-    // 3. Bản chụp bữa ăn trong tuần hiện tại vẫn giữ nguyên
-    expect(afterDelete.days[0].meals[3].foodId).toBe(created.item.id);
-    expect(afterDelete.days[0].meals[3].name).toBe('Bò xào bông cải');
+    // 3. Bữa chưa ăn bị gỡ về khung bữa trống; bữa đã tích ăn (day 1) vẫn giữ nguyên bản chụp
+    expect(afterDelete.days[0].meals[3].isEmpty).toBe(true);
+    expect(afterDelete.days[0].meals[3].foodId).toBe('');
+    expect(afterDelete.days[1].meals[3].foodId).toBe(created.item.id);
+    expect(afterDelete.days[1].meals[3].name).toBe('Bò xào bông cải');
+    expect(afterDelete.days[1].meals[3].eaten).toBe(true);
     // 4. Toast thông báo đúng
-    expect(afterDelete.toast?.text).toBe('Đã xóa món ăn khỏi danh sách Món của tôi');
+    expect(afterDelete.toast?.text).toContain('Đã xóa món ăn');
     expect(afterDelete.toast?.tone).toBe('info');
 
     // 5. Khi bỏ ẩn món mặc định và sinh lại thực đơn / đổi món, món đã xóa không bao giờ được chọn lại

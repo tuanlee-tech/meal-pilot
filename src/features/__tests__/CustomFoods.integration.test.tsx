@@ -302,11 +302,25 @@ describe('Món ăn của tôi (Custom Foods) — Luồng UI & Thực đơn', () 
               foodId: createdRes.item.id,
               name: createdRes.item.name,
               calories: 350,
+              eaten: false,
             },
             ...currentDays[0].meals.slice(1),
           ],
         },
-        ...currentDays.slice(1),
+        {
+          ...currentDays[1],
+          meals: [
+            {
+              ...currentDays[1].meals[0],
+              foodId: createdRes.item.id,
+              name: createdRes.item.name,
+              calories: 350,
+              eaten: true,
+            },
+            ...currentDays[1].meals.slice(1),
+          ],
+        },
+        ...currentDays.slice(2),
       ],
       excludedFoodIds: [createdRes.item.id],
     });
@@ -338,9 +352,11 @@ describe('Món ăn của tôi (Custom Foods) — Luồng UI & Thực đơn', () 
       expect(useAppStore.getState().customFoods[0].name).toBe('Trứng chần yến mạch mới');
     });
     expect(useAppStore.getState().customFoods[0].baseCalories).toBe(390);
-    // Bản chụp bữa ăn trong tuần vẫn giữ nguyên tên & calo cũ
-    expect(useAppStore.getState().days[0].meals[0].name).toBe('Trứng chần yến mạch');
-    expect(useAppStore.getState().days[0].meals[0].calories).toBe(350);
+    // Bữa chưa ăn (day 0) được đồng bộ tức thì; bữa đã tích ăn (day 1) giữ nguyên bản chụp
+    expect(useAppStore.getState().days[0].meals[0].name).toBe('Trứng chần yến mạch mới');
+    expect(useAppStore.getState().days[0].meals[0].calories).toBe(390);
+    expect(useAppStore.getState().days[1].meals[0].name).toBe('Trứng chần yến mạch');
+    expect(useAppStore.getState().days[1].meals[0].calories).toBe(350);
 
     // Mở lại sheet chỉnh sửa món vừa cập nhật
     const updatedRow = Array.from(customFoodsPage.querySelectorAll('.item-title')).find(
@@ -369,9 +385,11 @@ describe('Món ăn của tôi (Custom Foods) — Luồng UI & Thực đơn', () 
       expect(useAppStore.getState().customFoods).toHaveLength(0);
     });
     expect(useAppStore.getState().excludedFoodIds).not.toContain(createdRes.item.id);
-    // Bản chụp bữa ăn trong tuần vẫn giữ nguyên
-    expect(useAppStore.getState().days[0].meals[0].foodId).toBe(createdRes.item.id);
-    expect(useAppStore.getState().days[0].meals[0].name).toBe('Trứng chần yến mạch');
+    // Bữa chưa ăn (day 0) chuyển thành khung bữa trống; bữa đã ăn (day 1) vẫn giữ nguyên bản chụp
+    expect(useAppStore.getState().days[0].meals[0].isEmpty).toBe(true);
+    expect(useAppStore.getState().days[0].meals[0].foodId).toBe('');
+    expect(useAppStore.getState().days[1].meals[0].foodId).toBe(createdRes.item.id);
+    expect(useAppStore.getState().days[1].meals[0].name).toBe('Trứng chần yến mạch');
   });
 
   it('cho phép thêm/xóa nguyên liệu trong form Món của tôi, hiển thị Đơn vị thân thuộc ở MealDetailPage và cộng dồn vào tab Mua sắm', async () => {

@@ -6,12 +6,6 @@ import type { GroceryCategory, GroceryItem, TrackedGroceryItem } from '../../typ
 
 export type GroceryViewItem = TrackedGroceryItem;
 
-export type ToggleTrackedGroceryItemAction = (item: TrackedGroceryItem) => void;
-
-export interface GroceryStorePhase3Contract {
-  toggleTrackedGroceryItem?: ToggleTrackedGroceryItemAction;
-}
-
 export interface GroceryCategoryGroup {
   category: GroceryCategory;
   items: GroceryViewItem[];
@@ -38,10 +32,7 @@ export function useGrocery({ isActive = true }: { isActive?: boolean } = {}) {
   const setGroceryMode = useActiveAppStore((s) => s.setGroceryMode, isActive);
   const toggleCustomGroceryDay = useActiveAppStore((s) => s.toggleCustomGroceryDay, isActive);
   const toggleGroceryChecked = useActiveAppStore((s) => s.toggleGroceryChecked, isActive);
-  const toggleTrackedGroceryItem = useActiveAppStore(
-    (s) => (s as typeof s & GroceryStorePhase3Contract).toggleTrackedGroceryItem,
-    isActive,
-  );
+  const toggleTrackedGroceryItem = useActiveAppStore((s) => s.toggleTrackedGroceryItem, isActive);
   const resetGroceryChecked = useActiveAppStore((s) => s.resetGroceryChecked, isActive);
   const setCustomIngredientPrice = useActiveAppStore((s) => s.setCustomIngredientPrice, isActive);
   const addManualGroceryItem = useActiveAppStore((s) => s.addManualGroceryItem, isActive);
@@ -102,13 +93,9 @@ export function useGrocery({ isActive = true }: { isActive?: boolean } = {}) {
 
   const toggleItemScopeChecked = useCallback(
     (item: GroceryViewItem) => {
-      if (typeof toggleTrackedGroceryItem === 'function') {
-        toggleTrackedGroceryItem(item);
-        return;
-      }
-      toggleGroceryChecked(item.ingredientId, item.scopeDayIndices);
+      toggleTrackedGroceryItem(item);
     },
-    [toggleTrackedGroceryItem, toggleGroceryChecked],
+    [toggleTrackedGroceryItem],
   );
 
   const toggleItemExpanded = useCallback((scopeKey: string) => {
