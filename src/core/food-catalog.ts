@@ -1,0 +1,392 @@
+import type {
+  CatalogFoodEntry,
+  CookingStyleFilter,
+  DayMealPlan,
+  DefaultFoodOverrides,
+  FoodIngredient,
+  FoodItem,
+  FoodOrigin,
+  MealSlotType,
+  MealStructure,
+  PlannedMeal,
+} from '../types/domain';
+import {
+  resolveCanonicalIngredientId,
+  validateFoodOverrideInput,
+  type CustomIngredientDraft,
+} from './custom-food';
+import {
+  createEmptyPlannedMeal,
+  isEmptyMeal,
+  isScalableIngredient,
+  rebalanceDayMeals,
+  scaleFoodToSlotBudget,
+} from './meal-matcher';
+
+export { validateFoodOverrideInput };
+
+export type CatalogOriginFilter = 'all' | FoodOrigin;
+export type CatalogSlotFilter = 'all' | MealSlotType;
+
+export interface CatalogFilterOptions {
+  query?: string;
+  origin?: CatalogOriginFilter;
+  slot?: CatalogSlotFilter;
+  cookingStyle?: CookingStyleFilter;
+  includeDeleted?: boolean;
+}
+
+export interface SyncWeeklyPlanOptions {
+  targetCalories: number;
+  mealStructure?: MealStructure;
+  foodDatabase: FoodItem[];
+}
+
+export function normalizeVietnameseSearchText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Suy luận mặc định trạng thái `scalable` cho một nguyên liệu (hoặc bản nháp nguyên liệu)
+ * thông qua `isScalableIngredient` từ `src/core/meal-matcher.ts`.
+ */
+export function inferIngredientScalable(
+  ing: Pick<CustomIngredientDraft, 'name' | 'unit' | 'unitCategory' | 'groceryCategory'> &
+    Partial<Pick<CustomIngredientDraft, 'ingredientId' | 'calories' | 'scalable'>>,
+): boolean {
+  if (typeof ing.scalable === 'boolean') {
+    return ing.scalable;
+  }
+  const trimmedName = ing.name.trim();
+  const explicitId = typeof ing.ingredientId === 'string' ? ing.ingredientId.trim() : '';
+  const probe: FoodIngredient = {
+    ingredientId: explicitId || resolveCanonicalIngredientId(trimmedName || 'item', ing.unit),
+    name: trimmedName,
+    baseAmount: 100,
+    unit: ing.unit,
+    unitCategory: ing.unitCategory,
+    groceryCategory: ing.groceryCategory,
+    pricePerUnitVnd: 0,
+    calories: typeof ing.calories === 'number' ? ing.calories : 100,
+  };
+  return isScalableIngredient(probe);
+}
+
+function resolveDefaultFoodItem(
+  baseFood: FoodItem,
+  defaultFoodOverrides: DefaultFoodOverrides,
+): { item: FoodItem; isOverridden: boolean } {
+  const hasOverride =
+    Object.prototype.hasOwnProperty.call(defaultFoodOverrides, baseFood.id) &&
+    Boolean(defaultFoodOverrides[baseFood.id]);
+  if (!hasOverride) {
+    return { item: baseFood, isOverridden: false };
+  }
+  const override = defaultFoodOverrides[baseFood.id];
+  return {
+    item: {
+      ...(baseFood.imageUrl ? { imageUrl: baseFood.imageUrl } : {}),
+      ...override,
+      id: baseFood.id,
+    },
+    isOverridden: true,
+  };
+}
+
+/**
+ * Hợp nhất Kho món hiệu lực đưa vào bộ sinh thực đơn / Đổi món / Chọn món:
+ * - Gồm `customFoods` + các món mặc định (đã áp bản ghi đè cục bộ và loại bỏ món đã xóa cục bộ).
+ */
+export function resolveEffectiveFoodPool(
+  defaultFoods: readonly FoodItem[],
+  customFoods: readonly FoodItem[],
+  defaultFoodOverrides: DefaultFoodOverrides = {},
+  deletedDefaultFoodIds: readonly string[] = [],
+): FoodItem[] {
+  const deletedSet = new Set(deletedDefaultFoodIds);
+  const effectiveDefaults: FoodItem[] = [];
+
+  for (const baseFood of defaultFoods) {
+    if (deletedSet.has(baseFood.id)) continue;
+    const { item } = resolveDefaultFoodItem(baseFood, defaultFoodOverrides);
+    effectiveDefaults.push(item);
+  }
+
+  return customFoods.length > 0 ? [...customFoods, ...effectiveDefaults] : effectiveDefaults;
+}
+
+/**
+ * Xây dựng danh sách Kho món hợp nhất (Món của tôi + toàn bộ 24 món mặc định)
+ * kèm siêu dữ liệu `origin`, `isOverridden`, `isDeleted`.
+ */
+export function buildCatalogEntries(
+  defaultFoods: readonly FoodItem[],
+  customFoods: readonly FoodItem[],
+  defaultFoodOverrides: DefaultFoodOverrides = {},
+  deletedDefaultFoodIds: readonly string[] = [],
+): CatalogFoodEntry[] {
+  const deletedSet = new Set(deletedDefaultFoodIds);
+
+  const customEntries: CatalogFoodEntry[] = customFoods.map((item) => ({
+    item,
+    origin: 'custom',
+    isOverridden: false,
+    isDeleted: false,
+  }));
+
+  const defaultEntries: CatalogFoodEntry[] = defaultFoods.map((baseFood) => {
+    const { item, isOverridden } = resolveDefaultFoodItem(baseFood, defaultFoodOverrides);
+    return {
+      item,
+      origin: 'default',
+      isOverridden,
+      isDeleted: deletedSet.has(baseFood.id),
+    };
+  });
+
+  return [...customEntries, ...defaultEntries];
+}
+
+/**
+ * Tìm kiếm tiếng Việt không dấu (tên món & tên nguyên liệu) và lọc theo nguồn, bữa,
+ * phong cách nấu, cùng tùy chọn hiển thị món mặc định đã xóa để khôi phục.
+ */
+export function filterCatalogEntries(
+  entries: readonly CatalogFoodEntry[],
+  filters: CatalogFilterOptions = {},
+): CatalogFoodEntry[] {
+  const normalizedQuery = normalizeVietnameseSearchText(filters.query ?? '');
+  const includeDeleted = Boolean(filters.includeDeleted);
+  const originFilter = filters.origin ?? 'all';
+  const slotFilter = filters.slot ?? 'all';
+  const styleFilter = filters.cookingStyle ?? 'all';
+
+  return entries.filter((entry) => {
+    if (!includeDeleted && entry.isDeleted) {
+      return false;
+    }
+    if (originFilter !== 'all' && entry.origin !== originFilter) {
+      return false;
+    }
+    if (slotFilter !== 'all' && !entry.item.mealTypes.includes(slotFilter)) {
+      return false;
+    }
+    if (styleFilter !== 'all' && !entry.item.cookingStyles.includes(styleFilter)) {
+      return false;
+    }
+    if (!normalizedQuery) {
+      return true;
+    }
+    if (normalizeVietnameseSearchText(entry.item.name).includes(normalizedQuery)) {
+      return true;
+    }
+    return entry.item.ingredients.some((ing) =>
+      normalizeVietnameseSearchText(ing.name).includes(normalizedQuery),
+    );
+  });
+}
+
+function buildFreshBasePlannedMeal(food: FoodItem, slotType: MealSlotType): PlannedMeal {
+  const baseScaled = scaleFoodToSlotBudget(food, slotType, food.baseCalories, false);
+  return {
+    ...baseScaled,
+    name: food.name,
+    prepNote: food.prepNote,
+    isDryForLunch: food.isDryForLunch,
+    ...(food.imageUrl ? { imageUrl: food.imageUrl } : {}),
+    eaten: false,
+    isEmpty: false,
+    isManualPortion: false,
+  };
+}
+
+/**
+ * Đồng bộ ngược tức thì khi sửa hoặc khôi phục một món trong Kho món vào Thực đơn tuần:
+ * - Cập nhật mọi `PlannedMeal` CHƯA ĂN (`!meal.eaten && !isEmptyMeal(meal) && meal.foodId === updatedFood.id`)
+ *   với tên, prepNote, imageUrl, isDryForLunch, nguyên liệu mới và gọi `rebalanceDayMeals`.
+ * - Bảo toàn 100% các bữa ĐÃ TÍCH ĂN (`meal.eaten === true`).
+ */
+export function syncFoodUpdateToWeeklyPlan(
+  days: readonly DayMealPlan[],
+  updatedFood: FoodItem,
+  options: SyncWeeklyPlanOptions,
+): DayMealPlan[] {
+  const effectiveDb = options.foodDatabase.some((f) => f.id === updatedFood.id)
+    ? options.foodDatabase.map((f) => (f.id === updatedFood.id ? updatedFood : f))
+    : [updatedFood, ...options.foodDatabase];
+
+  return days.map((day) => {
+    const hasMatchingUneaten = day.meals.some(
+      (meal) => !meal.eaten && !isEmptyMeal(meal) && meal.foodId === updatedFood.id,
+    );
+    if (!hasMatchingUneaten) {
+      return day;
+    }
+
+    const refreshedMeals = day.meals.map((meal) => {
+      if (meal.eaten || isEmptyMeal(meal) || meal.foodId !== updatedFood.id) {
+        return meal;
+      }
+      const rebuilt = buildFreshBasePlannedMeal(updatedFood, meal.slotType);
+      if (!updatedFood.imageUrl) {
+        delete rebuilt.imageUrl;
+      }
+      return rebuilt;
+    });
+
+    return rebalanceDayMeals(
+      { ...day, meals: refreshedMeals },
+      {
+        targetCalories: options.targetCalories,
+        mealStructure: options.mealStructure,
+        foodDatabase: effectiveDb,
+      },
+    );
+  });
+}
+
+/**
+ * Đồng bộ ngược tức thì khi xóa một món khỏi Kho món:
+ * - Gỡ món khỏi mọi bữa CHƯA ĂN về khung bữa trống (`createEmptyPlannedMeal(meal.slotType)`)
+ *   và gọi `rebalanceDayMeals` (chừa riêng ngân sách bữa trống, không dồn calo sang bữa khác).
+ * - Giữ nguyên bản chụp các bữa ĐÃ TÍCH ĂN (`meal.eaten === true`).
+ */
+export function syncFoodDeletionToWeeklyPlan(
+  days: readonly DayMealPlan[],
+  deletedFoodId: string,
+  options: SyncWeeklyPlanOptions,
+): DayMealPlan[] {
+  const effectiveDb = options.foodDatabase.filter((f) => f.id !== deletedFoodId);
+
+  return days.map((day) => {
+    const hasMatchingUneaten = day.meals.some(
+      (meal) => !meal.eaten && !isEmptyMeal(meal) && meal.foodId === deletedFoodId,
+    );
+    if (!hasMatchingUneaten) {
+      return day;
+    }
+
+    const nextMeals = day.meals.map((meal) =>
+      !meal.eaten && !isEmptyMeal(meal) && meal.foodId === deletedFoodId
+        ? createEmptyPlannedMeal(meal.slotType)
+        : meal,
+    );
+
+    return rebalanceDayMeals(
+      { ...day, meals: nextMeals },
+      {
+        targetCalories: options.targetCalories,
+        mealStructure: options.mealStructure,
+        foodDatabase: effectiveDb,
+      },
+    );
+  });
+}
+
+/**
+ * Dọn `foodId` đã xóa khỏi danh sách ẩn `excludedFoodIds`.
+ */
+export function cleanExcludedFoodIds(
+  excludedFoodIds: readonly string[],
+  foodId: string,
+): string[] {
+  return excludedFoodIds.filter((id) => id !== foodId);
+}
+
+/**
+ * Hoàn nguyên 1 món mặc định (xóa khỏi `defaultFoodOverrides` & `deletedDefaultFoodIds`)
+ * và đồng bộ công thức gốc về các bữa chưa ăn trong tuần.
+ */
+export function restoreSingleDefaultFoodState(params: {
+  foodId: string;
+  defaultFoods: readonly FoodItem[];
+  customFoods: readonly FoodItem[];
+  defaultFoodOverrides: DefaultFoodOverrides;
+  deletedDefaultFoodIds: readonly string[];
+  days: readonly DayMealPlan[];
+  targetCalories: number;
+  mealStructure?: MealStructure;
+}): {
+  defaultFoodOverrides: DefaultFoodOverrides;
+  deletedDefaultFoodIds: string[];
+  days: DayMealPlan[];
+  restoredFood: FoodItem | undefined;
+} {
+  const nextOverrides: DefaultFoodOverrides = { ...params.defaultFoodOverrides };
+  delete nextOverrides[params.foodId];
+  const nextDeleted = params.deletedDefaultFoodIds.filter((id) => id !== params.foodId);
+  const baseFood = params.defaultFoods.find((f) => f.id === params.foodId);
+
+  if (!baseFood) {
+    return {
+      defaultFoodOverrides: nextOverrides,
+      deletedDefaultFoodIds: nextDeleted,
+      days: [...params.days],
+      restoredFood: undefined,
+    };
+  }
+
+  const nextPool = resolveEffectiveFoodPool(
+    params.defaultFoods,
+    params.customFoods,
+    nextOverrides,
+    nextDeleted,
+  );
+  const nextDays = syncFoodUpdateToWeeklyPlan(params.days, baseFood, {
+    targetCalories: params.targetCalories,
+    mealStructure: params.mealStructure,
+    foodDatabase: nextPool,
+  });
+
+  return {
+    defaultFoodOverrides: nextOverrides,
+    deletedDefaultFoodIds: nextDeleted,
+    days: nextDays,
+    restoredFood: baseFood,
+  };
+}
+
+/**
+ * Hoàn nguyên toàn bộ 24 món mặc định về gốc (giữ nguyên `customFoods`)
+ * và đồng bộ lại các bữa chưa ăn đang dùng các món mặc định từng bị ghi đè.
+ */
+export function restoreAllDefaultFoodsState(params: {
+  defaultFoods: readonly FoodItem[];
+  customFoods: readonly FoodItem[];
+  defaultFoodOverrides: DefaultFoodOverrides;
+  deletedDefaultFoodIds: readonly string[];
+  days: readonly DayMealPlan[];
+  targetCalories: number;
+  mealStructure?: MealStructure;
+}): {
+  defaultFoodOverrides: DefaultFoodOverrides;
+  deletedDefaultFoodIds: string[];
+  days: DayMealPlan[];
+} {
+  const overriddenIds = Object.keys(params.defaultFoodOverrides);
+  const nextPool = resolveEffectiveFoodPool(params.defaultFoods, params.customFoods, {}, []);
+
+  let nextDays = [...params.days];
+  for (const foodId of overriddenIds) {
+    const baseFood = params.defaultFoods.find((f) => f.id === foodId);
+    if (baseFood) {
+      nextDays = syncFoodUpdateToWeeklyPlan(nextDays, baseFood, {
+        targetCalories: params.targetCalories,
+        mealStructure: params.mealStructure,
+        foodDatabase: nextPool,
+      });
+    }
+  }
+
+  return {
+    defaultFoodOverrides: {},
+    deletedDefaultFoodIds: [],
+    days: nextDays,
+  };
+}

@@ -12,19 +12,29 @@ import {
 } from 'framework7-react';
 import { motion } from 'motion/react';
 import { SubpageHeader, type SubpageRouterLike } from '../../components/layout/LazySubpage';
-import { BanCircleIcon, CloseXIcon, MenuPlateIcon, PlusTinyIcon } from '../../components/ui';
+import {
+  BanCircleIcon,
+  CloseXIcon,
+  MenuPlateIcon,
+  PlusTinyIcon,
+  RefreshIcon,
+  SearchGlassIcon,
+} from '../../components/ui';
 import { CUSTOM_FOOD_CONSTANTS } from '../../config/constants';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
 import { validateCustomIngredientDraft, type CustomIngredientDraft } from '../../core/custom-food';
+import { inferIngredientScalable } from '../../core/food-catalog';
 import type {
+  CatalogFoodEntry,
   CookingStyle,
-  FoodItem,
   GroceryCategory,
   IngredientUnit,
   IngredientUnitCategory,
   MealSlotType,
 } from '../../types/domain';
 import {
+  CATALOG_SLOT_FILTER_OPTIONS,
+  CATALOG_STYLE_FILTER_OPTIONS,
   COOKING_STYLE_OPTIONS,
   formatCustomFoodSubtitle,
   formatCustomIngredientSubtitle,
@@ -34,10 +44,12 @@ import {
   MEAL_SLOT_OPTIONS,
   UNIT_CATEGORY_OPTIONS,
   useCustomFoods,
+  type FoodCatalogStoreActions,
 } from './useCustomFoods';
 
 interface CustomFoodsPageProps {
   f7router?: SubpageRouterLike;
+  actionsOverride?: Partial<FoodCatalogStoreActions>;
 }
 
 const SHEET_SELECTOR = '.fm-add-custom-food-sheet';
@@ -51,10 +63,30 @@ function parseOptionalNumber(raw: string, fallback: number): number {
   return normalized === '' ? fallback : Number(normalized);
 }
 
-export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
-  const { customFoods, addCustomFood, updateCustomFood, deleteCustomFood } = useCustomFoods();
+export function CustomFoodsPage({ f7router, actionsOverride }: CustomFoodsPageProps) {
+  const {
+    customFoods,
+    filteredEntries,
+    counts,
+    query,
+    setQuery,
+    originFilter,
+    setOriginFilter,
+    slotFilter,
+    setSlotFilter,
+    styleFilter,
+    setStyleFilter,
+    showDeleted,
+    setShowDeleted,
+    addCustomFood,
+    saveFoodEdit,
+    deleteFoodEntry,
+    restoreDefaultFood,
+    restoreAllDefaultFoods,
+  } = useCustomFoods(actionsOverride);
+
   const [sheetOpened, setSheetOpened] = useState(false);
-  const [editingFoodId, setEditingFoodId] = useState<string | null>(null);
+  const [editingEntry, setEditingEntry] = useState<CatalogFoodEntry | null>(null);
 
   const [name, setName] = useState('');
   const [mealTypes, setMealTypes] = useState<MealSlotType[]>([]);
@@ -73,7 +105,17 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
   const [ingUnitCategory, setIngUnitCategory] = useState<IngredientUnitCategory>('protein_meat');
   const [ingGroceryCategory, setIngGroceryCategory] = useState<GroceryCategory>('meat_seafood');
   const [ingPriceDigits, setIngPriceDigits] = useState('');
+  const [ingScalableOverride, setIngScalableOverride] = useState<boolean | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const effectiveDraftScalable =
+    ingScalableOverride ??
+    inferIngredientScalable({
+      name: ingName,
+      unit: ingUnit,
+      unitCategory: ingUnitCategory,
+      groceryCategory: ingGroceryCategory,
+    });
 
   const resetIngredientDraft = () => {
     setIngName('');
@@ -82,10 +124,11 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
     setIngUnitCategory('protein_meat');
     setIngGroceryCategory('meat_seafood');
     setIngPriceDigits('');
+    setIngScalableOverride(null);
   };
 
   const resetForm = () => {
-    setEditingFoodId(null);
+    setEditingEntry(null);
     setName('');
     setMealTypes([]);
     setCookingStyles([]);
@@ -106,8 +149,9 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
     setSheetOpened(true);
   };
 
-  const handleOpenEditSheet = (item: FoodItem) => {
-    setEditingFoodId(item.id);
+  const handleOpenEditSheet = (entry: CatalogFoodEntry) => {
+    const { item } = entry;
+    setEditingEntry(entry);
     setName(item.name);
     setMealTypes(item.mealTypes);
     setCookingStyles(item.cookingStyles);
@@ -120,12 +164,19 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
     setPrepNote(item.prepNote);
     setIngredients(
       item.ingredients.map((ing) => ({
+        ingredientId: ing.ingredientId,
         name: ing.name,
+        portionNote: ing.portionNote,
         baseAmount: ing.baseAmount,
         unit: ing.unit,
         unitCategory: ing.unitCategory,
         groceryCategory: ing.groceryCategory,
         pricePerUnitVnd: ing.pricePerUnitVnd,
+        calories: ing.calories,
+        proteinGrams: ing.proteinGrams,
+        carbsGrams: ing.carbsGrams,
+        fatGrams: ing.fatGrams,
+        scalable: inferIngredientScalable(ing),
       })),
     );
     resetIngredientDraft();
@@ -153,6 +204,7 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
       unitCategory: ingUnitCategory,
       groceryCategory: ingGroceryCategory,
       pricePerUnitVnd: marketPrice / marketMeta.multiplier,
+      scalable: effectiveDraftScalable,
     };
 
     const validated = validateCustomIngredientDraft(draft);
@@ -164,16 +216,24 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
     setIngredients((prev) => [
       ...prev,
       {
+        ingredientId: validated.ingredient.ingredientId,
         name: validated.ingredient.name,
         baseAmount: validated.ingredient.baseAmount,
         unit: validated.ingredient.unit,
         unitCategory: validated.ingredient.unitCategory,
         groceryCategory: validated.ingredient.groceryCategory,
         pricePerUnitVnd: validated.ingredient.pricePerUnitVnd,
+        scalable: validated.ingredient.scalable,
       },
     ]);
     resetIngredientDraft();
     setErrorMessage(null);
+  };
+
+  const handleToggleIngredientScalable = (index: number, nextScalable: boolean) => {
+    setIngredients((prev) =>
+      prev.map((ing, idx) => (idx === index ? { ...ing, scalable: nextScalable } : ing)),
+    );
   };
 
   const handleRemoveIngredient = (index: number) => {
@@ -200,9 +260,7 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
       ingredients,
     };
 
-    const result = editingFoodId
-      ? updateCustomFood(editingFoodId, draft)
-      : addCustomFood(draft);
+    const result = editingEntry ? saveFoodEdit(editingEntry, draft) : addCustomFood(draft);
 
     if (!result.ok) {
       setErrorMessage(result.error);
@@ -213,21 +271,39 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
     handleCloseSheet();
   };
 
+  const handleRestoreCurrentDefault = () => {
+    if (!editingEntry || editingEntry.origin !== 'default') return;
+    restoreDefaultFood(editingEntry.item.id);
+    resetForm();
+    handleCloseSheet();
+  };
+
+  const handleRestoreAllDefaults = () => {
+    restoreAllDefaultFoods();
+    setShowDeleted(false);
+  };
+
   const handleRequestDelete = () => {
-    if (!editingFoodId) return;
-    const targetFoodId = editingFoodId;
-    const displayName = name.trim() || 'món ăn này';
+    if (!editingEntry) return;
+    const targetEntry = editingEntry;
+    const displayName = name.trim() || targetEntry.item.name || 'món ăn này';
+    const warningText =
+      targetEntry.origin === 'default'
+        ? `Bạn có chắc chắn muốn xóa "${displayName}" khỏi Kho món? Các bữa chưa ăn dùng món này sẽ chuyển về khung bữa trống (bữa đã ăn được giữ nguyên) và bạn có thể khôi phục mặc định bất cứ lúc nào.`
+        : `Bạn có chắc chắn muốn xóa "${displayName}" khỏi Kho món? Các bữa chưa ăn dùng món này sẽ chuyển về khung bữa trống (bữa đã ăn vẫn được giữ nguyên).`;
+
     f7.dialog
       .create({
+        containerEl: '.framework7-root',
         title: 'Xóa món ăn',
-        text: `Bạn có chắc chắn muốn xóa "${displayName}" khỏi Món ăn của tôi? Các bữa đã lên trong tuần hiện tại vẫn được giữ nguyên.`,
+        text: warningText,
         buttons: [
           { text: 'Hủy' },
           {
             text: 'Xóa món',
             color: 'red',
             onClick: () => {
-              deleteCustomFood(targetFoodId);
+              deleteFoodEntry(targetEntry);
               resetForm();
               handleCloseSheet();
             },
@@ -237,20 +313,21 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
       .open();
   };
 
+  const showEmptyCustomCallout =
+    customFoods.length === 0 && originFilter !== 'default' && query.trim().length === 0;
+
   return (
     <>
-      <SubpageHeader title="Món ăn của tôi" f7router={f7router}>
-        {customFoods.length > 0 && (
-          <button
-            type="button"
-            className="fm-icon-btn"
-            aria-label="Thêm món mới"
-            onClick={handleOpenSheet}
-            style={{ marginLeft: 'auto' }}
-          >
-            <PlusTinyIcon size={16} />
-          </button>
-        )}
+      <SubpageHeader title="Kho món" f7router={f7router}>
+        <button
+          type="button"
+          className="fm-icon-btn"
+          aria-label="Thêm món mới"
+          onClick={handleOpenSheet}
+          style={{ marginLeft: 'auto' }}
+        >
+          <PlusTinyIcon size={16} />
+        </button>
       </SubpageHeader>
 
       <motion.div
@@ -259,80 +336,204 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
         initial="hidden"
         animate="visible"
       >
-        {customFoods.length === 0 ? (
+        <motion.div className="fm-catalog-toolbar" variants={widgetItemVariants}>
+          <div className="fm-search-wrap">
+            <div className="fm-search-box">
+              <SearchGlassIcon size={16} />
+              <input
+                type="text"
+                className="fm-search-input"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Tìm tên món hoặc nguyên liệu..."
+                aria-label="Tìm món trong Kho món"
+              />
+              {query.length > 0 && (
+                <button
+                  type="button"
+                  aria-label="Xóa từ khóa tìm món"
+                  className="fm-search-clear"
+                  onClick={() => setQuery('')}
+                >
+                  <CloseXIcon size={12} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="fm-catalog-filter-row" role="group" aria-label="Lọc nguồn món">
+            <button
+              type="button"
+              className={`fm-day-toggle-pill ${originFilter === 'all' ? 'is-active' : ''}`}
+              onClick={() => setOriginFilter('all')}
+            >
+              Tất cả ({counts.totalActive})
+            </button>
+            <button
+              type="button"
+              className={`fm-day-toggle-pill ${originFilter === 'default' ? 'is-active' : ''}`}
+              onClick={() => setOriginFilter('default')}
+            >
+              Mặc định ({counts.defaultActive})
+            </button>
+            <button
+              type="button"
+              className={`fm-day-toggle-pill ${originFilter === 'custom' ? 'is-active' : ''}`}
+              onClick={() => setOriginFilter('custom')}
+            >
+              Món của tôi ({counts.customCount})
+            </button>
+            {counts.deletedDefaultCount > 0 && (
+              <button
+                type="button"
+                aria-pressed={showDeleted}
+                className={`fm-day-toggle-pill ${showDeleted ? 'is-warning-active' : ''}`}
+                onClick={() => setShowDeleted((prev) => !prev)}
+              >
+                Đã xóa ({counts.deletedDefaultCount})
+              </button>
+            )}
+          </div>
+
+          <div className="fm-catalog-filter-row" role="group" aria-label="Lọc theo bữa">
+            {CATALOG_SLOT_FILTER_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={`fm-day-toggle-pill ${slotFilter === opt.id ? 'is-active' : ''}`}
+                onClick={() => setSlotFilter(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="fm-catalog-filter-row" role="group" aria-label="Lọc theo phong cách nấu">
+            {CATALOG_STYLE_FILTER_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={`fm-day-toggle-pill ${styleFilter === opt.id ? 'is-active' : ''}`}
+                onClick={() => setStyleFilter(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </motion.div>
+
+        {counts.hasDefaultModifications && (
+          <motion.div className="fm-catalog-restore-banner" variants={widgetItemVariants}>
+            <div className="fm-catalog-restore-info">
+              Đã tùy chỉnh {counts.overriddenCount} món, xóa {counts.deletedDefaultCount} món mặc định.
+            </div>
+            <button
+              type="button"
+              className="fm-catalog-restore-all-btn"
+              onClick={handleRestoreAllDefaults}
+            >
+              <RefreshIcon size={14} />
+              <span>Khôi phục toàn bộ mặc định</span>
+            </button>
+          </motion.div>
+        )}
+
+        {showEmptyCustomCallout && (
           <motion.div variants={widgetItemVariants}>
-            <div className="fm-bento-card" style={{ textAlign: 'center', padding: '28px 20px' }}>
+            <div className="fm-catalog-custom-callout">
               <div
                 className="fm-bento-mini-icon"
                 style={{
-                  margin: '0 auto 12px',
+                  margin: 0,
                   background: 'rgba(10, 132, 255, 0.14)',
                   color: '#0a84ff',
+                  flexShrink: 0,
                 }}
               >
                 <MenuPlateIcon size={18} />
               </div>
-              <div
-                style={{
-                  fontSize: 'var(--fm-text-title)',
-                  fontWeight: 600,
-                  color: 'var(--fm-text-primary)',
-                }}
-              >
-                Chưa có món ăn của tôi
+              <div className="fm-catalog-custom-callout-body">
+                <div className="fm-catalog-custom-callout-title">Chưa có món ăn của tôi</div>
+                <p className="fm-catalog-custom-callout-sub">
+                  Tự thêm món quen thuộc hoặc chạm vào bất kỳ món mặc định nào bên dưới để tùy chỉnh.
+                </p>
               </div>
-              <p
-                style={{
-                  fontSize: 'var(--fm-text-caption)',
-                  color: 'var(--fm-text-muted)',
-                  margin: '8px 0 18px',
-                  lineHeight: 1.5,
-                }}
-              >
-                Tự thêm món ăn quen thuộc hằng ngày để hệ thống đưa vào Thực đơn tuần và Đổi món.
-              </p>
               <button
                 type="button"
-                className="button button-fill button-round button-large"
+                className="fm-cta-pill"
                 onClick={handleOpenSheet}
               >
                 Thêm món mới
               </button>
             </div>
           </motion.div>
-        ) : (
-          <motion.div variants={widgetItemVariants}>
-            <BlockTitle>Danh sách món ({customFoods.length})</BlockTitle>
-            <List mediaList strongIos outlineIos insetIos dividersIos>
-              {customFoods.map((item) => (
-                <ListItem
-                  key={item.id}
-                  link="#"
-                  title={item.name}
-                  after={`${item.baseCalories} kcal`}
-                  subtitle={formatCustomFoodSubtitle(item)}
-                  onClick={(e: React.MouseEvent) => {
-                    e.preventDefault();
-                    handleOpenEditSheet(item);
-                  }}
-                />
-              ))}
-            </List>
-            <Block style={{ marginTop: '12px' }}>
-              <button
-                type="button"
-                className="button button-fill button-round button-large"
-                onClick={handleOpenSheet}
-              >
-                Thêm món mới
-              </button>
-            </Block>
-          </motion.div>
         )}
+
+        <motion.div variants={widgetItemVariants}>
+          {filteredEntries.length === 0 ? (
+            !showEmptyCustomCallout && (
+              <div
+                className="fm-bento-card"
+                style={{ textAlign: 'center', padding: '24px 18px', color: 'var(--fm-text-muted)' }}
+              >
+                Không có món phù hợp với bộ lọc hiện tại.
+              </div>
+            )
+          ) : (
+            <>
+              <BlockTitle>Danh sách Kho món ({filteredEntries.length})</BlockTitle>
+              <List mediaList strongIos outlineIos insetIos dividersIos>
+                {filteredEntries.map((entry) =>
+                  entry.isDeleted ? (
+                    <ListItem
+                      key={entry.item.id}
+                      className="fm-catalog-deleted-item"
+                      title={entry.item.name}
+                      subtitle={formatCustomFoodSubtitle(entry.item, entry)}
+                    >
+                      <button
+                        slot="after"
+                        type="button"
+                        className="fm-swap-pill is-primary-soft"
+                        aria-label={`Khôi phục mặc định ${entry.item.name}`}
+                        onClick={() => restoreDefaultFood(entry.item.id)}
+                      >
+                        <RefreshIcon size={13} />
+                        <span>Khôi phục mặc định</span>
+                      </button>
+                    </ListItem>
+                  ) : (
+                    <ListItem
+                      key={entry.item.id}
+                      link="#"
+                      title={entry.item.name}
+                      after={`${entry.item.baseCalories} kcal`}
+                      subtitle={formatCustomFoodSubtitle(entry.item, entry)}
+                      onClick={(e: React.MouseEvent) => {
+                        e.preventDefault();
+                        handleOpenEditSheet(entry);
+                      }}
+                    />
+                  ),
+                )}
+              </List>
+              <Block style={{ marginTop: '12px' }}>
+                <button
+                  type="button"
+                  className="button button-fill button-round button-large"
+                  onClick={handleOpenSheet}
+                >
+                  Thêm món mới
+                </button>
+              </Block>
+            </>
+          )}
+        </motion.div>
       </motion.div>
 
       <Sheet
         className="fm-add-custom-food-sheet"
+        containerEl=".framework7-root"
         opened={sheetOpened}
         onSheetClosed={() => setSheetOpened(false)}
         backdrop
@@ -346,7 +547,13 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
       >
         <div className="fm-sheet-handle" />
         <div className="fm-sheet-head">
-          <h2 className="fm-sheet-title">{editingFoodId ? 'Sửa món ăn' : 'Thêm món ăn mới'}</h2>
+          <h2 className="fm-sheet-title">
+            {editingEntry
+              ? editingEntry.origin === 'default'
+                ? 'Tùy chỉnh món mặc định'
+                : 'Sửa món ăn'
+              : 'Thêm món ăn mới'}
+          </h2>
           <button
             type="button"
             aria-label="Đóng biểu mẫu món ăn"
@@ -357,273 +564,318 @@ export function CustomFoodsPage({ f7router }: CustomFoodsPageProps) {
           </button>
         </div>
 
-        <PageContent style={{ paddingTop: 0, paddingBottom: '28px' }}>
-          {errorMessage && (
-            <div
-              role="alert"
-              style={{
-                margin: '0 16px 12px',
-                padding: '10px 14px',
-                borderRadius: '12px',
-                background: 'rgba(239, 68, 68, 0.14)',
-                color: '#ef4444',
-                fontSize: 'var(--fm-text-caption)',
-                fontWeight: 600,
-              }}
-            >
-              {errorMessage}
-            </div>
-          )}
-
-          <List strongIos outlineIos insetIos dividersIos>
-            <ListInput
-              inputId="custom-food-name"
-              label="Tên món"
-              type="text"
-              maxlength={CUSTOM_FOOD_CONSTANTS.MAX_NAME_LENGTH}
-              placeholder="VD: Ức gà áp chảo nhà làm"
-              value={name}
-              onInput={(e) => setName((e.target as HTMLInputElement).value)}
-            />
-            <ListInput
-              inputId="custom-food-calories"
-              label="Calo (kcal)"
-              type="number"
-              inputmode="numeric"
-              placeholder={`${CUSTOM_FOOD_CONSTANTS.MIN_CALORIES} - ${CUSTOM_FOOD_CONSTANTS.MAX_CALORIES}`}
-              value={caloriesInput}
-              onInput={(e) => setCaloriesInput((e.target as HTMLInputElement).value)}
-            />
-            <ListInput
-              inputId="custom-food-protein"
-              label="Đạm (g)"
-              type="text"
-              inputmode="decimal"
-              step="0.1"
-              placeholder="0"
-              value={proteinInput}
-              onInput={(e) => setProteinInput((e.target as HTMLInputElement).value)}
-            />
-            <ListInput
-              inputId="custom-food-carbs"
-              label="Tinh bột (g)"
-              type="text"
-              inputmode="decimal"
-              step="0.1"
-              placeholder="0"
-              value={carbsInput}
-              onInput={(e) => setCarbsInput((e.target as HTMLInputElement).value)}
-            />
-            <ListInput
-              inputId="custom-food-fat"
-              label="Chất béo (g)"
-              type="text"
-              inputmode="decimal"
-              step="0.1"
-              placeholder="0"
-              value={fatInput}
-              onInput={(e) => setFatInput((e.target as HTMLInputElement).value)}
-            />
-            <ListInput
-              inputId="custom-food-video-url"
-              label="Link video / công thức"
-              type="url"
-              placeholder="https://www.facebook.com/reel/..."
-              value={videoUrl}
-              onInput={(e) => setVideoUrl((e.target as HTMLInputElement).value)}
-            />
-            <ListInput
-              inputId="custom-food-prep-note"
-              label="Ghi chú chế biến"
-              type="text"
-              placeholder="Ghi chú cách sơ chế hoặc nấu nhanh"
-              value={prepNote}
-              onInput={(e) => setPrepNote((e.target as HTMLInputElement).value)}
-            />
-            <ListItem title="Món khô bữa trưa">
-              <Toggle
-                slot="after"
-                checked={isDryForLunch}
-                onToggleChange={(checked: boolean) => setIsDryForLunch(checked)}
-              />
-            </ListItem>
-          </List>
-
-          <BlockTitle style={{ marginTop: '6px', marginBottom: '8px' }}>Bữa phù hợp</BlockTitle>
-          <div className="fm-cat-chip-grid">
-            {MEAL_SLOT_OPTIONS.map((opt) => {
-              const active = mealTypes.includes(opt.id);
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={active ? 'fm-day-toggle-pill is-active' : 'fm-day-toggle-pill'}
-                  onClick={() => setMealTypes((prev) => toggleSelection(prev, opt.id))}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <BlockTitle style={{ marginTop: '14px', marginBottom: '8px' }}>
-            Phong cách nấu (tùy chọn)
-          </BlockTitle>
-          <div className="fm-cat-chip-grid">
-            {COOKING_STYLE_OPTIONS.map((opt) => {
-              const active = cookingStyles.includes(opt.id);
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={active ? 'fm-day-toggle-pill is-active' : 'fm-day-toggle-pill'}
-                  onClick={() => setCookingStyles((prev) => toggleSelection(prev, opt.id))}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <BlockTitle style={{ marginTop: '14px', marginBottom: '8px' }}>
-            Nguyên liệu đi chợ ({ingredients.length})
-          </BlockTitle>
-          {ingredients.length > 0 && (
-            <List mediaList strongIos outlineIos insetIos dividersIos>
-              {ingredients.map((ing, idx) => (
-                <ListItem
-                  key={`${ing.name}_${ing.unit}_${idx}`}
-                  title={ing.name}
-                  subtitle={formatCustomIngredientSubtitle(ing)}
-                >
-                  <button
-                    slot="after"
-                    type="button"
-                    aria-label={`Xóa nguyên liệu ${ing.name}`}
-                    className="fm-icon-btn"
-                    onClick={() => handleRemoveIngredient(idx)}
-                  >
-                    <CloseXIcon size={14} />
-                  </button>
-                </ListItem>
-              ))}
-            </List>
-          )}
-
-          <List strongIos outlineIos insetIos dividersIos>
-            <ListInput
-              inputId="custom-ingredient-name"
-              label="Tên nguyên liệu"
-              type="text"
-              maxlength={CUSTOM_FOOD_CONSTANTS.MAX_INGREDIENT_NAME_LENGTH}
-              placeholder="VD: Ức gà phi lê"
-              value={ingName}
-              onInput={(e) => setIngName((e.target as HTMLInputElement).value)}
-            />
-            <ListInput
-              inputId="custom-ingredient-amount"
-              label="Định lượng gốc"
-              type="text"
-              inputmode="decimal"
-              placeholder="VD: 180"
-              value={ingAmountInput}
-              onInput={(e) => setIngAmountInput((e.target as HTMLInputElement).value)}
-            />
-            <ListInput
-              inputId="custom-ingredient-price"
-              label={getIngredientMarketUnitMeta(ingUnit).inputLabel}
-              type="text"
-              inputmode="numeric"
-              placeholder="0"
-              value={ingPriceDigits ? Number(ingPriceDigits).toLocaleString('vi-VN') : ''}
-              onInput={(e) => {
-                const digits = (e.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, 9);
-                setIngPriceDigits(digits);
-              }}
-            />
-          </List>
-
-          <BlockTitle style={{ marginTop: '8px', marginBottom: '6px' }}>Đơn vị</BlockTitle>
-          <div className="fm-cat-chip-grid">
-            {INGREDIENT_UNIT_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                className={ingUnit === opt.id ? 'fm-day-toggle-pill is-active' : 'fm-day-toggle-pill'}
-                onClick={() => setIngUnit(opt.id)}
+        {sheetOpened && (
+          <PageContent style={{ paddingTop: 0, paddingBottom: '28px' }}>
+            {errorMessage && (
+              <div
+                role="alert"
+                style={{
+                  margin: '0 16px 12px',
+                  padding: '10px 14px',
+                  borderRadius: '12px',
+                  background: 'rgba(239, 68, 68, 0.14)',
+                  color: '#ef4444',
+                  fontSize: 'var(--fm-text-caption)',
+                  fontWeight: 600,
+                }}
               >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <BlockTitle style={{ marginTop: '10px', marginBottom: '6px' }}>
-            Nhóm đơn vị thân thuộc
-          </BlockTitle>
-          <div className="fm-cat-chip-grid">
-            {UNIT_CATEGORY_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                className={
-                  ingUnitCategory === opt.id ? 'fm-day-toggle-pill is-active' : 'fm-day-toggle-pill'
-                }
-                onClick={() => setIngUnitCategory(opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <BlockTitle style={{ marginTop: '10px', marginBottom: '6px' }}>Nhóm đi chợ</BlockTitle>
-          <div className="fm-cat-chip-grid">
-            {GROCERY_CATEGORY_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                className={
-                  ingGroceryCategory === opt.id ? 'fm-day-toggle-pill is-active' : 'fm-day-toggle-pill'
-                }
-                onClick={() => setIngGroceryCategory(opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <Block style={{ marginTop: '10px' }}>
-            <button
-              type="button"
-              className="fm-btn-soft"
-              style={{ width: '100%', justifyContent: 'center' }}
-              onClick={handleAddIngredient}
-            >
-              <PlusTinyIcon size={15} />
-              <span>Thêm nguyên liệu</span>
-            </button>
-          </Block>
-
-          <Block style={{ marginTop: '16px' }}>
-            <button
-              type="button"
-              className="button button-fill button-round button-large"
-              onClick={handleSave}
-            >
-              Lưu món ăn
-            </button>
-            {editingFoodId !== null && (
-              <button
-                type="button"
-                className="fm-btn-danger-soft"
-                style={{ width: '100%', marginTop: '10px', justifyContent: 'center' }}
-                onClick={handleRequestDelete}
-              >
-                <BanCircleIcon size={15} />
-                <span>Xóa món ăn này</span>
-              </button>
+                {errorMessage}
+              </div>
             )}
-          </Block>
-        </PageContent>
+
+            <List strongIos outlineIos insetIos dividersIos>
+              <ListInput
+                inputId="custom-food-name"
+                label="Tên món"
+                type="text"
+                maxlength={CUSTOM_FOOD_CONSTANTS.MAX_NAME_LENGTH}
+                placeholder="VD: Ức gà áp chảo nhà làm"
+                value={name}
+                onInput={(e) => setName((e.target as HTMLInputElement).value)}
+              />
+              <ListInput
+                inputId="custom-food-calories"
+                label="Calo (kcal)"
+                type="number"
+                inputmode="numeric"
+                placeholder={`${CUSTOM_FOOD_CONSTANTS.MIN_CALORIES} - ${CUSTOM_FOOD_CONSTANTS.MAX_CALORIES}`}
+                value={caloriesInput}
+                onInput={(e) => setCaloriesInput((e.target as HTMLInputElement).value)}
+              />
+              <ListInput
+                inputId="custom-food-protein"
+                label="Đạm (g)"
+                type="text"
+                inputmode="decimal"
+                step="0.1"
+                placeholder="0"
+                value={proteinInput}
+                onInput={(e) => setProteinInput((e.target as HTMLInputElement).value)}
+              />
+              <ListInput
+                inputId="custom-food-carbs"
+                label="Tinh bột (g)"
+                type="text"
+                inputmode="decimal"
+                step="0.1"
+                placeholder="0"
+                value={carbsInput}
+                onInput={(e) => setCarbsInput((e.target as HTMLInputElement).value)}
+              />
+              <ListInput
+                inputId="custom-food-fat"
+                label="Chất béo (g)"
+                type="text"
+                inputmode="decimal"
+                step="0.1"
+                placeholder="0"
+                value={fatInput}
+                onInput={(e) => setFatInput((e.target as HTMLInputElement).value)}
+              />
+              <ListInput
+                inputId="custom-food-video-url"
+                label="Link video / công thức"
+                type="url"
+                placeholder="https://www.facebook.com/reel/..."
+                value={videoUrl}
+                onInput={(e) => setVideoUrl((e.target as HTMLInputElement).value)}
+              />
+              <ListInput
+                inputId="custom-food-prep-note"
+                label="Ghi chú chế biến"
+                type="text"
+                placeholder="Ghi chú cách sơ chế hoặc nấu nhanh"
+                value={prepNote}
+                onInput={(e) => setPrepNote((e.target as HTMLInputElement).value)}
+              />
+              <ListItem title="Món khô bữa trưa">
+                <Toggle
+                  slot="after"
+                  checked={isDryForLunch}
+                  onToggleChange={(checked: boolean) => setIsDryForLunch(checked)}
+                />
+              </ListItem>
+            </List>
+
+            <BlockTitle style={{ marginTop: '6px', marginBottom: '8px' }}>Bữa phù hợp</BlockTitle>
+            <div className="fm-cat-chip-grid">
+              {MEAL_SLOT_OPTIONS.map((opt) => {
+                const active = mealTypes.includes(opt.id);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={active ? 'fm-day-toggle-pill is-active' : 'fm-day-toggle-pill'}
+                    onClick={() => setMealTypes((prev) => toggleSelection(prev, opt.id))}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <BlockTitle style={{ marginTop: '14px', marginBottom: '8px' }}>
+              Phong cách nấu (tùy chọn)
+            </BlockTitle>
+            <div className="fm-cat-chip-grid">
+              {COOKING_STYLE_OPTIONS.map((opt) => {
+                const active = cookingStyles.includes(opt.id);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={active ? 'fm-day-toggle-pill is-active' : 'fm-day-toggle-pill'}
+                    onClick={() => setCookingStyles((prev) => toggleSelection(prev, opt.id))}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <BlockTitle style={{ marginTop: '14px', marginBottom: '8px' }}>
+              Nguyên liệu đi chợ ({ingredients.length})
+            </BlockTitle>
+            {ingredients.length > 0 && (
+              <List mediaList strongIos outlineIos insetIos dividersIos>
+                {ingredients.map((ing, idx) => {
+                  const isScalable = inferIngredientScalable(ing);
+                  return (
+                    <ListItem
+                      key={`${ing.ingredientId ?? ing.name}_${ing.unit}_${idx}`}
+                      title={ing.name}
+                      subtitle={formatCustomIngredientSubtitle(ing)}
+                    >
+                      <div slot="after" className="fm-ing-item-controls">
+                        <Toggle
+                          data-ing-scalable-id={ing.ingredientId ?? `${ing.name}_${idx}`}
+                          aria-label={`Co giãn nguyên liệu ${ing.name}`}
+                          checked={isScalable}
+                          onToggleChange={(checked: boolean) =>
+                            handleToggleIngredientScalable(idx, checked)
+                          }
+                        />
+                        <button
+                          type="button"
+                          aria-label={`Xóa nguyên liệu ${ing.name}`}
+                          className="fm-micro-icon-btn"
+                          onClick={() => handleRemoveIngredient(idx)}
+                        >
+                          <CloseXIcon size={14} />
+                        </button>
+                      </div>
+                    </ListItem>
+                  );
+                })}
+              </List>
+            )}
+
+            <List strongIos outlineIos insetIos dividersIos>
+              <ListInput
+                inputId="custom-ingredient-name"
+                label="Tên nguyên liệu"
+                type="text"
+                maxlength={CUSTOM_FOOD_CONSTANTS.MAX_INGREDIENT_NAME_LENGTH}
+                placeholder="VD: Ức gà phi lê"
+                value={ingName}
+                onInput={(e) => setIngName((e.target as HTMLInputElement).value)}
+              />
+              <ListInput
+                inputId="custom-ingredient-amount"
+                label="Định lượng gốc"
+                type="text"
+                inputmode="decimal"
+                placeholder="VD: 180"
+                value={ingAmountInput}
+                onInput={(e) => setIngAmountInput((e.target as HTMLInputElement).value)}
+              />
+              <ListInput
+                inputId="custom-ingredient-price"
+                label={getIngredientMarketUnitMeta(ingUnit).inputLabel}
+                type="text"
+                inputmode="numeric"
+                placeholder="0"
+                value={ingPriceDigits ? Number(ingPriceDigits).toLocaleString('vi-VN') : ''}
+                onInput={(e) => {
+                  const digits = (e.target as HTMLInputElement).value
+                    .replace(/\D/g, '')
+                    .slice(0, 9);
+                  setIngPriceDigits(digits);
+                }}
+              />
+              <ListItem title="Co giãn theo calo mục tiêu">
+                <Toggle
+                  slot="after"
+                  id="custom-ingredient-scalable-toggle"
+                  aria-label="Cho phép co giãn nguyên liệu mới"
+                  checked={effectiveDraftScalable}
+                  onToggleChange={(checked: boolean) => setIngScalableOverride(checked)}
+                />
+              </ListItem>
+            </List>
+
+            <BlockTitle style={{ marginTop: '8px', marginBottom: '6px' }}>Đơn vị</BlockTitle>
+            <div className="fm-cat-chip-grid">
+              {INGREDIENT_UNIT_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={
+                    ingUnit === opt.id ? 'fm-day-toggle-pill is-active' : 'fm-day-toggle-pill'
+                  }
+                  onClick={() => setIngUnit(opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <BlockTitle style={{ marginTop: '10px', marginBottom: '6px' }}>
+              Nhóm đơn vị thân thuộc
+            </BlockTitle>
+            <div className="fm-cat-chip-grid">
+              {UNIT_CATEGORY_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={
+                    ingUnitCategory === opt.id
+                      ? 'fm-day-toggle-pill is-active'
+                      : 'fm-day-toggle-pill'
+                  }
+                  onClick={() => setIngUnitCategory(opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <BlockTitle style={{ marginTop: '10px', marginBottom: '6px' }}>Nhóm đi chợ</BlockTitle>
+            <div className="fm-cat-chip-grid">
+              {GROCERY_CATEGORY_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={
+                    ingGroceryCategory === opt.id
+                      ? 'fm-day-toggle-pill is-active'
+                      : 'fm-day-toggle-pill'
+                  }
+                  onClick={() => setIngGroceryCategory(opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <Block style={{ marginTop: '10px' }}>
+              <button
+                type="button"
+                className="fm-btn-soft"
+                style={{ width: '100%', justifyContent: 'center' }}
+                onClick={handleAddIngredient}
+              >
+                <PlusTinyIcon size={15} />
+                <span>Thêm nguyên liệu</span>
+              </button>
+            </Block>
+
+            <Block style={{ marginTop: '16px' }}>
+              <button
+                type="button"
+                className="button button-fill button-round button-large"
+                onClick={handleSave}
+              >
+                Lưu món ăn
+              </button>
+
+              {editingEntry?.origin === 'default' &&
+                (editingEntry.isOverridden || editingEntry.isDeleted) && (
+                  <button
+                    type="button"
+                    className="fm-btn-soft"
+                    style={{ width: '100%', marginTop: '10px', justifyContent: 'center' }}
+                    onClick={handleRestoreCurrentDefault}
+                  >
+                    <RefreshIcon size={15} />
+                    <span>Khôi phục mặc định</span>
+                  </button>
+                )}
+
+              {editingEntry !== null && (
+                <button
+                  type="button"
+                  className="fm-btn-danger-soft"
+                  style={{ width: '100%', marginTop: '10px', justifyContent: 'center' }}
+                  onClick={handleRequestDelete}
+                >
+                  <BanCircleIcon size={15} />
+                  <span>Xóa món ăn này</span>
+                </button>
+              )}
+            </Block>
+          </PageContent>
+        )}
       </Sheet>
     </>
   );

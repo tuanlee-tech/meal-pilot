@@ -4,9 +4,12 @@ import { createBackupPayload, parseBackupPayload } from '../backup';
 import {
   mergeFoodPool,
   validateCustomFoodInput,
+  validateCustomIngredientDraft,
+  validateFoodOverrideInput,
   type CustomFoodDraft,
   type CustomIngredientDraft,
 } from '../custom-food';
+import defaultFoodDb from '../../data/food-database.json';
 import { createDefaultAppState, hydratePersistedAppState } from '../../storage/app-storage';
 import type { FoodItem } from '../../types/domain';
 
@@ -357,5 +360,159 @@ describe('customFoods storage hydration and backup round-trip', () => {
 
     expect(parsed.state.customFoods).toHaveLength(1);
     expect(parsed.state.customFoods[0]).toEqual(validated.item);
+  });
+});
+
+describe('Wave 4a: extended ingredient fields and validateFoodOverrideInput', () => {
+  it('preserves optional scalable, ingredientId, portionNote, calories, and macro fields on ingredient drafts', () => {
+    const res = validateCustomIngredientDraft({
+      ingredientId: 'ing_chicken_breast',
+      name: 'Ức gà phi lê (sống)',
+      portionNote: '~1,2 lòng bàn tay',
+      baseAmount: 150,
+      unit: 'g',
+      unitCategory: 'protein_meat',
+      groceryCategory: 'meat_seafood',
+      pricePerUnitVnd: 110,
+      calories: 173.4,
+      proteinGrams: 34.54,
+      carbsGrams: 0,
+      fatGrams: 2.34,
+      scalable: false,
+    });
+
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.ingredient).toEqual({
+      ingredientId: 'ing_chicken_breast',
+      name: 'Ức gà phi lê (sống)',
+      portionNote: '~1,2 lòng bàn tay',
+      baseAmount: 150,
+      unit: 'g',
+      unitCategory: 'protein_meat',
+      groceryCategory: 'meat_seafood',
+      pricePerUnitVnd: 110,
+      calories: 173,
+      proteinGrams: 34.5,
+      carbsGrams: 0,
+      fatGrams: 2.3,
+      scalable: false,
+    });
+  });
+
+  it('rejects negative or non-finite per-ingredient calories and macros', () => {
+    const base: CustomIngredientDraft = {
+      name: 'Ức gà',
+      baseAmount: 100,
+      unit: 'g',
+      unitCategory: 'protein_meat',
+      groceryCategory: 'meat_seafood',
+      pricePerUnitVnd: 110,
+    };
+
+    expect(validateCustomIngredientDraft({ ...base, calories: -1 }).ok).toBe(false);
+    expect(validateCustomIngredientDraft({ ...base, calories: Number.NaN }).ok).toBe(false);
+    expect(validateCustomIngredientDraft({ ...base, proteinGrams: -0.1 }).ok).toBe(false);
+    expect(validateCustomIngredientDraft({ ...base, carbsGrams: Number.POSITIVE_INFINITY }).ok).toBe(
+      false,
+    );
+    expect(validateCustomIngredientDraft({ ...base, fatGrams: -5 }).ok).toBe(false);
+  });
+
+  it('validateFoodOverrideInput preserves baseFood.id, baseFood.imageUrl, and ingredient macros while allowing scalable override', () => {
+    const baseFood = (defaultFoodDb as FoodItem[]).find(
+      (f) => f.id === 'food_bf_mandu_kim_chi',
+    )!;
+    expect(baseFood).toBeDefined();
+    expect(baseFood.imageUrl).toBeTruthy();
+
+    const res = validateFoodOverrideInput(baseFood, {
+      name: 'Mandu Kim Chi (Đậu hũ co giãn)',
+      mealTypes: ['breakfast', 'dinner'],
+      cookingStyles: ['quick_10m'],
+      isDryForLunch: false,
+      baseCalories: baseFood.baseCalories,
+      baseProtein: baseFood.baseProtein,
+      baseCarbs: baseFood.baseCarbs,
+      baseFat: baseFood.baseFat,
+      prepNote: 'Hấp 8 phút',
+      videoUrl: baseFood.videoUrl,
+      ingredients: baseFood.ingredients.map((ing) => ({
+        ingredientId: ing.ingredientId,
+        name: ing.name,
+        portionNote: ing.portionNote,
+        baseAmount: ing.baseAmount,
+        unit: ing.unit,
+        unitCategory: ing.unitCategory,
+        groceryCategory: ing.groceryCategory,
+        pricePerUnitVnd: ing.pricePerUnitVnd,
+        calories: ing.calories,
+        proteinGrams: ing.proteinGrams,
+        carbsGrams: ing.carbsGrams,
+        fatGrams: ing.fatGrams,
+        scalable: ing.ingredientId === 'ing_silken_tofu',
+      })),
+    });
+
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+
+    expect(res.item.id).toBe(baseFood.id);
+    expect(res.item.imageUrl).toBe(baseFood.imageUrl);
+    expect(res.item.name).toBe('Mandu Kim Chi (Đậu hũ co giãn)');
+    expect(res.item.mealTypes).toEqual(['breakfast', 'dinner']);
+    const tofu = res.item.ingredients.find((i) => i.ingredientId === 'ing_silken_tofu');
+    expect(tofu?.scalable).toBe(true);
+    expect(tofu?.calories).toBe(66);
+    expect(tofu?.proteinGrams).toBe(6);
+  });
+
+  it('validateFoodOverrideInput preserves baseFood.ingredients when draft.ingredients is omitted and fills matching base macros if omitted on draft ingredient', () => {
+    const baseFood = (defaultFoodDb as FoodItem[])[0];
+
+    const omittedRes = validateFoodOverrideInput(baseFood, {
+      name: `${baseFood.name} (sửa tên)`,
+      mealTypes: baseFood.mealTypes,
+      cookingStyles: baseFood.cookingStyles,
+      isDryForLunch: baseFood.isDryForLunch,
+      baseCalories: baseFood.baseCalories,
+      baseProtein: baseFood.baseProtein,
+      baseCarbs: baseFood.baseCarbs,
+      baseFat: baseFood.baseFat,
+      prepNote: baseFood.prepNote,
+    });
+    expect(omittedRes.ok).toBe(true);
+    if (omittedRes.ok) {
+      expect(omittedRes.item.id).toBe(baseFood.id);
+      expect(omittedRes.item.ingredients).toEqual(baseFood.ingredients);
+    }
+
+    // Draft ingredients without explicit calories inherit matching baseFood ingredient macros
+    const inheritedRes = validateFoodOverrideInput(baseFood, {
+      name: `${baseFood.name} (khóa co giãn gà)`,
+      mealTypes: baseFood.mealTypes,
+      baseCalories: baseFood.baseCalories,
+      baseProtein: baseFood.baseProtein,
+      baseCarbs: baseFood.baseCarbs,
+      baseFat: baseFood.baseFat,
+      ingredients: baseFood.ingredients.map((ing) => ({
+        ingredientId: ing.ingredientId,
+        name: ing.name,
+        baseAmount: ing.baseAmount,
+        unit: ing.unit,
+        unitCategory: ing.unitCategory,
+        groceryCategory: ing.groceryCategory,
+        pricePerUnitVnd: ing.pricePerUnitVnd,
+        scalable: false,
+      })),
+    });
+    expect(inheritedRes.ok).toBe(true);
+    if (inheritedRes.ok) {
+      expect(inheritedRes.item.ingredients[0].calories).toBe(baseFood.ingredients[0].calories);
+      expect(inheritedRes.item.ingredients[0].proteinGrams).toBe(
+        baseFood.ingredients[0].proteinGrams,
+      );
+      expect(inheritedRes.item.ingredients[0].scalable).toBe(false);
+    }
   });
 });

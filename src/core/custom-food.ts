@@ -13,12 +13,19 @@ import { normalizeRecipeBookmarkUrl } from './cooking-video';
 import { roundMacroToTenth } from './unit-converter';
 
 export interface CustomIngredientDraft {
+  ingredientId?: string;
   name: string;
   baseAmount: number;
   unit: IngredientUnit;
   unitCategory: IngredientUnitCategory;
   groceryCategory: GroceryCategory;
   pricePerUnitVnd: number;
+  portionNote?: string;
+  calories?: number;
+  proteinGrams?: number;
+  carbsGrams?: number;
+  fatGrams?: number;
+  scalable?: boolean;
 }
 
 export interface CustomFoodDraft {
@@ -85,7 +92,7 @@ const DEFAULT_INGREDIENT_ID_MAP: ReadonlyMap<string, string> = (() => {
   return map;
 })();
 
-function resolveCanonicalIngredientId(name: string, unit: IngredientUnit): string {
+export function resolveCanonicalIngredientId(name: string, unit: IngredientUnit): string {
   const normalized = normalizeIngredientName(name);
   const defaultId = DEFAULT_INGREDIENT_ID_MAP.get(`${normalized}__${unit}`);
   if (defaultId) {
@@ -139,16 +146,40 @@ export function validateCustomIngredientDraft(
     };
   }
 
+  const optionalMacros = [raw.calories, raw.proteinGrams, raw.carbsGrams, raw.fatGrams];
+  if (
+    optionalMacros.some(
+      (val) => val !== undefined && (!Number.isFinite(val) || val < CUSTOM_FOOD_CONSTANTS.MIN_MACRO_GRAMS),
+    )
+  ) {
+    return {
+      ok: false,
+      error: `Chỉ số dinh dưỡng của "${trimmedName}" phải là số không âm`,
+    };
+  }
+
+  const explicitId = typeof raw.ingredientId === 'string' ? raw.ingredientId.trim() : '';
+  const ingredientId = explicitId || resolveCanonicalIngredientId(trimmedName, raw.unit);
+  const trimmedPortionNote = typeof raw.portionNote === 'string' ? raw.portionNote.trim() : '';
+
   return {
     ok: true,
     ingredient: {
-      ingredientId: resolveCanonicalIngredientId(trimmedName, raw.unit),
+      ingredientId,
       name: trimmedName,
       baseAmount: roundMacroToTenth(raw.baseAmount),
       unit: raw.unit,
       unitCategory: raw.unitCategory,
       groceryCategory: raw.groceryCategory,
       pricePerUnitVnd: Math.round(raw.pricePerUnitVnd),
+      ...(trimmedPortionNote ? { portionNote: trimmedPortionNote } : {}),
+      ...(raw.calories !== undefined ? { calories: Math.round(raw.calories) } : {}),
+      ...(raw.proteinGrams !== undefined
+        ? { proteinGrams: roundMacroToTenth(raw.proteinGrams) }
+        : {}),
+      ...(raw.carbsGrams !== undefined ? { carbsGrams: roundMacroToTenth(raw.carbsGrams) } : {}),
+      ...(raw.fatGrams !== undefined ? { fatGrams: roundMacroToTenth(raw.fatGrams) } : {}),
+      ...(typeof raw.scalable === 'boolean' ? { scalable: raw.scalable } : {}),
     },
   };
 }
@@ -261,6 +292,110 @@ export function validateCustomFoodInput(
     prepNote: (draft.prepNote ?? '').trim(),
     ...(normalizedVideoUrl ? { videoUrl: normalizedVideoUrl } : {}),
     ingredients: ingredientsResult.ingredients,
+  };
+
+  return { ok: true, item };
+}
+
+function hydrateOverrideIngredients(
+  baseFood: FoodItem,
+  validatedItem: FoodItem,
+  rawDraftIngredients: readonly CustomIngredientDraft[] | undefined,
+): FoodIngredient[] {
+  if (rawDraftIngredients === undefined) {
+    return baseFood.ingredients.map((ing) => ({ ...ing }));
+  }
+
+  const baseById = new Map<string, FoodIngredient>();
+  for (const ing of baseFood.ingredients) {
+    baseById.set(ing.ingredientId, ing);
+  }
+
+  const enriched = validatedItem.ingredients.map((ing) => {
+    const baseIng = baseById.get(ing.ingredientId);
+    if (!baseIng || ing.calories !== undefined || baseIng.calories === undefined) {
+      return ing;
+    }
+    const factor = baseIng.baseAmount > 0 ? ing.baseAmount / baseIng.baseAmount : 1;
+    const isSameAmount = ing.baseAmount === baseIng.baseAmount;
+    return {
+      ...ing,
+      ...(!ing.portionNote && isSameAmount && baseIng.portionNote
+        ? { portionNote: baseIng.portionNote }
+        : {}),
+      calories: isSameAmount ? baseIng.calories : Math.round(baseIng.calories * factor),
+      ...(baseIng.proteinGrams !== undefined
+        ? {
+            proteinGrams: isSameAmount
+              ? baseIng.proteinGrams
+              : roundMacroToTenth(baseIng.proteinGrams * factor),
+          }
+        : {}),
+      ...(baseIng.carbsGrams !== undefined
+        ? {
+            carbsGrams: isSameAmount
+              ? baseIng.carbsGrams
+              : roundMacroToTenth(baseIng.carbsGrams * factor),
+          }
+        : {}),
+      ...(baseIng.fatGrams !== undefined
+        ? {
+            fatGrams: isSameAmount
+              ? baseIng.fatGrams
+              : roundMacroToTenth(baseIng.fatGrams * factor),
+          }
+        : {}),
+    };
+  });
+
+  const hasAnyMacro = enriched.some((ing) => typeof ing.calories === 'number');
+  const missingCount = enriched.filter((ing) => ing.calories === undefined).length;
+  if (hasAnyMacro && missingCount > 0) {
+    const knownCal = enriched.reduce((s, i) => s + (i.calories ?? 0), 0);
+    const knownP = enriched.reduce((s, i) => s + (i.proteinGrams ?? 0), 0);
+    const knownC = enriched.reduce((s, i) => s + (i.carbsGrams ?? 0), 0);
+    const knownF = enriched.reduce((s, i) => s + (i.fatGrams ?? 0), 0);
+
+    const shareCal = Math.round(Math.max(0, validatedItem.baseCalories - knownCal) / missingCount);
+    const shareP = roundMacroToTenth(Math.max(0, validatedItem.baseProtein - knownP) / missingCount);
+    const shareC = roundMacroToTenth(Math.max(0, validatedItem.baseCarbs - knownC) / missingCount);
+    const shareF = roundMacroToTenth(Math.max(0, validatedItem.baseFat - knownF) / missingCount);
+
+    return enriched.map((ing) =>
+      ing.calories !== undefined
+        ? ing
+        : {
+            ...ing,
+            calories: shareCal,
+            proteinGrams: shareP,
+            carbsGrams: shareC,
+            fatGrams: shareF,
+          },
+    );
+  }
+
+  return enriched;
+}
+
+/**
+ * Kiểm tra hợp lệ bản ghi đè món mặc định (`defaultFoodOverrides`),
+ * giữ nguyên `baseFood.id`, `baseFood.imageUrl` và macro thành phần của nguyên liệu gốc.
+ */
+export function validateFoodOverrideInput(
+  baseFood: FoodItem,
+  draft: CustomFoodDraft,
+): ValidateCustomFoodResult {
+  const validated = validateCustomFoodInput(draft);
+  if (!validated.ok) {
+    return validated;
+  }
+
+  const ingredients = hydrateOverrideIngredients(baseFood, validated.item, draft.ingredients);
+  const item: FoodItem = {
+    ...validated.item,
+    id: baseFood.id,
+    ...(baseFood.imageUrl ? { imageUrl: baseFood.imageUrl } : {}),
+    ingredients,
   };
 
   return { ok: true, item };
