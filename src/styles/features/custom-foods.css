@@ -95,7 +95,105 @@ button.fm-catalog-restore-all-btn,
 }
 
 .fm-catalog-deleted-item {
-  opacity: 0.82;
+  opacity: 0.78;
+}
+
+.fm-catalog-list.list-inset {
+  margin-left: 16px !important;
+  margin-right: 16px !important;
+  margin-top: 8px;
+}
+
+.fm-catalog-list .item-content {
+  padding-top: 4px;
+  padding-bottom: 4px;
+  align-items: center;
+}
+
+.fm-catalog-list .item-media {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  align-self: center;
+}
+
+.fm-catalog-thumb,
+.fm-catalog-thumb-fallback {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  object-fit: cover;
+  border: 1px solid var(--fm-border);
+}
+
+.fm-catalog-list .item-title {
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--fm-text-primary);
+  letter-spacing: -0.01em;
+}
+
+.fm-catalog-list .item-subtitle {
+  font-size: 12px;
+  font-family: var(--fm-font-num);
+  font-variant-numeric: tabular-nums;
+  color: var(--fm-text-muted);
+  margin-top: 2px;
+}
+
+.fm-catalog-kcal {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--f7-theme-color);
+  white-space: nowrap;
+}
+
+.fm-catalog-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+}
+
+.fm-catalog-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 9999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.fm-catalog-tag.is-default {
+  background: var(--fm-surface-subtle);
+  color: var(--fm-text-muted);
+}
+
+.fm-catalog-tag.is-custom {
+  background: rgba(10, 132, 255, 0.14);
+  color: #3898ff;
+}
+
+.fm-catalog-tag.is-overridden {
+  background: rgba(247, 144, 9, 0.16);
+  color: #f79009;
+}
+
+.fm-catalog-tag.is-deleted {
+  background: rgba(240, 68, 56, 0.14);
+  color: #f04438;
+}
+
+.fm-catalog-tag.is-slot {
+  background: rgba(18, 183, 106, 0.12);
+  color: var(--f7-theme-color);
 }
 
 .fm-ing-item-controls {

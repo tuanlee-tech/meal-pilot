@@ -136,6 +136,7 @@ export function ProfileSheetModal({
       onSheetClosed={onClose}
       backdrop
       closeByBackdropClick
+      swipeToClose
       style={{ height: 'auto', maxHeight: '90vh', borderTopLeftRadius: '28px', borderTopRightRadius: '28px' }}
     >
       <div className="fm-sheet-handle" />
@@ -253,23 +254,23 @@ export function ProfileSheetModal({
             onInput={(e) => setHeightCm((e.target as HTMLInputElement).value)}
           />
           {!isCheckpointLocked && (
-            <>
-              <ListInput
-                label="Cân nặng gốc (kg)"
-                type="number"
-                step="0.1"
-                value={weightKg}
-                onInput={(e) => setWeightKg((e.target as HTMLInputElement).value)}
-              />
-              <ListInput
-                label="Body Fat % (0 nếu chưa đo)"
-                type="number"
-                step="0.5"
-                placeholder="Để trống hoặc 0 để tự ước tính"
-                value={bodyFatPct}
-                onInput={(e) => setBodyFatPct((e.target as HTMLInputElement).value)}
-              />
-            </>
+            <ListInput
+              label="Cân nặng gốc (kg)"
+              type="number"
+              step="0.1"
+              value={weightKg}
+              onInput={(e) => setWeightKg((e.target as HTMLInputElement).value)}
+            />
+          )}
+          {!isCheckpointLocked && (
+            <ListInput
+              label="Body Fat % (0 nếu chưa đo)"
+              type="number"
+              step="0.5"
+              placeholder="Để trống hoặc 0 để tự ước tính"
+              value={bodyFatPct}
+              onInput={(e) => setBodyFatPct((e.target as HTMLInputElement).value)}
+            />
           )}
           <ListInput
             label="Cân mục tiêu (kg)"

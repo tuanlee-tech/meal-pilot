@@ -31,6 +31,7 @@ export function MealImageModal({ meal, onClose }: MealImageModalProps) {
       onSheetClosed={onClose}
       backdrop
       closeByBackdropClick
+      swipeToClose
       style={{ height: 'auto', maxHeight: '85vh', borderTopLeftRadius: '28px', borderTopRightRadius: '28px' }}
     >
       <div className="fm-sheet-handle" />

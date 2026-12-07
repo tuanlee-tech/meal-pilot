@@ -15,6 +15,7 @@ import { SubpageHeader, type SubpageRouterLike } from '../../components/layout/L
 import {
   BanCircleIcon,
   CloseXIcon,
+  MealSlotBadgeIcon,
   MenuPlateIcon,
   PlusTinyIcon,
   RefreshIcon,
@@ -25,6 +26,8 @@ import { CUSTOM_FOOD_CONSTANTS } from '../../config/constants';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
 import { validateCustomIngredientDraft, type CustomIngredientDraft } from '../../core/custom-food';
 import { inferIngredientScalable } from '../../core/food-catalog';
+import { resolveMealImageAttrs } from '../../core/meal-image';
+import { SLOT_META } from '../meal-plan/constants';
 import type {
   CatalogFoodEntry,
   CookingStyle,
@@ -37,7 +40,6 @@ import {
   CATALOG_SLOT_FILTER_OPTIONS,
   CATALOG_STYLE_FILTER_OPTIONS,
   COOKING_STYLE_OPTIONS,
-  formatCustomFoodSubtitle,
   formatCustomIngredientSubtitle,
   getIngredientMarketUnitMeta,
   GROCERY_CATEGORY_OPTIONS,
@@ -483,15 +485,63 @@ export function CustomFoodsPage({ f7router, actionsOverride }: CustomFoodsPagePr
           ) : (
             <>
               <BlockTitle>Danh sách Kho món ({filteredEntries.length})</BlockTitle>
-              <List mediaList strongIos outlineIos insetIos dividersIos>
-                {filteredEntries.map((entry) =>
-                  entry.isDeleted ? (
+              <List className="fm-catalog-list" mediaList strongIos outlineIos insetIos dividersIos>
+                {filteredEntries.map((entry) => {
+                  const primarySlot = entry.item.mealTypes[0] ?? 'lunch';
+                  const slotMeta = SLOT_META[primarySlot];
+                  const originLabel = entry.isDeleted
+                    ? 'Đã xóa'
+                    : entry.origin === 'custom'
+                      ? 'Món của tôi'
+                      : entry.isOverridden
+                        ? 'Đã sửa'
+                        : 'Mặc định';
+                  const originClass = entry.isDeleted
+                    ? 'is-deleted'
+                    : entry.origin === 'custom'
+                      ? 'is-custom'
+                      : entry.isOverridden
+                        ? 'is-overridden'
+                        : 'is-default';
+                  const macroLine = `Đạm ${entry.item.baseProtein}g | Tinh bột ${entry.item.baseCarbs}g | Béo ${entry.item.baseFat}g`;
+
+                  const mediaEl = entry.item.imageUrl ? (
+                    <img
+                      slot="media"
+                      {...resolveMealImageAttrs(entry.item.imageUrl, { kind: 'thumbnail' })}
+                      alt={entry.item.name}
+                      className="fm-catalog-thumb"
+                    />
+                  ) : (
+                    <span
+                      slot="media"
+                      className="fm-catalog-thumb-fallback"
+                      style={{ background: slotMeta.badgeBg, color: slotMeta.badgeColor }}
+                    >
+                      <MealSlotBadgeIcon slot={primarySlot} />
+                    </span>
+                  );
+
+                  const tagsEl = (
+                    <div slot="text" className="fm-catalog-tags">
+                      <span className={`fm-catalog-tag ${originClass}`}>{originLabel}</span>
+                      {entry.item.mealTypes.map((slot) => (
+                        <span key={slot} className="fm-catalog-tag is-slot">
+                          {SLOT_META[slot].short}
+                        </span>
+                      ))}
+                    </div>
+                  );
+
+                  return entry.isDeleted ? (
                     <ListItem
                       key={entry.item.id}
                       className="fm-catalog-deleted-item"
                       title={entry.item.name}
-                      subtitle={formatCustomFoodSubtitle(entry.item, entry)}
+                      subtitle={macroLine}
                     >
+                      {mediaEl}
+                      {tagsEl}
                       <button
                         slot="after"
                         type="button"
@@ -508,15 +558,20 @@ export function CustomFoodsPage({ f7router, actionsOverride }: CustomFoodsPagePr
                       key={entry.item.id}
                       link="#"
                       title={entry.item.name}
-                      after={`${entry.item.baseCalories} kcal`}
-                      subtitle={formatCustomFoodSubtitle(entry.item, entry)}
+                      subtitle={macroLine}
                       onClick={(e: React.MouseEvent) => {
                         e.preventDefault();
                         handleOpenEditSheet(entry);
                       }}
-                    />
-                  ),
-                )}
+                    >
+                      {mediaEl}
+                      <span slot="after" className="fm-catalog-kcal tabular-nums">
+                        {entry.item.baseCalories} kcal
+                      </span>
+                      {tagsEl}
+                    </ListItem>
+                  );
+                })}
               </List>
               <Block style={{ marginTop: '12px' }}>
                 <button
@@ -540,6 +595,7 @@ export function CustomFoodsPage({ f7router, actionsOverride }: CustomFoodsPagePr
         onSheetClosed={() => setSheetOpened(false)}
         backdrop
         closeByBackdropClick
+        swipeToClose
         style={{
           height: 'auto',
           maxHeight: '88vh',

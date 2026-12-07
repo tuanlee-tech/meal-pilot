@@ -2,6 +2,7 @@ import React from 'react';
 import { f7, List, ListItem, PageContent, Sheet } from 'framework7-react';
 import { CloseXIcon, MealSlotBadgeIcon, SearchGlassIcon } from '../../components/ui/ModernIcons';
 import { SheetPortal } from '../../components/ui/SheetPortal';
+import { resolveMealImageAttrs } from '../../core/meal-image';
 import { getSlotCalorieBudget, isEmptyMeal } from '../../core/meal-matcher';
 import type {
   CookingStyleFilter,
@@ -87,6 +88,7 @@ export function MealPlanSheets({
         onSheetClosed={onCloseSwap}
         backdrop
         closeByBackdropClick
+        swipeToClose
         style={{
           height: 'auto',
           maxHeight: '82vh',
@@ -192,6 +194,7 @@ export function MealPlanSheets({
         onSheetClosed={onClosePicker}
         backdrop
         closeByBackdropClick
+        swipeToClose
         style={{
           height: 'auto',
           maxHeight: '86vh',
@@ -268,23 +271,46 @@ export function MealPlanSheets({
               Không có món phù hợp với bộ lọc hiện tại.
             </div>
           ) : (
-            <List mediaList strongIos outlineIos insetIos dividersIos style={{ marginTop: '8px' }}>
-              {pickerFoods.map((food) => (
-                <ListItem
-                  key={food.id}
-                  link="#"
-                  title={food.name}
-                  after={`${food.baseCalories} kcal`}
-                  subtitle={`Đạm ${food.baseProtein}g | Tinh bột ${food.baseCarbs}g | Béo ${food.baseFat}g`}
-                  onClick={(e: React.MouseEvent) => {
-                    e.preventDefault();
-                    if (pickerTarget) {
-                      onSelectPickerFood(pickerTarget.dayIndex, pickerTarget.mealIndex, food.id);
-                    }
-                    closeSheet('.fm-food-picker-sheet', onClosePicker);
-                  }}
-                />
-              ))}
+            <List className="fm-catalog-list" mediaList strongIos outlineIos insetIos dividersIos>
+              {pickerFoods.map((food) => {
+                const primarySlot = food.mealTypes[0] ?? 'lunch';
+                const slotMeta = SLOT_META[primarySlot];
+                return (
+                  <ListItem
+                    key={food.id}
+                    link="#"
+                    title={food.name}
+                    subtitle={`Đạm ${food.baseProtein}g | Tinh bột ${food.baseCarbs}g | Béo ${food.baseFat}g`}
+                    onClick={(e: React.MouseEvent) => {
+                      e.preventDefault();
+                      if (pickerTarget) {
+                        onSelectPickerFood(pickerTarget.dayIndex, pickerTarget.mealIndex, food.id);
+                      }
+                      closeSheet('.fm-food-picker-sheet', onClosePicker);
+                    }}
+                  >
+                    {food.imageUrl ? (
+                      <img
+                        slot="media"
+                        {...resolveMealImageAttrs(food.imageUrl, { kind: 'thumbnail' })}
+                        alt={food.name}
+                        className="fm-catalog-thumb"
+                      />
+                    ) : (
+                      <span
+                        slot="media"
+                        className="fm-catalog-thumb-fallback"
+                        style={{ background: slotMeta.badgeBg, color: slotMeta.badgeColor }}
+                      >
+                        <MealSlotBadgeIcon slot={primarySlot} />
+                      </span>
+                    )}
+                    <span slot="after" className="fm-catalog-kcal tabular-nums">
+                      {food.baseCalories} kcal
+                    </span>
+                  </ListItem>
+                );
+              })}
             </List>
           )}
         </PageContent>

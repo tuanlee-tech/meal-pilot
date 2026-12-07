@@ -47,6 +47,7 @@ export function AddGrocerySheetModal({ opened, onClose, onAdd }: AddGrocerySheet
       onSheetClosed={onClose}
       backdrop
       closeByBackdropClick
+      swipeToClose
       style={{ height: 'auto', maxHeight: '85vh', borderTopLeftRadius: '28px', borderTopRightRadius: '28px' }}
     >
       <div className="fm-sheet-handle" />

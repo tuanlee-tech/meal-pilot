@@ -86,6 +86,7 @@ export function MetricSheetModal({
       onSheetClosed={onClose}
       backdrop
       closeByBackdropClick
+      swipeToClose
       style={{ height: 'auto', maxHeight: '88vh', borderTopLeftRadius: '28px', borderTopRightRadius: '28px' }}
     >
       <div className="fm-sheet-handle" />

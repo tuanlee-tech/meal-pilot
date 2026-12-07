@@ -134,6 +134,15 @@ button.fm-sheet-close {
 
 .sheet-modal .fm-sheet-head {
   flex-shrink: 0;
+  touch-action: none;
+}
+
+.sheet-modal .fm-sheet-handle {
+  touch-action: none;
+}
+
+.sheet-modal .fm-sheet-close {
+  touch-action: manipulation;
 }
 
 .sheet-modal .sheet-modal-inner {
