@@ -7,5 +7,18 @@ Quy tắc chấm hạng nằm trong skill `.agents/skills/model-routing/SKILL.md
 | Nhẹ | Gemini 4 Hydrogen (Low) | Gemini | — |
 | Vừa | Gemini 4 Carbon (Medium) | Gemini | Claude (mức Medium) |
 | Mạnh | Claude Opus 5.5 (High) | Claude | Gemini 4 Carbon (mức cao nhất có sẵn) |
+| Orchestrator | Neon (Planner) + Hydrogen (Executor) | Google | — |
 
 Soát chéo cho `/code-review`: nếu code viết bằng họ Gemini thì review bằng Claude Opus 5.5 (High), và ngược lại.
+
+## Swarm role → model tier
+
+| Vai trò swarm | Hạng model gợi ý | Ghi chú |
+| --- | --- | --- |
+| coordinator | Orchestrator | Neon plan + Hydrogen exec, không đổi giữa lượt |
+| researcher | Vừa | Carbon Medium: tìm, đọc, tổng hợp nhanh |
+| coder | Mạnh | Opus 5.5: viết code phức tạp, refactor an toàn |
+| reviewer | Mạnh (họ khác coder) | Cross-family review bắt buộc |
+| verifier | Nhẹ | Hydrogen Low: chạy test, lint, type-check lặp |
+| specialist | Vừa/Mạnh | Theo độ khó domain (security, perf, a11y...) |
+| scribe | Nhẹ | Hydrogen Low: ghi log, cập nhật ADR, changelog |
