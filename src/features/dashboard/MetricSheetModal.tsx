@@ -183,3 +183,5 @@ export function MetricSheetModal({
     </Sheet>
   );
 }
+
+export default MetricSheetModal;

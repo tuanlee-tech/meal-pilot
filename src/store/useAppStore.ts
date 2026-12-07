@@ -4,12 +4,16 @@ import { ERROR_CODES, NUTRITION_CONSTANTS } from '../config/constants';
 import { calculateNutritionPlan } from '../core/calculator';
 import { mergeFoodPool, validateCustomFoodInput, type CustomFoodDraft } from '../core/custom-food';
 import {
+  applyMealPortionMultiplier,
   applyMealStructureToWeeklyPlan,
+  assignFoodToMealSlot,
+  clearPlannedMealSlot,
   generateWeeklyPlan,
-  rebalanceDayMeals,
   rerollSingleMeal,
   rescaleWeeklyPlan,
-  swapMealSlots,
+  resetMealPortionToAuto,
+  swapMealsAcrossWeek,
+  updateMealIngredientAmount,
 } from '../core/meal-matcher';
 import { checkProAccess, redeemProUnlock, rewardAdWatch, rewardReferral } from '../core/quota-engine';
 import {
@@ -78,6 +82,19 @@ interface AppStore extends PersistedAppState {
   setCookingStyle: (style: CookingStyleFilter) => void;
   regenerateMealPlan: () => void;
   rerollMeal: (dayIndex: number, mealIndex: number) => void;
+  assignMealSlotFood: (dayIndex: number, mealIndex: number, foodId: string) => void;
+  clearMealSlot: (dayIndex: number, mealIndex: number) => void;
+  scaleMealPortion: (dayIndex: number, mealIndex: number, multiplier: number | 'auto') => void;
+  setMealIngredientAmount: (
+    dayIndex: number,
+    mealIndex: number,
+    ingredientIndex: number,
+    amount: number,
+  ) => void;
+  swapMeals: (
+    source: { dayIndex: number; mealIndex: number },
+    target: { dayIndex: number; mealIndex: number },
+  ) => void;
   swapMealsInDay: (dayIndex: number, fromIndex: number, toIndex: number) => void;
   toggleMealEaten: (dayIndex: number, mealIndex: number) => void;
   excludeFoodItem: (foodId: string) => void;
@@ -438,13 +455,33 @@ export const useAppStore = create<AppStore>((set, get) => ({
     get().showToast('Đã đổi món mới cùng nhóm dinh dưỡng!');
   },
 
-  swapMealsInDay: (dayIndex, fromIndex, toIndex) => {
+  assignMealSlotFood: (dayIndex, mealIndex, foodId) => {
     const state = get();
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
     const pool = getMergedFoodPool(state.customFoods);
     const nextDays = state.days.map((d, idx) =>
       idx === dayIndex
-        ? rebalanceDayMeals(swapMealSlots(d, fromIndex, toIndex), {
+        ? assignFoodToMealSlot(d, mealIndex, foodId, {
+            targetCalories: plan.targetCalories,
+            mealStructure: state.mealStructure,
+            foodDatabase: pool,
+          })
+        : d,
+    );
+    const assignedName = nextDays[dayIndex]?.meals[mealIndex]?.name;
+    persistAndSet(set, get, { days: nextDays });
+    if (assignedName) {
+      get().showToast(`Đã chọn "${assignedName}" vào lịch ngày!`);
+    }
+  },
+
+  clearMealSlot: (dayIndex, mealIndex) => {
+    const state = get();
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
+    const pool = getMergedFoodPool(state.customFoods);
+    const nextDays = state.days.map((d, idx) =>
+      idx === dayIndex
+        ? clearPlannedMealSlot(d, mealIndex, {
             targetCalories: plan.targetCalories,
             mealStructure: state.mealStructure,
             foodDatabase: pool,
@@ -452,7 +489,68 @@ export const useAppStore = create<AppStore>((set, get) => ({
         : d,
     );
     persistAndSet(set, get, { days: nextDays });
-    get().showToast('Đã hoán đổi hai buổi ăn trong ngày!');
+    get().showToast('Đã chuyển sang khung bữa ăn ngoài (giữ riêng ngân sách)', 'info');
+  },
+
+  scaleMealPortion: (dayIndex, mealIndex, multiplier) => {
+    const state = get();
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
+    const pool = getMergedFoodPool(state.customFoods);
+    const opts = {
+      targetCalories: plan.targetCalories,
+      mealStructure: state.mealStructure,
+      foodDatabase: pool,
+    };
+    const nextDays = state.days.map((d, idx) =>
+      idx === dayIndex
+        ? multiplier === 'auto'
+          ? resetMealPortionToAuto(d, mealIndex, opts)
+          : applyMealPortionMultiplier(d, mealIndex, multiplier, opts)
+        : d,
+    );
+    persistAndSet(set, get, { days: nextDays });
+    get().showToast(
+      multiplier === 'auto'
+        ? 'Đã khôi phục khẩu phần tự động theo mục tiêu ngày'
+        : `Đã chỉnh khẩu phần ${multiplier}x`,
+    );
+  },
+
+  setMealIngredientAmount: (dayIndex, mealIndex, ingredientIndex, amount) => {
+    const state = get();
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
+    const pool = getMergedFoodPool(state.customFoods);
+    const nextDays = state.days.map((d, idx) =>
+      idx === dayIndex
+        ? updateMealIngredientAmount(d, mealIndex, ingredientIndex, amount, {
+            targetCalories: plan.targetCalories,
+            mealStructure: state.mealStructure,
+            foodDatabase: pool,
+          })
+        : d,
+    );
+    persistAndSet(set, get, { days: nextDays });
+  },
+
+  swapMeals: (source, target) => {
+    const state = get();
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
+    const pool = getMergedFoodPool(state.customFoods);
+    const nextDays = swapMealsAcrossWeek(state.days, source, target, {
+      targetCalories: plan.targetCalories,
+      mealStructure: state.mealStructure,
+      foodDatabase: pool,
+    });
+    persistAndSet(set, get, { days: nextDays });
+    get().showToast(
+      source.dayIndex === target.dayIndex
+        ? 'Đã hoán đổi hai buổi ăn trong ngày!'
+        : 'Đã đổi buổi xuyên ngày và cân chỉnh lại khẩu phần!',
+    );
+  },
+
+  swapMealsInDay: (dayIndex, fromIndex, toIndex) => {
+    get().swapMeals({ dayIndex, mealIndex: fromIndex }, { dayIndex, mealIndex: toIndex });
   },
 
   toggleMealEaten: (dayIndex, mealIndex) => {

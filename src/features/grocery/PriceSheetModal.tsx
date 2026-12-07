@@ -173,3 +173,5 @@ export function PriceSheetModal({ item, onClose, onSavePrice }: PriceSheetModalP
     </Sheet>
   );
 }
+
+export default PriceSheetModal;

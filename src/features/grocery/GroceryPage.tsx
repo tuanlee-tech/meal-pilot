@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { BlockTitle } from 'framework7-react';
 import { motion } from 'motion/react';
 import { IsolatedTabPage } from '../../components/layout/IsolatedTabPage';
@@ -17,9 +17,10 @@ import {
 } from '../../config/motion';
 import { clampUnitRatio } from '../../core/calculator';
 import type { GroceryCategory, GroceryItem, GroceryMode } from '../../types/domain';
-import { AddGrocerySheetModal } from './AddGrocerySheetModal';
-import { PriceSheetModal } from './PriceSheetModal';
 import { useGrocery } from './useGrocery';
+
+const LazyAddGrocerySheetModal = lazy(() => import('./AddGrocerySheetModal'));
+const LazyPriceSheetModal = lazy(() => import('./PriceSheetModal'));
 
 const CATEGORY_LABELS: Record<GroceryCategory, string> = {
   meat_seafood: 'Thịt & Hải sản',
@@ -107,6 +108,10 @@ function GroceryTabContent({ isActive }: { isActive: boolean }) {
   } = useGrocery({ isActive });
 
   const [addSheetOpen, setAddSheetOpen] = useState(false);
+  const [priceSheetMounted, setPriceSheetMounted] = useState(false);
+  const [addSheetMounted, setAddSheetMounted] = useState(false);
+  if (editingItem !== null && !priceSheetMounted) setPriceSheetMounted(true);
+  if (addSheetOpen && !addSheetMounted) setAddSheetMounted(true);
   const progressRatio = clampUnitRatio(stats.progress, 1);
 
   return (
@@ -359,17 +364,25 @@ function GroceryTabContent({ isActive }: { isActive: boolean }) {
         })}
       </motion.div>
 
-      <PriceSheetModal
-        item={editingItem}
-        onClose={() => setEditingItem(null)}
-        onSavePrice={setCustomIngredientPrice}
-      />
+      {priceSheetMounted && (
+        <Suspense fallback={null}>
+          <LazyPriceSheetModal
+            item={editingItem}
+            onClose={() => setEditingItem(null)}
+            onSavePrice={setCustomIngredientPrice}
+          />
+        </Suspense>
+      )}
 
-      <AddGrocerySheetModal
-        opened={addSheetOpen}
-        onClose={() => setAddSheetOpen(false)}
-        onAdd={addManualGroceryItem}
-      />
+      {addSheetMounted && (
+        <Suspense fallback={null}>
+          <LazyAddGrocerySheetModal
+            opened={addSheetOpen}
+            onClose={() => setAddSheetOpen(false)}
+            onAdd={addManualGroceryItem}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

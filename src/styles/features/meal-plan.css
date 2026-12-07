@@ -228,14 +228,37 @@ button.fm-day-grid-chip,
 
 .fm-meal-card {
   display: flex;
-  align-items: flex-start;
-  gap: 13px;
+  flex-direction: column;
+  gap: 10px;
   padding: 15px;
   border-radius: 22px;
   background: var(--fm-surface);
   border: 1px solid var(--fm-border);
   box-shadow: var(--fm-shadow);
   cursor: pointer;
+}
+
+.fm-meal-card-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  width: 100%;
+}
+
+.fm-meal-card.is-empty {
+  border-style: dashed;
+  cursor: default;
+}
+
+.fm-empty-budget-banner {
+  margin: 0 16px 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(247, 144, 9, 0.12);
+  color: var(--fm-text-primary);
+  font-size: var(--fm-text-caption);
+  font-weight: 600;
+  text-align: center;
 }
 
 .fm-meal-card.is-eaten {
@@ -332,12 +355,20 @@ button.fm-circle-check,
 
 .fm-meal-footer-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-top: 10px;
+  gap: 6px;
+  width: 100%;
   padding-top: 9px;
   border-top: 1px solid var(--fm-border);
+}
+
+button.fm-swap-pill.is-primary-soft,
+.fm-swap-pill.is-primary-soft {
+  background: rgba(18, 183, 106, 0.14);
+  border-color: rgba(18, 183, 106, 0.3);
+  color: var(--f7-theme-color);
 }
 
 button.fm-swap-pill,
@@ -747,5 +778,112 @@ button.fm-meal-thumb,
   font-size: var(--fm-text-caption);
   line-height: 1.5;
   color: var(--fm-text-primary);
+}
+
+/* ==================== CROSS-DAY SWAP & FOOD PICKER SHEETS ==================== */
+.fm-swap-day-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 16px 12px;
+}
+
+button.fm-swap-day-pill,
+.fm-swap-day-pill {
+  width: 100% !important;
+  height: 32px;
+  padding: 0 2px;
+  border-radius: 10px;
+  border: 1px solid var(--fm-border);
+  background: var(--fm-surface);
+  color: var(--fm-text-muted);
+  font-family: var(--fm-font-num);
+  font-size: var(--fm-text-caption);
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.fm-swap-day-pill.is-active {
+  background: var(--f7-theme-color);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.fm-picker-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 16px;
+}
+
+/* ==================== MEAL DETAIL PORTION & INGREDIENT STEPPER ==================== */
+.fm-portion-card {
+  margin: 6px 16px 14px;
+  padding: 12px 14px;
+  border-radius: 20px;
+  background: var(--fm-surface);
+  border: 1px solid var(--fm-border);
+  box-shadow: var(--fm-shadow);
+}
+
+.fm-portion-bar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+button.fm-portion-btn,
+.fm-portion-btn {
+  width: 100% !important;
+  height: 32px;
+  padding: 0 4px;
+  border-radius: 10px;
+  border: 1px solid var(--fm-border);
+  background: var(--fm-surface-subtle);
+  color: var(--fm-text-primary);
+  font-family: var(--fm-font-num);
+  font-size: var(--fm-text-caption);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fm-portion-btn.is-active {
+  background: var(--f7-theme-color);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.fm-portion-note {
+  margin-top: 8px;
+  font-size: var(--fm-text-micro);
+  color: var(--fm-text-muted);
+}
+
+.fm-ing-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+
+button.fm-ing-step-btn,
+.fm-ing-step-btn {
+  width: 26px !important;
+  height: 26px !important;
+  padding: 0 !important;
+  border-radius: 8px;
+  border: 1px solid var(--fm-border);
+  background: var(--fm-surface-subtle);
+  color: var(--fm-text-primary);
+  font-family: var(--fm-font-num);
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
 }
 

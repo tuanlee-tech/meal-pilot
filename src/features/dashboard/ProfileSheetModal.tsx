@@ -384,3 +384,5 @@ export function ProfileSheetModal({
     </Sheet>
   );
 }
+
+export default ProfileSheetModal;

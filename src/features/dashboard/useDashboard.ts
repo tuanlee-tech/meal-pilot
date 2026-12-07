@@ -82,7 +82,7 @@ export function useDashboard({ isActive = true }: { isActive?: boolean } = {}) {
 
   const activeDay = days[activeDayIndex] ?? days[0];
   const eatenStats = useMemo(() => {
-    const meals = activeDay?.meals ?? [];
+    const meals = (activeDay?.meals ?? []).filter((m) => !m.isEmpty && m.foodId !== '');
     const eatenMeals = meals.filter((m) => m.eaten);
     return {
       eatenCount: eatenMeals.length,

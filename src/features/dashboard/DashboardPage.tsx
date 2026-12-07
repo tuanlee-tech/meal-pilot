@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { f7 } from 'framework7-react';
 import { motion } from 'motion/react';
 import { IsolatedTabPage } from '../../components/layout/IsolatedTabPage';
@@ -23,9 +23,10 @@ import {
 import { clampUnitRatio } from '../../core/calculator';
 import type { MealSlotType } from '../../types/domain';
 import { MealThumbnail } from '../meal-plan/MealThumbnail';
-import { MetricSheetModal } from './MetricSheetModal';
-import { ProfileSheetModal } from './ProfileSheetModal';
 import { useDashboard } from './useDashboard';
+
+const LazyMetricSheetModal = lazy(() => import('./MetricSheetModal'));
+const LazyProfileSheetModal = lazy(() => import('./ProfileSheetModal'));
 
 interface DashboardPageProps {
   isActive?: boolean;
@@ -83,6 +84,11 @@ function DashboardTabContent({
     addBodyMetric,
   } = useDashboard({ isActive });
 
+  const [profileSheetMounted, setProfileSheetMounted] = useState(false);
+  const [metricSheetMounted, setMetricSheetMounted] = useState(false);
+  if (profileSheetOpen && !profileSheetMounted) setProfileSheetMounted(true);
+  if (metricSheetOpen && !metricSheetMounted) setMetricSheetMounted(true);
+
   const remainingCalories = Math.max(0, plan.targetCalories - eatenStats.calories);
   const calRatio = clampUnitRatio(eatenStats.calories, plan.targetCalories);
   const calPct = Math.round(calRatio * 100);
@@ -95,7 +101,7 @@ function DashboardTabContent({
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = ringCircumference * (1 - calRatio);
 
-  const nextMealIndex = activeDay?.meals.findIndex((m) => !m.eaten) ?? -1;
+  const nextMealIndex = activeDay?.meals.findIndex((m) => !m.isEmpty && m.foodId !== '' && !m.eaten) ?? -1;
   const nextMeal = nextMealIndex >= 0 && activeDay ? activeDay.meals[nextMealIndex] : null;
   const todayFormatted = new Intl.DateTimeFormat('vi-VN', {
     day: '2-digit',
@@ -495,27 +501,35 @@ function DashboardTabContent({
         </motion.section>
       </motion.div>
 
-      <ProfileSheetModal
-        opened={profileSheetOpen}
-        onClose={() => setProfileSheetOpen(false)}
-        profile={profile}
-        baselineCheckpoint={baselineCheckpoint}
-        metabolicAdjustment={metabolicAdjustment}
-        recalibrationEligibility={recalibrationEligibility}
-        recalibrationPreview={recalibrationPreview}
-        onSave={updateProfileAndRecalculate}
-        onRecalibrate={runMetabolicRecalibration}
-        onResetCheckpoint={resetBaselineCheckpoint}
-      />
+      {profileSheetMounted && (
+        <Suspense fallback={null}>
+          <LazyProfileSheetModal
+            opened={profileSheetOpen}
+            onClose={() => setProfileSheetOpen(false)}
+            profile={profile}
+            baselineCheckpoint={baselineCheckpoint}
+            metabolicAdjustment={metabolicAdjustment}
+            recalibrationEligibility={recalibrationEligibility}
+            recalibrationPreview={recalibrationPreview}
+            onSave={updateProfileAndRecalculate}
+            onRecalibrate={runMetabolicRecalibration}
+            onResetCheckpoint={resetBaselineCheckpoint}
+          />
+        </Suspense>
+      )}
 
-      <MetricSheetModal
-        opened={metricSheetOpen}
-        onClose={() => setMetricSheetOpen(false)}
-        defaultWeightKg={currentWeightKg}
-        defaultBodyFatPct={latestMetric?.bodyFatPct || profile.bodyFatPct}
-        latestMetricDate={latestMetric?.date}
-        onAddMetric={addBodyMetric}
-      />
+      {metricSheetMounted && (
+        <Suspense fallback={null}>
+          <LazyMetricSheetModal
+            opened={metricSheetOpen}
+            onClose={() => setMetricSheetOpen(false)}
+            defaultWeightKg={currentWeightKg}
+            defaultBodyFatPct={latestMetric?.bodyFatPct || profile.bodyFatPct}
+            latestMetricDate={latestMetric?.date}
+            onAddMetric={addBodyMetric}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

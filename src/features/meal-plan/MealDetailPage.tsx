@@ -15,7 +15,9 @@ import {
   PlayVideoIcon,
   RollingDiceIcon,
 } from '../../components/ui';
+import { MEAL_STRUCTURE_CONSTANTS } from '../../config/constants';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
+import { isEmptyMeal } from '../../core/meal-matcher';
 import { buildIngredientBreakdownRow, formatMacroGrams } from '../../core/unit-converter';
 import { parsePrepNote } from '../../core/prep-note';
 import { useAppStore } from '../../store/useAppStore';
@@ -43,6 +45,9 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
   const toggleMealEaten = useAppStore((s) => s.toggleMealEaten);
   const rerollMeal = useAppStore((s) => s.rerollMeal);
   const excludeFoodItem = useAppStore((s) => s.excludeFoodItem);
+  const scaleMealPortion = useAppStore((s) => s.scaleMealPortion);
+  const setMealIngredientAmount = useAppStore((s) => s.setMealIngredientAmount);
+  const clearMealSlot = useAppStore((s) => s.clearMealSlot);
   const [rollCount, setRollCount] = useState(0);
 
   const meal = day?.meals[mIdx];
@@ -50,12 +55,14 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
 
   const prepGuide = useMemo(() => parsePrepNote(meal?.prepNote), [meal?.prepNote]);
 
-  if (!day || !meal) {
+  if (!day || !meal || isEmptyMeal(meal)) {
     return (
       <>
         <SubpageHeader title="Chi tiết món ăn" f7router={f7router} />
         <Block strong inset>
-          Không tìm thấy thông tin món ăn.
+          {meal && isEmptyMeal(meal)
+            ? 'Khung bữa này đang để trống (ăn ngoài). Quay lại Thực đơn để chọn món bất cứ lúc nào.'
+            : 'Không tìm thấy thông tin món ăn.'}
         </Block>
       </>
     );
@@ -129,6 +136,36 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
         </motion.div>
 
         <motion.div variants={widgetItemVariants}>
+          <BlockTitle>Chỉnh khẩu phần riêng bữa này</BlockTitle>
+          <div className="fm-portion-card">
+            <div className="fm-portion-bar" role="group" aria-label="Hệ số khẩu phần nhanh">
+              <button
+                type="button"
+                className={`fm-portion-btn ${!meal.isManualPortion ? 'is-active' : ''}`}
+                onClick={() => scaleMealPortion(dIdx, mIdx, 'auto')}
+              >
+                Tự động
+              </button>
+              {MEAL_STRUCTURE_CONSTANTS.PORTION_PRESET_MULTIPLIERS.map((mult) => (
+                <button
+                  key={mult}
+                  type="button"
+                  className="fm-portion-btn"
+                  onClick={() => scaleMealPortion(dIdx, mIdx, mult)}
+                >
+                  {mult}x
+                </button>
+              ))}
+            </div>
+            <div className="fm-portion-note">
+              {meal.isManualPortion
+                ? 'Đang dùng khẩu phần chỉnh tay (không đổi công thức gốc trong Kho món).'
+                : 'Đang tự động cân bằng theo mục tiêu ngày.'}
+            </div>
+          </div>
+        </motion.div>
+
+        <motion.div variants={widgetItemVariants}>
           <BlockTitle>Định lượng &amp; Macro nguyên liệu</BlockTitle>
           {meal.ingredients.length === 0 ? (
             <Card outlineIos>
@@ -140,8 +177,14 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
             </Card>
           ) : (
             <div className="fm-ing-breakdown-card" role="list">
-              {meal.ingredients.map((ing) => {
+              {meal.ingredients.map((ing, ingIdx) => {
                 const row = buildIngredientBreakdownRow(ing);
+                const step =
+                  ing.unit === 'piece'
+                    ? MEAL_STRUCTURE_CONSTANTS.MANUAL_PIECE_STEP
+                    : ing.unit === 'ml'
+                      ? MEAL_STRUCTURE_CONSTANTS.MANUAL_ML_STEP
+                      : MEAL_STRUCTURE_CONSTANTS.MANUAL_GRAM_STEP;
                 return (
                   <div key={row.ingredientId} className="fm-ing-row" role="listitem">
                     <div className="fm-ing-top">
@@ -149,7 +192,29 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
                         <div className="fm-ing-name">{row.name}</div>
                         {row.portionLabel && <div className="fm-ing-portion">{row.portionLabel}</div>}
                       </div>
-                      <span className="fm-ing-amount-pill">{row.amountLabel}</span>
+                      <div className="fm-ing-stepper">
+                        <button
+                          type="button"
+                          aria-label={`Giảm định lượng ${row.name}`}
+                          className="fm-ing-step-btn"
+                          onClick={() =>
+                            setMealIngredientAmount(dIdx, mIdx, ingIdx, ing.scaledAmount - step)
+                          }
+                        >
+                          -
+                        </button>
+                        <span className="fm-ing-amount-pill">{row.amountLabel}</span>
+                        <button
+                          type="button"
+                          aria-label={`Tăng định lượng ${row.name}`}
+                          className="fm-ing-step-btn"
+                          onClick={() =>
+                            setMealIngredientAmount(dIdx, mIdx, ingIdx, ing.scaledAmount + step)
+                          }
+                        >
+                          +
+                        </button>
+                      </div>
                     </div>
                     {row.macros && (
                       <div className="fm-ing-macros">
@@ -262,14 +327,26 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
               whileTap={{ scale: 0.97 }}
               className="fm-btn-danger-soft"
               onClick={() => {
-                excludeFoodItem(meal.foodId);
+                clearMealSlot(dIdx, mIdx);
                 navigateSubpageBack(f7router);
               }}
             >
               <BanCircleIcon size={15} />
-              <span>Ẩn món này</span>
+              <span>Ăn ngoài (trống)</span>
             </motion.button>
           </div>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
+            className="fm-btn-soft"
+            onClick={() => {
+              excludeFoodItem(meal.foodId);
+              navigateSubpageBack(f7router);
+            }}
+          >
+            <BanCircleIcon size={15} />
+            <span>Ẩn món khỏi vòng quay</span>
+          </motion.button>
         </Block>
         </motion.div>
       </motion.div>

@@ -60,6 +60,7 @@ export function useGrocery({ isActive = true }: { isActive?: boolean } = {}) {
     const map = new Map<string, number[]>();
     for (const day of days) {
       for (const meal of day.meals) {
+        if (meal.isEmpty || meal.foodId === '') continue;
         for (const ing of meal.ingredients) {
           let arr = map.get(ing.ingredientId);
           if (!arr) {

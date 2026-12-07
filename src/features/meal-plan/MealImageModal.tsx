@@ -93,3 +93,5 @@ export function MealImageModal({ meal, onClose }: MealImageModalProps) {
     </Sheet>
   );
 }
+
+export default MealImageModal;

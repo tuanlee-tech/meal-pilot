@@ -104,3 +104,5 @@ export function AddGrocerySheetModal({ opened, onClose, onAdd }: AddGrocerySheet
     </Sheet>
   );
 }
+
+export default AddGrocerySheetModal;
