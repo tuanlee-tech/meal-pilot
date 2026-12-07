@@ -76,6 +76,10 @@ Thao tác hoán đổi vị trí giữa hai **Bữa** trong cùng ngày hoặc k
 Đường dẫn bài đăng hoặc video hướng dẫn nấu (như Facebook Reel, TikTok, YouTube, trang web) được lưu gắn kèm **Món ăn** để người dùng bấm mở lại trực tiếp khi vào bếp thay vì phải tìm kiếm lại.
 _Avoid_: tìm video YouTube, clip, tutorial
 
+**Ảnh món ăn tùy chỉnh (Custom Meal Image)**:
+Hình ảnh do người dùng tự chọn hoặc chụp cho một **Món ăn** trong **Kho món** (hoặc qua thao tác **Cập nhật ảnh**), được lưu trữ và đồng bộ gắn với **Món ăn** đó để hiển thị nhất quán trên toàn bộ **Thực đơn tuần**.
+_Avoid_: ảnh tạm, upload rời rạc
+
 ### Đi chợ
 
 **Nguyên liệu (Ingredient)**:
@@ -122,3 +126,18 @@ Trạng thái mở khóa gói tự động hóa xoay ngẫu nhiên thực đơn 
 
 **Đồng bộ Google Sheet (Sheet Sync)**:
 Cơ chế đẩy dữ liệu sang Google Sheet qua Web App Apps Script do người dùng tự triển khai; đây là giải pháp tạm thời trước khi có Delta Sync (xem ADR 0001).
+
+
+### Tài khoản & Khởi tạo
+
+**Tài khoản người dùng (User Account)**:
+Danh tính xác thực qua Google hoặc Email, sở hữu một không gian dữ liệu riêng biệt (gồm **Hồ sơ cơ thể**, **Mốc khởi điểm**, **Chỉ số cơ thể**, **Thực đơn tuần**, **Kho món**, **Danh sách đi chợ** và **Ảnh món ăn tùy chỉnh**) tách bạch hoàn toàn giữa các người dùng và đồng bộ giữa các thiết bị.
+_Avoid_: hồ sơ cá nhân, user profile
+
+**Chế độ Khách (Guest Mode)**:
+Trạng thái sử dụng ứng dụng ngay lập tức trên thiết bị hiện tại mà chưa cần đăng nhập; dữ liệu thuộc không gian cục bộ của Khách và có thể gộp lên **Tài khoản người dùng** trong lần đăng nhập đầu tiên.
+_Avoid_: tài khoản ẩn danh, dùng thử không lưu
+
+**Luồng khởi tạo ban đầu (Onboarding Flow)**:
+Trải nghiệm hướng dẫn một lần duy nhất cho người dùng mới chưa có **Mốc khởi điểm** (chọn đăng nhập hoặc dùng **Chế độ Khách**, thiết lập **Hồ sơ cơ thể** để chốt **Mốc khởi điểm**, chọn **Cấu trúc bữa ăn** và **Phong cách nấu** trước khi vào màn hình chính).
+_Avoid_: tutorial, màn hình giới thiệu chung
