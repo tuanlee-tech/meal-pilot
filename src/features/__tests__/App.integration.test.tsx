@@ -39,6 +39,6 @@ describe('MealPilot 2026 Bento + Framework7 App Integration', () => {
     const walletTabLink = container.querySelector('a[data-tab="#view-wallet"]')!;
     fireEvent.click(walletTabLink);
     expect(screen.getByText(/Gói Tự Động Hóa MealPilot/i)).toBeInTheDocument();
-    expect(screen.getByText(/Google Sheet DB/i)).toBeInTheDocument();
+    expect(screen.getByText(/Sao lưu & Khôi phục/i)).toBeInTheDocument();
   });
 });

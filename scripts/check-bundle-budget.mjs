@@ -17,7 +17,6 @@ export const BUNDLE_BUDGET_CONSTANTS = Object.freeze({
   REQUIRED_LAZY_PAGE_PREFIXES: [
     'MetricsHistoryPage-',
     'MealDetailPage-',
-    'SheetSyncPage-',
     'BackupRestorePage-',
     'CustomFoodsPage-',
   ],

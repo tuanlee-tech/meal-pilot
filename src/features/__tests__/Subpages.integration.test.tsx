@@ -41,18 +41,5 @@ describe('Subpages điều hướng tải lười (React.lazy trên lite-bundle)
     const mealBackBtn = container.querySelector('.page[data-name="meal-detail"] button.fm-back-btn');
     expect(mealBackBtn).not.toBeNull();
     fireEvent.click(mealBackBtn!);
-
-    // Tab Tài khoản -> Google Sheet DB -> Đồng bộ tải lười
-    const walletTab = container.querySelector('a[data-tab="#view-wallet"]');
-    expect(walletTab).not.toBeNull();
-    fireEvent.click(walletTab!);
-    const sheetSyncLink = container.querySelector('a.item-link[href="/sheet-sync/"]');
-    expect(sheetSyncLink).not.toBeNull();
-    fireEvent.click(sheetSyncLink!);
-    await screen.findByText('Kết nối Web App Apps Script');
-    expect(container.querySelector('.page[data-name="sheet-sync"] [aria-busy="true"]')).toBeNull();
-    const sheetBackBtn = container.querySelector('.page[data-name="sheet-sync"] button.fm-back-btn');
-    expect(sheetBackBtn).not.toBeNull();
-    fireEvent.click(sheetBackBtn!);
   });
 });

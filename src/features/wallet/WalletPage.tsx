@@ -4,7 +4,6 @@ import { motion } from 'motion/react';
 import { IsolatedTabPage } from '../../components/layout/IsolatedTabPage';
 import {
   BackupArchiveIcon,
-  CloudSyncIcon,
   GiftShareIcon,
   MenuPlateIcon,
   MoonMinimalIcon,
@@ -41,7 +40,6 @@ function WalletTabContent({ isActive }: { isActive: boolean }) {
     wallet,
     accessStatus,
     earlyBirdFreeMode,
-    gasUrl,
     themeMode,
     catalogFoodsCount,
     watchAdForPoints,
@@ -216,16 +214,6 @@ function WalletTabContent({ isActive }: { isActive: boolean }) {
           >
             <div slot="media" className="fm-ios-icon-box" style={{ background: '#10b981' }}>
               <MenuPlateIcon size={16} />
-            </div>
-          </ListItem>
-
-          <ListItem
-            link="/sheet-sync/"
-            title="Google Sheet DB"
-            after={gasUrl ? 'Đã kết nối' : 'Chưa gắn URL'}
-          >
-            <div slot="media" className="fm-ios-icon-box" style={{ background: '#12b76a' }}>
-              <CloudSyncIcon size={16} />
             </div>
           </ListItem>
 

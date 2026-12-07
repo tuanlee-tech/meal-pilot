@@ -16,14 +16,6 @@ const LazyMealDetailPage = createLazySubpage(
   },
 );
 
-const LazySheetSyncPage = createLazySubpage(
-  () => import('./features/wallet/SheetSyncPage'),
-  {
-    pageName: 'sheet-sync',
-    title: 'Google Sheet DB',
-  },
-);
-
 const LazyBackupRestorePage = createLazySubpage(
   () => import('./features/wallet/BackupRestorePage'),
   {
@@ -48,10 +40,6 @@ export const appRoutes = [
   {
     path: '/meal-detail/:dayIndex/:mealIndex/',
     component: LazyMealDetailPage,
-  },
-  {
-    path: '/sheet-sync/',
-    component: LazySheetSyncPage,
   },
   {
     path: '/backup-restore/',

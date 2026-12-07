@@ -16,7 +16,6 @@ const VALID_ASSETS = [
   { name: 'vendor-f7-456.js', size: 110_000 },
   { name: 'MetricsHistoryPage-111.js', size: 8_000 },
   { name: 'MealDetailPage-222.js', size: 7_500 },
-  { name: 'SheetSyncPage-333.js', size: 6_500 },
   { name: 'BackupRestorePage-444.js', size: 6_000 },
   { name: 'CustomFoodsPage-555.js', size: 6_500 },
 ];
@@ -28,7 +27,7 @@ describe('analyzeDistBundle', () => {
     expect(report.entryBytes).toBe(220_000);
     expect(report.startupBytes).toBe(520_000);
     expect(report.entryReductionPct).toBeGreaterThanOrEqual(BUNDLE_BUDGET_CONSTANTS.MIN_REDUCTION_PCT);
-    expect(report.lazyChunks).toHaveLength(5);
+    expect(report.lazyChunks).toHaveLength(4);
   });
 
   it('bao loi khi phat hien font thua, thieu lazy chunk, preload nham hoac vuot nguong', () => {
@@ -46,7 +45,7 @@ describe('analyzeDistBundle', () => {
     expect(report.errors.some((e: string) => e.includes('Entry JS'))).toBe(true);
     expect(report.errors.some((e: string) => e.includes('Startup JS'))).toBe(true);
     expect(report.errors.some((e: string) => e.includes('Framework7Icons-Regular.woff2'))).toBe(true);
-    expect(report.errors.some((e: string) => e.includes('SheetSyncPage-'))).toBe(true);
+    expect(report.errors.some((e: string) => e.includes('BackupRestorePage-'))).toBe(true);
     expect(report.errors.some((e: string) => e.includes('MealDetailPage-222.js'))).toBe(true);
   });
 });
