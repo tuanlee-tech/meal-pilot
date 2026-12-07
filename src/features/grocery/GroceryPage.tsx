@@ -3,7 +3,9 @@ import { BlockTitle } from 'framework7-react';
 import { motion } from 'motion/react';
 import { IsolatedTabPage } from '../../components/layout/IsolatedTabPage';
 import {
+  ArrowUpRightIcon,
   CheckPopIcon,
+  ChevronDownIcon,
   EditPenIcon,
   PlusTinyIcon,
   RefreshIcon,
@@ -16,7 +18,7 @@ import {
   widgetItemVariants,
 } from '../../config/motion';
 import { clampUnitRatio } from '../../core/calculator';
-import type { GroceryCategory, GroceryItem, GroceryMode } from '../../types/domain';
+import type { GroceryCategory, GroceryItem, GroceryMode, MealSlotType } from '../../types/domain';
 import { useGrocery } from './useGrocery';
 
 const LazyAddGrocerySheetModal = lazy(() => import('./AddGrocerySheetModal'));
@@ -28,6 +30,13 @@ const CATEGORY_LABELS: Record<GroceryCategory, string> = {
   veggies_mushrooms: 'Rau củ & Nấm',
   carbs_snacks: 'Tinh bột & Bữa xế',
   sauces_spices: 'Dầu & Gia vị',
+};
+
+const SLOT_LABELS: Record<MealSlotType, string> = {
+  breakfast: 'Bữa Sáng',
+  lunch: 'Bữa Trưa',
+  snack: 'Bữa Xế',
+  dinner: 'Bữa Tối',
 };
 
 const DAY_CHIPS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -78,15 +87,26 @@ function formatQuantitySubtitle(item: GroceryItem, splitMode: boolean): string {
   return splitMode ? `${qtyText} (Đợt ${item.batch})` : qtyText;
 }
 
-export function GroceryPage({ isActive = true }: { isActive?: boolean }) {
+export interface GroceryPageProps {
+  isActive?: boolean;
+  onJumpToMeal?: (dayIndex: number, slotType: MealSlotType) => void;
+}
+
+export function GroceryPage({ isActive = true, onJumpToMeal }: GroceryPageProps) {
   return (
     <IsolatedTabPage pageName="grocery" isActive={isActive}>
-      {(active) => <GroceryTabContent isActive={active} />}
+      {(active) => <GroceryTabContent isActive={active} onJumpToMeal={onJumpToMeal} />}
     </IsolatedTabPage>
   );
 }
 
-function GroceryTabContent({ isActive }: { isActive: boolean }) {
+function GroceryTabContent({
+  isActive,
+  onJumpToMeal,
+}: {
+  isActive: boolean;
+  onJumpToMeal?: (dayIndex: number, slotType: MealSlotType) => void;
+}) {
   const {
     items,
     manualGroceryItems,
@@ -98,6 +118,8 @@ function GroceryTabContent({ isActive }: { isActive: boolean }) {
     setBatchFilter,
     editingItem,
     setEditingItem,
+    expandedScopeKeys,
+    toggleItemExpanded,
     setGroceryMode,
     toggleCustomGroceryDay,
     toggleItemScopeChecked,
@@ -231,7 +253,7 @@ function GroceryTabContent({ isActive }: { isActive: boolean }) {
             />
           </div>
           <div style={{ marginTop: '8px', fontSize: '11.5px', color: 'var(--fm-text-muted)' }}>
-            Chạm tên món để tích đã mua, chạm ô giá bên phải để sửa giá theo kg/lít.
+            Chạm tên món để tích đã mua, mở truy vết bữa dùng hoặc chạm ô giá để sửa đơn giá.
           </div>
         </motion.div>
 
@@ -268,93 +290,164 @@ function GroceryTabContent({ isActive }: { isActive: boolean }) {
 
               <div className="fm-grocery-card">
                 {catManual.map((m) => (
-                  <div key={m.id} className="fm-grocery-row">
-                    <button
-                      type="button"
-                      className="fm-grocery-check-zone"
-                      onClick={() => toggleManualGroceryChecked(m.id)}
-                    >
-                      <span className={`fm-check-circle ${m.checked ? 'is-checked' : ''}`}>
-                        {m.checked && <CheckPopIcon size={13} />}
-                      </span>
-                      <div className="fm-grocery-info">
-                        <div className={`fm-grocery-name ${m.checked ? 'is-checked' : ''}`}>
-                          {m.name}
+                  <div key={m.id} className="fm-grocery-item-block">
+                    <div className="fm-grocery-row">
+                      <button
+                        type="button"
+                        className="fm-grocery-check-zone"
+                        onClick={() => toggleManualGroceryChecked(m.id)}
+                      >
+                        <span className={`fm-check-circle ${m.checked ? 'is-checked' : ''}`}>
+                          {m.checked && <CheckPopIcon size={13} />}
+                        </span>
+                        <div className="fm-grocery-info">
+                          <div className={`fm-grocery-name ${m.checked ? 'is-checked' : ''}`}>
+                            {m.name}
+                          </div>
+                          <div className="fm-grocery-qty">Món thêm ngoài thực đơn</div>
                         </div>
-                        <div className="fm-grocery-qty">Món thêm ngoài thực đơn</div>
-                      </div>
-                    </button>
+                      </button>
 
-                    <div
-                      className="tabular-nums"
-                      style={{
-                        fontSize: '13px',
-                        fontWeight: 600,
-                        color: 'var(--fm-text-primary)',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {m.costVnd.toLocaleString('vi-VN')}đ
+                      <div
+                        className="tabular-nums"
+                        style={{
+                          fontSize: '13px',
+                          fontWeight: 600,
+                          color: 'var(--fm-text-primary)',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {m.costVnd.toLocaleString('vi-VN')}đ
+                      </div>
                     </div>
                   </div>
                 ))}
 
                 {catItems.map((item) => {
-                  const key = `${item.ingredientId}__${item.batch}`;
                   const partialPct = Math.round(item.completionRatio * 100);
+                  const isPartial = item.purchaseStatus === 'partial';
+                  const isExpanded = Boolean(expandedScopeKeys[item.scopeKey]);
+
                   return (
-                    <div key={key} className="fm-grocery-row">
-                      <button
-                        type="button"
-                        className="fm-grocery-check-zone"
-                        onClick={() => toggleItemScopeChecked(item)}
-                      >
-                        <span
-                          className={`fm-check-circle ${
-                            item.checked ? 'is-checked' : item.isPartial ? 'is-partial' : ''
-                          }`}
+                    <div key={item.scopeKey} className="fm-grocery-item-block">
+                      <div className="fm-grocery-row has-trace">
+                        <button
+                          type="button"
+                          className="fm-grocery-check-zone"
+                          onClick={() => toggleItemScopeChecked(item)}
                         >
-                          {item.checked && <CheckPopIcon size={13} />}
-                          {item.isPartial && <span className="fm-check-partial-dot" />}
-                        </span>
-                        <div className="fm-grocery-info">
-                          <div className={`fm-grocery-name ${item.checked ? 'is-checked' : ''}`}>
-                            {item.name}
-                          </div>
-                          <div className="fm-grocery-qty">
-                            {formatQuantitySubtitle(item, groceryMode === 'split_2')}
-                          </div>
-                          {item.isPartial && (
-                            <div className="fm-grocery-partial-wrap">
-                              <div className="fm-grocery-partial-label tabular-nums">
-                                Đã mua {formatAmountShort(item.purchasedAmount, item.unit)} /{' '}
-                                {formatAmountShort(item.totalAmount, item.unit)} ({partialPct}%)
+                          <span
+                            className={`fm-check-circle ${
+                              item.checked ? 'is-checked' : isPartial ? 'is-partial' : ''
+                            }`}
+                          >
+                            {item.checked && <CheckPopIcon size={13} />}
+                            {isPartial && <span className="fm-check-partial-dot" />}
+                          </span>
+                          <div className="fm-grocery-info">
+                            <div className="fm-grocery-title-line">
+                              <span className={`fm-grocery-name ${item.checked ? 'is-checked' : ''}`}>
+                                {item.name}
+                              </span>
+                              {isPartial && (
+                                <span className="fm-grocery-status-badge is-partial">
+                                  Mua thiếu một phần
+                                </span>
+                              )}
+                            </div>
+                            <div className="fm-grocery-qty">
+                              {formatQuantitySubtitle(item, groceryMode === 'split_2')}
+                            </div>
+                            {isPartial && (
+                              <div className="fm-grocery-partial-wrap">
+                                <div className="fm-grocery-missing-label tabular-nums">
+                                  Cần mua thêm {item.missingFriendlyDisplay}
+                                </div>
+                                <div className="fm-grocery-partial-label tabular-nums">
+                                  Đã mua {formatAmountShort(item.purchasedAmount, item.unit)} /{' '}
+                                  {formatAmountShort(item.totalAmount, item.unit)} ({partialPct}%)
+                                </div>
+                                <div className="fm-grocery-partial-track">
+                                  <div
+                                    className="fm-grocery-partial-fill"
+                                    style={{ transform: `scaleX(${clampUnitRatio(item.completionRatio, 1)})` }}
+                                  />
+                                </div>
                               </div>
-                              <div className="fm-grocery-partial-track">
-                                <div
-                                  className="fm-grocery-partial-fill"
-                                  style={{ transform: `scaleX(${clampUnitRatio(item.completionRatio, 1)})` }}
-                                />
-                              </div>
+                            )}
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          aria-label={`Sửa đơn giá ${item.name}`}
+                          className="fm-price-edit-btn"
+                          onClick={() => setEditingItem(item)}
+                        >
+                          <span className="fm-price-total tabular-nums">
+                            {item.estimatedCostVnd.toLocaleString('vi-VN')}đ
+                          </span>
+                          <span className="fm-price-rate tabular-nums">
+                            <span>{formatMarketRateLabel(item)}</span>
+                            <EditPenIcon size={11} />
+                          </span>
+                        </button>
+                      </div>
+
+                      {item.sources.length > 0 && (
+                        <div className="fm-grocery-trace-section">
+                          <button
+                            type="button"
+                            className={`fm-grocery-trace-toggle ${isExpanded ? 'is-expanded' : ''}`}
+                            aria-expanded={isExpanded}
+                            aria-label={`${isExpanded ? 'Thu gọn' : 'Xem'} ${item.sources.length} bữa dùng ${item.name}`}
+                            onClick={() => toggleItemExpanded(item.scopeKey)}
+                          >
+                            <span className="fm-grocery-trace-summary tabular-nums">
+                              Dùng trong {item.sources.length} bữa
+                            </span>
+                            <span className={`fm-grocery-trace-chevron ${isExpanded ? 'is-open' : ''}`}>
+                              <ChevronDownIcon size={13} />
+                            </span>
+                          </button>
+
+                          {isExpanded && (
+                            <div
+                              className="fm-grocery-source-list"
+                              role="list"
+                              aria-label={`Truy vết bữa ăn cho ${item.name}`}
+                            >
+                              {item.sources.map((source, srcIdx) => (
+                                <button
+                                  key={`${item.scopeKey}-${source.dayIndex}-${source.slot}-${source.mealIndex}-${srcIdx}`}
+                                  type="button"
+                                  className="fm-grocery-source-row"
+                                  onClick={() => onJumpToMeal?.(source.dayIndex, source.slot)}
+                                  aria-label={`Mở ${source.dayLabel} ${SLOT_LABELS[source.slot]} ${source.foodName}`}
+                                >
+                                  <div className="fm-grocery-source-main">
+                                    <div className="fm-grocery-source-tags">
+                                      <span className="fm-grocery-source-day">{source.dayLabel}</span>
+                                      <span className="fm-grocery-source-slot">
+                                        {SLOT_LABELS[source.slot]}
+                                      </span>
+                                    </div>
+                                    <div className="fm-grocery-source-food">{source.foodName}</div>
+                                  </div>
+                                  <div className="fm-grocery-source-right">
+                                    <span className="fm-grocery-source-amount tabular-nums">
+                                      {source.friendlyDisplay}
+                                    </span>
+                                    <span className="fm-grocery-source-jump" aria-hidden="true">
+                                      <ArrowUpRightIcon size={13} />
+                                    </span>
+                                  </div>
+                                </button>
+                              ))}
                             </div>
                           )}
                         </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        aria-label={`Sửa đơn giá ${item.name}`}
-                        className="fm-price-edit-btn"
-                        onClick={() => setEditingItem(item)}
-                      >
-                        <span className="fm-price-total tabular-nums">
-                          {item.estimatedCostVnd.toLocaleString('vi-VN')}đ
-                        </span>
-                        <span className="fm-price-rate tabular-nums">
-                          <span>{formatMarketRateLabel(item)}</span>
-                          <EditPenIcon size={11} />
-                        </span>
-                      </button>
+                      )}
                     </div>
                   );
                 })}

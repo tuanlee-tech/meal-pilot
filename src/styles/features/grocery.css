@@ -1,5 +1,5 @@
 /* Grocery (Đi chợ) */
-/* Separated Grocery Rows (Clear Check Zone vs Price Edit Zone) */
+/* Separated Grocery Rows (Clear Check Zone, Traceability Drawer, and Price Edit Zone) */
 .fm-grocery-card {
   margin: 4px 16px 12px;
   border-radius: 22px;
@@ -9,15 +9,30 @@
   overflow: hidden;
 }
 
-.fm-grocery-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
+.fm-grocery-item-block {
   border-bottom: 1px solid var(--fm-border);
 }
 
-.fm-grocery-row:last-child {
+.fm-grocery-item-block:last-child {
+  border-bottom: none;
+}
+
+.fm-grocery-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.fm-grocery-row.has-trace {
+  padding-bottom: 6px;
+}
+
+.fm-grocery-card > .fm-grocery-row {
+  border-bottom: 1px solid var(--fm-border);
+}
+
+.fm-grocery-card > .fm-grocery-row:last-child {
   border-bottom: none;
 }
 
@@ -25,7 +40,7 @@
   flex: 1;
   min-width: 0;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
   padding: 2px 0;
   border: none;
@@ -39,6 +54,7 @@
 .fm-check-circle {
   width: 24px;
   height: 24px;
+  margin-top: 1px;
   border-radius: 50%;
   border: 1.75px solid rgba(130, 138, 149, 0.45);
   display: flex;
@@ -55,26 +71,85 @@
 }
 
 .fm-check-circle.is-partial {
-  border-color: var(--f7-theme-color);
-  background: rgba(18, 183, 106, 0.14);
+  border-color: var(--fm-macro-fat);
+  background: rgba(245, 158, 11, 0.14);
 }
 
 .fm-check-partial-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--f7-theme-color);
+  background: var(--fm-macro-fat);
+}
+
+.fm-grocery-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.fm-grocery-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fm-grocery-name {
+  font-size: var(--fm-text-body);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--fm-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.fm-grocery-name.is-checked {
+  text-decoration: line-through;
+  color: var(--fm-text-muted);
+}
+
+.fm-grocery-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: var(--fm-text-micro);
+  font-weight: 600;
+  line-height: 1.35;
+  flex: 0 0 auto;
+}
+
+.fm-grocery-status-badge.is-partial {
+  background: rgba(245, 158, 11, 0.15);
+  color: var(--fm-macro-fat);
+}
+
+.fm-grocery-qty {
+  margin-top: 2px;
+  font-size: var(--fm-text-caption);
+  font-weight: 500;
+  color: var(--fm-text-muted);
+  overflow-wrap: anywhere;
 }
 
 .fm-grocery-partial-wrap {
   margin-top: 6px;
 }
 
+.fm-grocery-missing-label {
+  font-size: var(--fm-text-caption);
+  font-weight: 600;
+  color: var(--fm-macro-fat);
+  line-height: 1.3;
+  margin-bottom: 2px;
+  overflow-wrap: anywhere;
+}
+
 .fm-grocery-partial-label {
   font-size: var(--fm-text-micro);
-  font-weight: 600;
-  color: var(--f7-theme-color);
-  margin-bottom: 3px;
+  font-weight: 500;
+  color: var(--fm-text-muted);
+  margin-bottom: 4px;
 }
 
 .fm-grocery-partial-track {
@@ -89,7 +164,7 @@
   width: 100%;
   height: 100%;
   border-radius: 9999px;
-  background: var(--f7-theme-color);
+  background: var(--fm-macro-fat);
   transform-origin: left center;
 }
 
@@ -97,30 +172,6 @@
   .fm-grocery-partial-fill {
     transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   }
-}
-
-.fm-grocery-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.fm-grocery-name {
-  font-size: var(--fm-text-body);
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--fm-text-primary);
-}
-
-.fm-grocery-name.is-checked {
-  text-decoration: line-through;
-  color: var(--fm-text-muted);
-}
-
-.fm-grocery-qty {
-  margin-top: 2px;
-  font-size: var(--fm-text-caption);
-  font-weight: 500;
-  color: var(--fm-text-muted);
 }
 
 .fm-price-edit-btn {
@@ -165,6 +216,143 @@
   color: var(--fm-text-muted);
 }
 
+/* Traceability toggle & expandable meal source rows */
+.fm-grocery-trace-section {
+  padding: 0 14px 10px 50px;
+}
+
+.fm-grocery-trace-toggle {
+  flex: 0 0 auto !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--fm-border);
+  background: var(--fm-surface-subtle);
+  color: var(--fm-text-muted);
+  font-size: var(--fm-text-micro);
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fm-grocery-trace-toggle.is-expanded {
+  color: var(--fm-text-primary);
+  border-color: rgba(18, 183, 106, 0.35);
+}
+
+.fm-grocery-trace-chevron {
+  display: inline-flex;
+  align-items: center;
+  transition: transform 0.18s ease;
+}
+
+.fm-grocery-trace-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.fm-grocery-source-list {
+  margin-top: 8px;
+  margin-left: -36px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fm-grocery-source-row {
+  width: 100% !important;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--fm-border);
+  background: var(--fm-surface-subtle);
+  color: var(--fm-text-primary);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fm-grocery-source-row {
+    transition: transform 0.12s ease, border-color 0.15s ease;
+  }
+
+  .fm-grocery-source-row:active {
+    transform: scale(0.985);
+  }
+}
+
+.fm-grocery-source-main {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.fm-grocery-source-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 2px;
+}
+
+.fm-grocery-source-day {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--fm-surface);
+  border: 1px solid var(--fm-border);
+  font-size: var(--fm-text-micro);
+  font-weight: 600;
+  color: var(--fm-text-primary);
+}
+
+.fm-grocery-source-slot {
+  font-size: var(--fm-text-micro);
+  font-weight: 600;
+  color: var(--f7-theme-color);
+}
+
+.fm-grocery-source-food {
+  font-size: var(--fm-text-body-sm);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--fm-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.fm-grocery-source-right {
+  flex: 0 1 auto;
+  max-width: 46%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  text-align: right;
+}
+
+.fm-grocery-source-amount {
+  font-size: var(--fm-text-micro);
+  font-weight: 500;
+  line-height: 1.28;
+  color: var(--fm-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.fm-grocery-source-jump {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  color: var(--f7-theme-color);
+}
+
 .fm-day-chips-wrap {
   display: flex;
   flex-wrap: nowrap;
@@ -198,4 +386,3 @@
   gap: 8px;
   padding: 0 16px;
 }
-
