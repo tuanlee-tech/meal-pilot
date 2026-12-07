@@ -183,8 +183,88 @@
   border: 1px solid var(--fm-border);
   box-shadow: var(--fm-shadow);
   display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fm-account-header {
+  display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.fm-account-sync-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--fm-border);
+}
+
+.fm-sync-meta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.fm-sync-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: var(--fm-text-micro);
+  font-weight: 600;
+}
+
+.fm-sync-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.fm-sync-badge.is-synced,
+.fm-sync-badge.is-idle {
+  background: rgba(16, 185, 129, 0.14);
+  color: #10b981;
+}
+
+.fm-sync-badge.is-syncing {
+  background: rgba(10, 132, 255, 0.14);
+  color: #0a84ff;
+}
+
+.fm-sync-badge.is-offline {
+  background: rgba(247, 144, 9, 0.14);
+  color: #f79009;
+}
+
+.fm-sync-badge.is-error {
+  background: rgba(239, 68, 68, 0.14);
+  color: #ef4444;
+}
+
+.fm-sync-detail {
+  font-size: var(--fm-text-micro);
+  color: var(--fm-text-muted);
+  line-height: 1.35;
+}
+
+.fm-sync-now-btn {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: var(--fm-text-micro);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .fm-account-avatar {

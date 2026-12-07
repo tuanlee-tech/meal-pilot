@@ -2,13 +2,13 @@ import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { AUTH_CONSTANTS, ERROR_CODES, NUTRITION_CONSTANTS } from '../config/constants';
 import { isSupabaseConfigured } from '../config/env';
-import {
-  buildAuthScope,
-  type AuthAdapter,
-  type AuthResult,
-  type AuthScope,
-  type AuthUser,
+import type {
+  AuthAdapter,
+  AuthResult,
+  AuthScope,
+  AuthUser,
 } from '../core/auth-scope';
+import type { CloudSyncAdapter, CloudSyncStatus } from '../core/cloud-sync';
 import { calculateNutritionPlan } from '../core/calculator';
 import {
   validateCustomFoodInput,
@@ -65,7 +65,7 @@ import {
 } from '../storage/app-storage';
 
 const loadMealMedia = () => import('../storage/meal-media-storage');
-const loadSupabaseAuth = () => import('../adapters/supabase-auth');
+const loadCloudSyncRuntime = () => import('./cloud-sync-runtime');
 import type {
   BaselineCheckpoint,
   BodyProfileInput,
@@ -95,8 +95,19 @@ interface AppStore extends PersistedAppState {
   authConfigured: boolean;
   authInitialized: boolean;
   authBusy: boolean;
+  syncStatus: CloudSyncStatus;
+  lastSyncedAt: string | null;
+  syncError: string | null;
+  syncPending: boolean;
   setStorageAdapter: (adapter?: AsyncStorageAdapter) => void;
   setAuthAdapter: (adapter?: AuthAdapter) => void;
+  setCloudSyncAdapter: (adapter?: CloudSyncAdapter) => void;
+  setCloudSyncRuntimeOptions: (options?: {
+    debounceMs?: number;
+    isOnline?: () => boolean;
+  }) => void;
+  syncNow: (options?: { silent?: boolean }) => Promise<boolean>;
+  handleNetworkStatusChange: (online: boolean) => void;
   hydrate: (options?: {
     asyncAdapter?: AsyncStorageAdapter;
     legacySyncAdapter?: StorageAdapter;
@@ -213,7 +224,9 @@ function persistAndSet(
   patch: Partial<AppStore>,
 ): void {
   set(patch);
-  void scheduleSaveAppState(extractPersistedState(get()));
+  const snapshot = extractPersistedState(get());
+  void scheduleSaveAppState(snapshot);
+  scheduleCloudSyncForCurrentUser(set, get, snapshot);
 }
 
 const DEFAULT_FOODS = defaultFoodDb as FoodItem[];
@@ -240,14 +253,85 @@ const initial = hasIndexedDbRuntime ? createDefaultAppState() : loadAppState();
 
 let activeHydrationPromise: Promise<void> | null = null;
 let customAuthAdapter: AuthAdapter | undefined;
+let customCloudSyncAdapter: CloudSyncAdapter | undefined;
+let cloudSyncRuntimeOptions: { debounceMs?: number; isOnline?: () => boolean } | undefined;
+let loadedCloudSyncRuntime: Awaited<ReturnType<typeof loadCloudSyncRuntime>> | null = null;
+let pendingPreloadSync: {
+  userId: string;
+  scope: AuthScope;
+  state: PersistedAppState;
+} | null = null;
 let authSwitchSequence = 0;
 
-async function resolveAuthAdapter(): Promise<AuthAdapter> {
-  if (customAuthAdapter) {
-    return customAuthAdapter;
+function isNetworkOnline(): boolean {
+  if (cloudSyncRuntimeOptions?.isOnline) {
+    return cloudSyncRuntimeOptions.isOnline();
   }
-  const mod = await loadSupabaseAuth();
-  return mod.getDefaultSupabaseAuthAdapter();
+  if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') {
+    return navigator.onLine;
+  }
+  return true;
+}
+
+function isCloudSyncEnabled(): boolean {
+  if (customCloudSyncAdapter) {
+    return customCloudSyncAdapter.isConfigured();
+  }
+  return isSupabaseConfigured();
+}
+
+async function resolveCloudSyncRuntime() {
+  if (!loadedCloudSyncRuntime) {
+    loadedCloudSyncRuntime = await loadCloudSyncRuntime();
+  }
+  return loadedCloudSyncRuntime;
+}
+
+function buildCloudSyncContext(
+  set: (partial: Partial<AppStore>) => void,
+  get: () => AppStore,
+) {
+  return {
+    getState: get,
+    setState: set,
+    resolveAdapter: async () => (await resolveCloudSyncRuntime()).resolveCloudSyncAdapter(customCloudSyncAdapter),
+    isEnabled: isCloudSyncEnabled,
+    isOnline: isNetworkOnline,
+    getAuthSwitchSequence: () => authSwitchSequence,
+    getDebounceMs: () => cloudSyncRuntimeOptions?.debounceMs,
+  };
+}
+
+function resetCloudSyncScheduler(): void {
+  pendingPreloadSync = null;
+  loadedCloudSyncRuntime?.cancelCloudSyncScheduler();
+}
+
+function scheduleCloudSyncForCurrentUser(
+  set: (partial: Partial<AppStore>) => void,
+  get: () => AppStore,
+  snapshot: PersistedAppState,
+): void {
+  const { authUser, authScope } = get();
+  if (!authUser || authScope === AUTH_CONSTANTS.GUEST_SCOPE || !isCloudSyncEnabled()) return;
+
+  const payload = { userId: authUser.id, scope: authScope, state: snapshot };
+  if (loadedCloudSyncRuntime) {
+    loadedCloudSyncRuntime.scheduleCloudSync(buildCloudSyncContext(set, get), payload);
+    return;
+  }
+
+  pendingPreloadSync = payload;
+  set(isNetworkOnline() ? { syncPending: true, syncError: null } : { syncStatus: 'offline', syncPending: true, syncError: null });
+
+  void resolveCloudSyncRuntime().then((runtime) => {
+    const latest = pendingPreloadSync;
+    if (!latest) return;
+    pendingPreloadSync = null;
+    if (get().authScope === latest.scope && get().authUser?.id === latest.userId) {
+      runtime.scheduleCloudSync(buildCloudSyncContext(set, get), latest);
+    }
+  });
 }
 
 export const useAppStore = create<AppStore>((set, get) => ({
@@ -260,6 +344,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
   authConfigured: isSupabaseConfigured(),
   authInitialized: false,
   authBusy: false,
+  syncStatus: 'idle',
+  lastSyncedAt: null,
+  syncError: null,
+  syncPending: false,
 
   setStorageAdapter: (adapter) => {
     setActiveAsyncStorageAdapter(adapter);
@@ -268,6 +356,44 @@ export const useAppStore = create<AppStore>((set, get) => ({
   setAuthAdapter: (adapter) => {
     customAuthAdapter = adapter;
     set({ authConfigured: adapter ? adapter.isConfigured() : isSupabaseConfigured() });
+  },
+
+  setCloudSyncAdapter: (adapter) => {
+    customCloudSyncAdapter = adapter;
+    resetCloudSyncScheduler();
+  },
+
+  setCloudSyncRuntimeOptions: (options) => {
+    cloudSyncRuntimeOptions = options;
+    resetCloudSyncScheduler();
+  },
+
+  syncNow: async (options) => {
+    const state = get();
+    if (!state.authUser || state.authScope === AUTH_CONSTANTS.GUEST_SCOPE || !isCloudSyncEnabled()) {
+      return false;
+    }
+    const runtime = await resolveCloudSyncRuntime();
+    return runtime.syncNowRuntime(
+      buildCloudSyncContext(set, get),
+      extractPersistedState(get()),
+      get().showToast,
+      options,
+    );
+  },
+
+  handleNetworkStatusChange: (online) => {
+    const state = get();
+    if (!state.authUser || state.authScope === AUTH_CONSTANTS.GUEST_SCOPE) {
+      return;
+    }
+    if (!online) {
+      set({ syncStatus: 'offline', syncError: null });
+      return;
+    }
+    if (state.syncPending || state.syncStatus === 'offline' || state.syncStatus === 'error') {
+      void get().syncNow({ silent: true });
+    }
   },
 
   hydrate: async (options) => {
@@ -297,28 +423,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   switchAuthSession: async (user) => {
-    const seq = ++authSwitchSequence;
-    const nextScope = buildAuthScope(user?.id);
-    const currentScope = get().authScope;
-
-    if (nextScope === currentScope && get().hydrated) {
-      set({ authUser: user });
-      return;
-    }
-
-    await flushPendingAppState();
-    if (seq !== authSwitchSequence) return;
-
-    setActiveStorageScope(nextScope);
-    set({
-      authScope: nextScope,
-      authUser: user,
-      pendingMealFocus: null,
+    const runtime = await resolveCloudSyncRuntime();
+    await runtime.runSwitchAuthSession({
+      ctx: buildCloudSyncContext(set, get),
+      user,
+      bumpAuthSwitchSequence: () => ++authSwitchSequence,
+      resetScheduler: resetCloudSyncScheduler,
     });
-
-    const loaded = await loadAppStateFromAsyncStorage({ scope: nextScope });
-    if (seq !== authSwitchSequence) return;
-    set({ ...loaded, hydrated: true, pendingMealFocus: null });
   },
 
   initAuthAndHydrate: async () => {
@@ -329,102 +440,76 @@ export const useAppStore = create<AppStore>((set, get) => ({
         authScope: AUTH_CONSTANTS.GUEST_SCOPE,
         authUser: null,
         authInitialized: true,
+        syncStatus: 'idle',
+        lastSyncedAt: null,
+        syncError: null,
+        syncPending: false,
       });
       await get().hydrate({ scope: AUTH_CONSTANTS.GUEST_SCOPE });
       return () => {};
     }
 
-    const adapter = await resolveAuthAdapter();
-    const configured = adapter.isConfigured();
-    set({ authConfigured: configured });
-
-    let sessionUser: AuthUser | null = null;
-    if (configured) {
-      try {
-        sessionUser = await adapter.getSession();
-      } catch {
-        sessionUser = null;
-      }
-    }
-    const initialScope = buildAuthScope(sessionUser?.id);
-    setActiveStorageScope(initialScope);
-    set({
-      authScope: initialScope,
-      authUser: sessionUser,
-      authInitialized: true,
-    });
-
-    await get().hydrate({ scope: initialScope });
-
-    return adapter.onAuthStateChange((nextUser) => {
-      void get().switchAuthSession(nextUser);
+    const runtime = await resolveCloudSyncRuntime();
+    return runtime.runInitAuthAndHydrate({
+      ctx: buildCloudSyncContext(set, get),
+      customAuthAdapter,
+      setAuthConfigured: (authConfigured) => set({ authConfigured }),
+      setAuthInitialized: (authInitialized) => set({ authInitialized }),
+      hydrateScope: (scope) => get().hydrate({ scope }),
+      onAuthChange: (nextUser) => {
+        void get().switchAuthSession(nextUser);
+      },
     });
   },
 
   signInWithGoogle: async (redirectTo) => {
-    set({ authBusy: true });
-    try {
-      const adapter = await resolveAuthAdapter();
-      const result = await adapter.signInWithGoogle(redirectTo);
-      if (!result.ok) {
-        get().showToast(result.error, 'info');
-      }
-      return result;
-    } finally {
-      set({ authBusy: false });
-    }
+    const runtime = await resolveCloudSyncRuntime();
+    return runtime.runSignInWithGoogle({
+      resolveAuthAdapter: () => runtime.resolveAuthAdapter(customAuthAdapter),
+      setBusy: (authBusy) => set({ authBusy }),
+      showToast: get().showToast,
+      redirectTo,
+    });
   },
 
   signInWithEmail: async (email, password) => {
-    set({ authBusy: true });
-    try {
-      const adapter = await resolveAuthAdapter();
-      const result = await adapter.signInWithEmail(email, password);
-      if (result.ok && result.user) {
-        await get().switchAuthSession(result.user);
-        get().showToast(`Đã đăng nhập ${result.user.email}`);
-      } else if (!result.ok) {
-        get().showToast(result.error, 'error');
-      }
-      return result;
-    } finally {
-      set({ authBusy: false });
-    }
+    const runtime = await resolveCloudSyncRuntime();
+    return runtime.runSignInWithEmail({
+      resolveAuthAdapter: () => runtime.resolveAuthAdapter(customAuthAdapter),
+      switchAuthSession: get().switchAuthSession,
+      setBusy: (authBusy) => set({ authBusy }),
+      showToast: get().showToast,
+      email,
+      password,
+    });
   },
 
   signUpWithEmail: async (email, password) => {
-    set({ authBusy: true });
-    try {
-      const adapter = await resolveAuthAdapter();
-      const result = await adapter.signUpWithEmail(email, password);
-      if (result.ok && result.user) {
-        await get().switchAuthSession(result.user);
-        get().showToast(`Đã tạo tài khoản ${result.user.email}`);
-      } else if (result.ok && result.message) {
-        get().showToast(result.message, 'info');
-      } else if (!result.ok) {
-        get().showToast(result.error, 'error');
-      }
-      return result;
-    } finally {
-      set({ authBusy: false });
-    }
+    const runtime = await resolveCloudSyncRuntime();
+    return runtime.runSignUpWithEmail({
+      resolveAuthAdapter: () => runtime.resolveAuthAdapter(customAuthAdapter),
+      switchAuthSession: get().switchAuthSession,
+      setBusy: (authBusy) => set({ authBusy }),
+      showToast: get().showToast,
+      email,
+      password,
+    });
   },
 
   signOut: async () => {
-    set({ authBusy: true });
-    try {
-      const adapter = await resolveAuthAdapter();
-      const result = await adapter.signOut();
-      if (!result.ok) {
-        get().showToast(result.error, 'error');
-        return;
-      }
-      await get().switchAuthSession(null);
-      get().showToast('Đã đăng xuất. Đang dùng Chế độ Khách.', 'info');
-    } finally {
-      set({ authBusy: false });
-    }
+    const runtime = await resolveCloudSyncRuntime();
+    await runtime.runSignOut({
+      resolveAuthAdapter: () => runtime.resolveAuthAdapter(customAuthAdapter),
+      switchAuthSession: get().switchAuthSession,
+      syncBeforeSignOut: async () => {
+        if (get().syncPending && isNetworkOnline()) {
+          await get().syncNow({ silent: true });
+        }
+      },
+      resetScheduler: resetCloudSyncScheduler,
+      setBusy: (authBusy) => set({ authBusy }),
+      showToast: get().showToast,
+    });
   },
 
   clearToast: () => set({ toast: null }),

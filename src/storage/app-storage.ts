@@ -641,6 +641,46 @@ async function safeSetAsyncItem(adapter: AsyncStorageAdapter, key: string, value
   }
 }
 
+/**
+ * Đọc trạng thái đã lưu theo scope mà không tự động tạo/ghi dữ liệu mặc định nếu chưa tồn tại.
+ */
+export async function readStoredAppStateFromAsyncStorage(options?: {
+  asyncAdapter?: AsyncStorageAdapter;
+  legacySyncAdapter?: StorageAdapter;
+  scope?: AuthScope;
+}): Promise<PersistedAppState | null> {
+  const asyncAdapter = options?.asyncAdapter ?? activeAsyncStorageAdapter;
+  const legacySyncAdapter = options?.legacySyncAdapter ?? browserStorageAdapter;
+  const scope = options?.scope ?? activeStorageScope;
+  const storageKey = resolveScopedStorageKey(scope);
+
+  let rawIdb: string | null = null;
+  try {
+    rawIdb = await asyncAdapter.getItem(storageKey);
+  } catch {
+    rawIdb = null;
+  }
+
+  if (rawIdb !== null) {
+    return parseAndHydrateRawState(rawIdb, 'IndexedDB');
+  }
+
+  if (scope === AUTH_CONSTANTS.GUEST_SCOPE) {
+    let rawLegacy: string | null = null;
+    try {
+      rawLegacy = legacySyncAdapter.getItem(storageKey);
+    } catch {
+      rawLegacy = null;
+    }
+
+    if (rawLegacy !== null) {
+      return parseAndHydrateRawState(rawLegacy, 'localStorage');
+    }
+  }
+
+  return null;
+}
+
 export async function loadAppStateFromAsyncStorage(options?: {
   asyncAdapter?: AsyncStorageAdapter;
   legacySyncAdapter?: StorageAdapter;

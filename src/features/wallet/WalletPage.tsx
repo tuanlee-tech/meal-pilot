@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BlockTitle, List, ListItem, Toggle } from 'framework7-react';
 import { motion } from 'motion/react';
 import { IsolatedTabPage } from '../../components/layout/IsolatedTabPage';
@@ -20,6 +20,8 @@ import {
 } from '../../config/motion';
 import { clampUnitRatio } from '../../core/calculator';
 import { useWalletSync } from './useWalletSync';
+
+const LazyAccountSyncBar = lazy(() => import('./AccountSyncBar'));
 
 const SOURCE_LABELS = {
   early_bird: 'Early Bird — Mở khóa toàn bộ',
@@ -91,40 +93,48 @@ function WalletTabContent({
       >
         {/* Tài khoản người dùng */}
         <motion.div className="fm-account-card" variants={widgetItemVariants}>
-          <div className="fm-account-avatar" aria-hidden="true">
-            <PassCardIcon size={20} />
-          </div>
-          <div className="fm-account-meta">
-            <div className="fm-account-kicker">Tài khoản người dùng</div>
-            <div className="fm-account-identity">
-              {authUser ? authUser.email || authUser.displayName || 'Đã đăng nhập' : 'Chế độ Khách'}
+          <div className="fm-account-header">
+            <div className="fm-account-avatar" aria-hidden="true">
+              <PassCardIcon size={20} />
             </div>
-            <div className="fm-account-sub">
-              {authUser
-                ? `Dữ liệu tách biệt theo tài khoản (${authUser.provider === 'google' ? 'Google' : 'Email'})`
-                : authConfigured
-                  ? 'Đăng nhập Google hoặc Email để tách hồ sơ theo tài khoản'
-                  : 'Đang lưu cục bộ trên thiết bị này'}
+            <div className="fm-account-meta">
+              <div className="fm-account-kicker">Tài khoản người dùng</div>
+              <div className="fm-account-identity">
+                {authUser ? authUser.email || authUser.displayName || 'Đã đăng nhập' : 'Chế độ Khách'}
+              </div>
+              <div className="fm-account-sub">
+                {authUser
+                  ? `Dữ liệu tách biệt theo tài khoản (${authUser.provider === 'google' ? 'Google' : 'Email'})`
+                  : authConfigured
+                    ? 'Đăng nhập Google hoặc Email để tách hồ sơ theo tài khoản'
+                    : 'Đang lưu cục bộ trên thiết bị này'}
+              </div>
             </div>
+            {authUser ? (
+              <button
+                type="button"
+                className="fm-btn-soft fm-account-action-btn"
+                disabled={authBusy}
+                onClick={() => void signOut()}
+              >
+                Đăng xuất
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="fm-cta-pill fm-account-action-btn"
+                disabled={authBusy}
+                onClick={onOpenAuth}
+              >
+                Đăng nhập
+              </button>
+            )}
           </div>
-          {authUser ? (
-            <button
-              type="button"
-              className="fm-btn-soft fm-account-action-btn"
-              disabled={authBusy}
-              onClick={() => void signOut()}
-            >
-              Đăng xuất
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="fm-cta-pill fm-account-action-btn"
-              disabled={authBusy}
-              onClick={onOpenAuth}
-            >
-              Đăng nhập
-            </button>
+
+          {authUser && (
+            <Suspense fallback={null}>
+              <LazyAccountSyncBar isActive={isActive} />
+            </Suspense>
           )}
         </motion.div>
 

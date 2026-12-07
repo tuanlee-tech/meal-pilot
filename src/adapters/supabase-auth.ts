@@ -72,18 +72,13 @@ function mapSupabaseUser(raw: SupabaseRawUser | null | undefined): AuthUser | nu
   };
 }
 
+import { getSharedSupabaseClient } from './supabase-client';
+
 async function defaultSupabaseClientFactory(
   url: string,
   anonKey: string,
 ): Promise<SupabaseClientLike> {
-  const { createClient } = await import('@supabase/supabase-js');
-  return createClient(url, anonKey, {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: true,
-    },
-  }) as unknown as SupabaseClientLike;
+  return (await getSharedSupabaseClient(url, anonKey)) as SupabaseClientLike;
 }
 
 export function createSupabaseAuthAdapter(options?: SupabaseAuthAdapterOptions): AuthAdapter {

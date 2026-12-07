@@ -46,6 +46,17 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
   }, [isDark]);
 
   useEffect(() => {
+    const onOnline = () => useAppStore.getState().handleNetworkStatusChange(true);
+    const onOffline = () => useAppStore.getState().handleNetworkStatusChange(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  useEffect(() => {
     if (useAppStore.getState().hydrated) return;
     void requestPersistentStorage();
     let active = true;

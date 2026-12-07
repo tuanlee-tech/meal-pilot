@@ -4,13 +4,13 @@
 
 **Blocked by:** auth-and-onboarding/issues/02-dang-nhap-google-email-va-tach-ho-so-theo-user.md
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Model tier:** Mạnh — thiết kế cơ chế đồng bộ offline-first, xử lý xung đột và migration dữ liệu Khách → Tài khoản người dùng.
 
-- [ ] Định nghĩa schema Postgres + chính sách RLS cô lập dữ liệu theo `user_id` (lưu tài liệu trạng thái người dùng kèm mốc thời gian cập nhật).
-- [ ] Khi đăng nhập tài khoản mới chưa có dữ liệu đám mây, tự động đẩy toàn bộ dữ liệu từ **Chế độ Khách** lên tài khoản đó.
-- [ ] Khi đăng nhập tài khoản đã có dữ liệu đám mây trên thiết bị mới, tự động tải dữ liệu về không gian `user:<id>` và hydrate vào app.
-- [ ] Tự động đồng bộ thay đổi lên đám mây khi có mạng và giữ nguyên hoạt động mượt khi offline trên IndexedDB.
-- [ ] Hiển thị trạng thái đồng bộ rõ ràng trong thẻ **Tài khoản người dùng** trên tab Tài khoản.
-- [ ] Viết test trước (TDD red-green), `npm run verify` xanh 100%.
+- [x] Định nghĩa schema Postgres + chính sách RLS cô lập dữ liệu theo `user_id` (lưu tài liệu trạng thái người dùng kèm mốc thời gian cập nhật).
+- [x] Khi đăng nhập tài khoản mới chưa có dữ liệu đám mây, tự động đẩy toàn bộ dữ liệu từ **Chế độ Khách** lên tài khoản đó.
+- [x] Khi đăng nhập tài khoản đã có dữ liệu đám mây trên thiết bị mới, tự động tải dữ liệu về không gian `user:<id>` và hydrate vào app.
+- [x] Tự động đồng bộ thay đổi lên đám mây khi có mạng và giữ nguyên hoạt động mượt khi offline trên IndexedDB.
+- [x] Hiển thị trạng thái đồng bộ rõ ràng trong thẻ **Tài khoản người dùng** trên tab Tài khoản.
+- [x] Viết test trước (TDD red-green), `npm run verify` xanh 100%.
