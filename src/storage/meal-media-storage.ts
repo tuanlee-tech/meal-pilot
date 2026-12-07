@@ -366,6 +366,7 @@ export function getLocalMealMediaVersion(): number {
 }
 
 let customCloudMealMediaAdapter: CloudMealMediaAdapter | undefined;
+const inflightUploads = new Set<string>();
 
 export function setActiveCloudMealMediaAdapter(adapter?: CloudMealMediaAdapter): void {
   customCloudMealMediaAdapter = adapter;
@@ -422,17 +423,23 @@ export async function syncUploadedMealImageToCloud(params: {
     return false;
   }
 
-  const result = await adapter.uploadMealImage(params.userId, params.foodId, params.blob);
-  if (result.ok) {
-    const latestQueue = await readPendingMealMediaQueue(storageAdapter, params.scope);
-    await writePendingMealMediaQueue(
-      storageAdapter,
-      params.scope,
-      dequeueMediaUpload(latestQueue, params.foodId),
-    );
-    return true;
+  const uploadKey = `${params.userId}/${params.foodId}`;
+  inflightUploads.add(uploadKey);
+  try {
+    const result = await adapter.uploadMealImage(params.userId, params.foodId, params.blob);
+    if (result.ok) {
+      const latestQueue = await readPendingMealMediaQueue(storageAdapter, params.scope);
+      await writePendingMealMediaQueue(
+        storageAdapter,
+        params.scope,
+        dequeueMediaUpload(latestQueue, params.foodId),
+      );
+      return true;
+    }
+    return false;
+  } finally {
+    inflightUploads.delete(uploadKey);
   }
-  return false;
 }
 
 export async function syncDeletedMealImageToCloud(params: {
@@ -508,6 +515,9 @@ export async function drainPendingMealMediaQueue(params: {
   }
 
   for (const foodId of [...queue.uploads]) {
+    if (inflightUploads.has(`${params.userId}/${foodId}`)) {
+      continue;
+    }
     const cloudRef = buildCloudMealMediaRef(params.userId, foodId);
     const blob =
       (await activeLocalMealMediaStore.loadMealImageBlobByRef(cloudRef)) ??
@@ -551,9 +561,9 @@ export async function migrateStateLocalMealImagesToCloud(params: {
   const replacements: Record<string, string> = {};
   for (const foodId of localFoodIds) {
     const blob = await activeLocalMealMediaStore.loadMealImageBlob(foodId);
-    const cloudRef = buildCloudMealMediaRef(params.userId, foodId);
-    replacements[buildLocalMealMediaKey(foodId)] = cloudRef;
     if (blob) {
+      const cloudRef = buildCloudMealMediaRef(params.userId, foodId);
+      replacements[buildLocalMealMediaKey(foodId)] = cloudRef;
       await activeLocalMealMediaStore.saveMealImageByRef(cloudRef, blob);
       void syncUploadedMealImageToCloud({
         userId: params.userId,
