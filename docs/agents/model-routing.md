@@ -17,7 +17,7 @@ Soát chéo cho `/code-review`: nếu code viết bằng họ Gemini thì review
 | --- | --- | --- |
 | coordinator | Orchestrator | Neon plan + Hydrogen exec, không đổi giữa lượt |
 | researcher | Vừa | Carbon Medium: tìm, đọc, tổng hợp nhanh |
-| coder | Vừa/Mạnh (Gemini 4 Carbon) | Carbon Medium/High: viết code song song tiết kiệm quota, tránh dùng Opus cho coder |
+| coder | Vừa (Gemini 4 Neon) | Gemini 4 Neon: viết code song song tiết kiệm quota 5h tối đa, tránh dùng Opus/Carbon khi task scoped |
 | reviewer | Vừa/Mạnh (họ khác coder) | Cross-family review: ưu tiên Claude (mức Medium) để tiết kiệm quota (fallback Gemini 4 Neon) |
 | verifier | Nhẹ | Hydrogen Low: chạy test, lint, type-check lặp |
 | specialist | Vừa/Mạnh | Theo độ khó domain (security, perf, a11y...) |
