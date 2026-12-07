@@ -21,6 +21,7 @@ describe('Compositor GPU & Below-the-Fold CSS Containment', () => {
 
   it('thanh tiến độ dùng transform: scaleX thay vì width và drawer dùng transform/opacity thay vì height', () => {
     useAppStore.getState().resetAllData();
+    useAppStore.setState({ onboardingCompleted: true });
     const days = useAppStore.getState().days;
     const day0IngIds = new Set(days[0].meals.flatMap((m) => m.ingredients.map((i) => i.ingredientId)));
     const otherDaysIngIds = new Set(
@@ -66,6 +67,7 @@ describe('Compositor GPU & Below-the-Fold CSS Containment', () => {
 
   it('chỉ áp dụng CSS containment cho các khối dưới màn hình đầu (tuyệt đối không đặt ở Dashboard)', () => {
     useAppStore.getState().resetAllData();
+    useAppStore.setState({ onboardingCompleted: true });
     useAppStore.getState().setGroceryMode('weekly_1');
     flushPendingAppState();
 

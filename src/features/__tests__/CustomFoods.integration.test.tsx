@@ -34,7 +34,7 @@ async function openCustomFoodsSubpage(container: HTMLElement) {
 describe('Món ăn của tôi (Custom Foods) — Luồng UI & Thực đơn', () => {
   beforeEach(() => {
     const fresh = createDefaultAppState(new Date('2026-04-01T00:00:00.000Z'));
-    useAppStore.setState({ ...fresh, toast: null });
+    useAppStore.setState({ ...fresh, toast: null, onboardingCompleted: true });
   });
 
   afterEach(() => {
@@ -120,7 +120,7 @@ describe('Món ăn của tôi (Custom Foods) — Luồng UI & Thực đơn', () 
     const allDefaultIds = (defaultFoodDb as Array<{ id: string }>).map((f) => f.id);
 
     act(() => {
-      useAppStore.setState({ earlyBirdFreeMode: true, excludedFoodIds: allDefaultIds });
+      useAppStore.setState({ onboardingCompleted: true, earlyBirdFreeMode: true, excludedFoodIds: allDefaultIds });
       useAppStore.getState().rerollMeal(0, 1);
     });
 
@@ -217,7 +217,7 @@ describe('Món ăn của tôi (Custom Foods) — Luồng UI & Thực đơn', () 
     if (!createdRes.ok) return;
 
     const currentDays = useAppStore.getState().days;
-    useAppStore.setState({
+    useAppStore.setState({ onboardingCompleted: true,
       days: [
         {
           ...currentDays[0],
@@ -292,7 +292,7 @@ describe('Món ăn của tôi (Custom Foods) — Luồng UI & Thực đơn', () 
     if (!createdRes.ok) return;
 
     const currentDays = useAppStore.getState().days;
-    useAppStore.setState({
+    useAppStore.setState({ onboardingCompleted: true,
       days: [
         {
           ...currentDays[0],
@@ -470,7 +470,7 @@ describe('Món ăn của tôi (Custom Foods) — Luồng UI & Thực đơn', () 
       .filter((f) => f.mealTypes.includes('lunch'))
       .map((f) => f.id);
     act(() => {
-      useAppStore.setState({ earlyBirdFreeMode: true, excludedFoodIds: defaultLunchIds });
+      useAppStore.setState({ onboardingCompleted: true, earlyBirdFreeMode: true, excludedFoodIds: defaultLunchIds });
       useAppStore.getState().rerollMeal(0, 1);
     });
 

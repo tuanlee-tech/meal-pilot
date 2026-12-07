@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import React from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import '../../f7-init';
+import { useAppStore } from '../../store/useAppStore';
 import { App } from '../../App';
 import { f7 } from 'framework7-react';
 import { installF7JsdomStubs } from '../../test/installF7JsdomStubs';
@@ -18,6 +19,7 @@ describe('Tương tác cốt lõi (characterization trên lite-bundle)', () => {
   });
 
   it('sheet profile, stepper, sheet metric, sheet price, dark toggle, sortable', async () => {
+    useAppStore.setState({ onboardingCompleted: true });
     const { container } = render(<App />);
 
     // Profile sheet từ nút Vận động (tab Dashboard đang active)

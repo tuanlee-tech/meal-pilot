@@ -11,6 +11,11 @@ import { ENV } from '../config/env';
 import { calculateNutritionPlan } from '../core/calculator';
 import { resolvePersistedMealImageUrl } from '../core/meal-image';
 import { generateWeeklyPlan } from '../core/meal-matcher';
+import {
+  hasExistingUserData,
+  isUntouchedDefaultProfileAndMetrics,
+  isUntouchedDefaultSampleMetric,
+} from '../core/onboarding';
 import { createDefaultMetabolicAdjustment } from '../core/recalibration';
 import defaultFoodDb from '../data/food-database.json';
 import type {
@@ -75,6 +80,7 @@ export interface ManualGroceryItem {
 
 export interface PersistedAppState {
   schemaVersion: number;
+  onboardingCompleted: boolean;
   startWeightKg: number;
   baselineCheckpoint: BaselineCheckpoint | null;
   metabolicAdjustment: MetabolicAdjustment;
@@ -207,6 +213,7 @@ const MetabolicAdjustmentSchema = z.object({
 
 export const AppStateSchema = z.object({
   schemaVersion: z.literal(STORAGE_KEYS.SCHEMA_VERSION),
+  onboardingCompleted: z.boolean().optional().default(false),
   startWeightKg: z.number().positive(),
   baselineCheckpoint: BaselineCheckpointSchema.nullable().optional().default(null),
   metabolicAdjustment: MetabolicAdjustmentSchema.optional().default(() =>
@@ -331,33 +338,7 @@ const browserStorageAdapter: StorageAdapter = {
   },
 };
 
-export function isUntouchedSampleMetric(metrics: readonly BodyMetricEntry[]): boolean {
-  return (
-    metrics.length === 1 &&
-    metrics[0].id === NUTRITION_CONSTANTS.SAMPLE_METRIC_ID &&
-    metrics[0].note.startsWith(NUTRITION_CONSTANTS.SAMPLE_METRIC_NOTE_PREFIX)
-  );
-}
-
-function isLegacyDefaultSampleState(state: PersistedAppState): boolean {
-  const { profile, startWeightKg, metrics } = state;
-  return (
-    startWeightKg === NUTRITION_CONSTANTS.DEFAULT_START_WEIGHT_KG &&
-    (profile.sex ?? NUTRITION_CONSTANTS.DEFAULT_SEX) === NUTRITION_CONSTANTS.DEFAULT_SEX &&
-    (profile.ageYears ?? NUTRITION_CONSTANTS.DEFAULT_AGE_YEARS) ===
-      NUTRITION_CONSTANTS.DEFAULT_AGE_YEARS &&
-    (profile.heightCm ?? NUTRITION_CONSTANTS.DEFAULT_HEIGHT_CM) ===
-      NUTRITION_CONSTANTS.DEFAULT_HEIGHT_CM &&
-    profile.weightKg === NUTRITION_CONSTANTS.DEFAULT_START_WEIGHT_KG &&
-    profile.bodyFatPct === NUTRITION_CONSTANTS.DEFAULT_BODY_FAT_PCT &&
-    profile.dailySteps === NUTRITION_CONSTANTS.DEFAULT_DAILY_STEPS &&
-    profile.workoutsPerWeek === NUTRITION_CONSTANTS.DEFAULT_WORKOUTS_PER_WEEK &&
-    profile.goal === 'cut' &&
-    (profile.targetWeightKg ?? NUTRITION_CONSTANTS.DEFAULT_TARGET_WEIGHT_KG) ===
-      NUTRITION_CONSTANTS.DEFAULT_TARGET_WEIGHT_KG &&
-    isUntouchedSampleMetric(metrics)
-  );
-}
+export const isUntouchedSampleMetric = isUntouchedDefaultSampleMetric;
 
 export function createDefaultAppState(now: Date = new Date()): PersistedAppState {
   const defaultProfile: BodyProfileInput = {
@@ -382,6 +363,7 @@ export function createDefaultAppState(now: Date = new Date()): PersistedAppState
   const nowIso = now.toISOString();
   return {
     schemaVersion: STORAGE_KEYS.SCHEMA_VERSION,
+    onboardingCompleted: false,
     startWeightKg: NUTRITION_CONSTANTS.DEFAULT_START_WEIGHT_KG,
     baselineCheckpoint: null,
     metabolicAdjustment: createDefaultMetabolicAdjustment(),
@@ -458,7 +440,7 @@ export function hydratePersistedAppState(rawInput: unknown): PersistedAppState |
   if (
     omittedBaselineCheckpoint &&
     baselineCheckpoint === null &&
-    !isLegacyDefaultSampleState(result.data)
+    !isUntouchedDefaultProfileAndMetrics(result.data)
   ) {
     const sortedMetrics = [...result.data.metrics].sort(
       (a, b) => a.date.localeCompare(b.date) || a.id - b.id,
@@ -505,8 +487,16 @@ export function hydratePersistedAppState(rawInput: unknown): PersistedAppState |
     hydratedOverrides[foodId] = resolvedImage ? { ...item, imageUrl: resolvedImage } : { ...item };
   }
 
+  const omittedOnboardingCompleted =
+    rawObject !== null && rawObject.onboardingCompleted === undefined;
+  const onboardingCompleted =
+    omittedOnboardingCompleted && hasExistingUserData({ ...result.data, baselineCheckpoint, profile })
+      ? true
+      : result.data.onboardingCompleted;
+
   return {
     ...result.data,
+    onboardingCompleted,
     baselineCheckpoint,
     profile,
     metabolicAdjustment,

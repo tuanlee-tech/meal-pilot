@@ -9,12 +9,10 @@ import {
 } from '../core/custom-food';
 import {
   cleanExcludedFoodIds,
-  isFoodEqualToDefault,
   resolveEffectiveFoodPool,
   restoreAllDefaultFoodsState,
   restoreSingleDefaultFoodState,
   syncFoodDeletionToWeeklyPlan,
-  syncFoodImageToWeeklyPlan,
   syncFoodUpdateToWeeklyPlan,
 } from '../core/food-catalog';
 import {
@@ -34,6 +32,7 @@ import {
   updateMealIngredientAmount,
 } from '../core/meal-matcher';
 import { checkProAccess, redeemProUnlock, rewardAdWatch, rewardReferral } from '../core/quota-engine';
+import type { OnboardingCompletionInput } from '../core/onboarding';
 import {
   computeMetabolicRecalibration,
   createDefaultMetabolicAdjustment,
@@ -94,6 +93,7 @@ interface AppStore extends PersistedAppState {
     nextProfile: BodyProfileInput,
     nowIso?: string,
   ) => void;
+  completeOnboarding: (input: OnboardingCompletionInput) => void;
   runMetabolicRecalibration: (
     nowIso?: string,
   ) =>
@@ -155,6 +155,7 @@ interface AppStore extends PersistedAppState {
 export function extractPersistedState(state: AppStore): PersistedAppState {
   return {
     schemaVersion: state.schemaVersion,
+    onboardingCompleted: state.onboardingCompleted,
     startWeightKg: state.startWeightKg,
     baselineCheckpoint: state.baselineCheckpoint,
     metabolicAdjustment: state.metabolicAdjustment,
@@ -305,6 +306,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       isFirstCheckpoint && isUntouchedSampleMetric(state.metrics) ? [] : state.metrics;
 
     persistAndSet(set, get, {
+      onboardingCompleted: true,
       profile: sanitizedProfile,
       startWeightKg: nextCheckpoint.weightKg,
       baselineCheckpoint: nextCheckpoint,
@@ -316,6 +318,51 @@ export const useAppStore = create<AppStore>((set, get) => ({
       isFirstCheckpoint
         ? `Đã chốt Mốc khởi điểm ${nextCheckpoint.weightKg.toFixed(1)}kg (${plan.targetCalories} kcal/ngày)`
         : `Đã cập nhật hồ sơ: ${plan.targetCalories} kcal/ngày`,
+    );
+  },
+
+  completeOnboarding: ({ profile: nextProfile, mealStructure, cookingStyle, nowIso }) => {
+    const state = get();
+    const capturedAt = resolveCalendarDate(nowIso);
+    const checkpoint: BaselineCheckpoint = {
+      weightKg: nextProfile.weightKg,
+      bodyFatPct: Math.max(0, nextProfile.bodyFatPct),
+      capturedAt,
+      targetWeightKg: nextProfile.targetWeightKg ?? NUTRITION_CONSTANTS.DEFAULT_TARGET_WEIGHT_KG,
+    };
+    const sanitizedProfile: BodyProfileInput = {
+      ...nextProfile,
+      weightKg: checkpoint.weightKg,
+      bodyFatPct: checkpoint.bodyFatPct,
+    };
+    const defaultAdjustment = createDefaultMetabolicAdjustment();
+    const plan = calculateNutritionPlan(sanitizedProfile, defaultAdjustment);
+    const pool = getEffectiveFoodPool(state);
+    const result = generateWeeklyPlan({
+      targetCalories: plan.targetCalories,
+      mealStructure,
+      cookingStyle,
+      excludedFoodIds: state.excludedFoodIds,
+      foodDatabase: pool,
+    });
+
+    const nextMetrics = isUntouchedSampleMetric(state.metrics) ? [] : state.metrics;
+
+    persistAndSet(set, get, {
+      onboardingCompleted: true,
+      profile: sanitizedProfile,
+      startWeightKg: checkpoint.weightKg,
+      baselineCheckpoint: checkpoint,
+      metabolicAdjustment: defaultAdjustment,
+      metrics: nextMetrics,
+      mealStructure,
+      cookingStyle,
+      activeDayIndex: 0,
+      days: result.status === 'OK' ? result.days : state.days,
+      emptyPoolMissingMeal: result.status === ERROR_CODES.EMPTY_FOOD_POOL ? result.missingMealType : null,
+    });
+    get().showToast(
+      `Đã tạo thực đơn ${mealStructure} bữa/ngày (${plan.targetCalories} kcal/ngày)!`,
     );
   },
 
@@ -876,105 +923,28 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   setFoodCustomImage: async (foodId, blob, options) => {
-    const initialState = get();
-    const existsInCustom = initialState.customFoods.some((f) => f.id === foodId);
-    const existsInDefault = DEFAULT_FOODS.some((f) => f.id === foodId);
-    if (!existsInCustom && !existsInDefault) {
-      return;
-    }
-
-    const { saveLocalMealImage } = await loadMealMedia();
-    const mediaRef = await saveLocalMealImage(foodId, blob);
-    const state = get();
-    const customIndex = state.customFoods.findIndex((f) => f.id === foodId);
-
-    if (customIndex !== -1) {
-      const nextCustomFoods = state.customFoods.map((f) =>
-        f.id === foodId ? { ...f, imageUrl: mediaRef } : f,
-      );
-      const nextDays = syncFoodImageToWeeklyPlan(state.days, foodId, mediaRef);
-      persistAndSet(set, get, {
-        customFoods: nextCustomFoods,
-        days: nextDays,
-      });
-      if (!options?.silent) {
-        get().showToast(`Đã cập nhật ảnh cho "${state.customFoods[customIndex].name}"!`);
-      }
-      return;
-    }
-
-    const baseFood = DEFAULT_FOODS.find((f) => f.id === foodId);
-    if (!baseFood) {
-      return;
-    }
-    const existing = state.defaultFoodOverrides[foodId] ?? baseFood;
-    const updatedOverride: FoodItem = { ...existing, imageUrl: mediaRef };
-    const nextOverrides = {
-      ...state.defaultFoodOverrides,
-      [foodId]: updatedOverride,
-    };
-    const nextDays = syncFoodImageToWeeklyPlan(state.days, foodId, mediaRef);
-    persistAndSet(set, get, {
-      defaultFoodOverrides: nextOverrides,
-      days: nextDays,
+    const { applyFoodCustomImageMutation } = await loadMealMedia();
+    await applyFoodCustomImageMutation({
+      foodId,
+      blob,
+      defaultFoods: DEFAULT_FOODS,
+      getState: get,
+      commit: (patch) => persistAndSet(set, get, patch),
+      showToast: get().showToast,
+      silent: options?.silent,
     });
-    if (!options?.silent) {
-      get().showToast(`Đã cập nhật ảnh cho "${updatedOverride.name}"!`);
-    }
   },
 
   resetFoodImage: async (foodId, options) => {
-    const { deleteLocalMealImage } = await loadMealMedia();
-    await deleteLocalMealImage(foodId);
-    const state = get();
-    const customIndex = state.customFoods.findIndex((f) => f.id === foodId);
-
-    if (customIndex !== -1) {
-      const nextCustomFoods = state.customFoods.map((f) => {
-        if (f.id !== foodId) return f;
-        const copy = { ...f };
-        delete copy.imageUrl;
-        return copy;
-      });
-      const nextDays = syncFoodImageToWeeklyPlan(state.days, foodId, undefined);
-      persistAndSet(set, get, {
-        customFoods: nextCustomFoods,
-        days: nextDays,
-      });
-      if (!options?.silent) {
-        get().showToast('Đã xóa ảnh món ăn', 'info');
-      }
-      return;
-    }
-
-    const baseFood = DEFAULT_FOODS.find((f) => f.id === foodId);
-    if (!baseFood) {
-      return;
-    }
-    const nextOverrides = { ...state.defaultFoodOverrides };
-    const existingOverride = nextOverrides[foodId];
-    if (existingOverride) {
-      const candidate: FoodItem = {
-        ...existingOverride,
-        ...(baseFood.imageUrl ? { imageUrl: baseFood.imageUrl } : {}),
-      };
-      if (!baseFood.imageUrl) {
-        delete candidate.imageUrl;
-      }
-      if (isFoodEqualToDefault(candidate, baseFood)) {
-        delete nextOverrides[foodId];
-      } else {
-        nextOverrides[foodId] = candidate;
-      }
-    }
-    const nextDays = syncFoodImageToWeeklyPlan(state.days, foodId, baseFood.imageUrl);
-    persistAndSet(set, get, {
-      defaultFoodOverrides: nextOverrides,
-      days: nextDays,
+    const { applyFoodResetImageMutation } = await loadMealMedia();
+    await applyFoodResetImageMutation({
+      foodId,
+      defaultFoods: DEFAULT_FOODS,
+      getState: get,
+      commit: (patch) => persistAndSet(set, get, patch),
+      showToast: get().showToast,
+      silent: options?.silent,
     });
-    if (!options?.silent) {
-      get().showToast(`Đã khôi phục ảnh mặc định cho "${baseFood.name}"!`);
-    }
   },
 
   setGroceryMode: (mode) => {

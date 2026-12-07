@@ -26,6 +26,7 @@ describe('Adaptive Profile Checkpoint & Weekly Recalibration UI Integration', ()
     useAppStore.setState({
       ...base,
       hydrated: true,
+      onboardingCompleted: true,
       toast: null,
     });
   });

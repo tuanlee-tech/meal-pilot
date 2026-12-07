@@ -11,14 +11,18 @@ import {
 } from '../../components/ui';
 import { MEAL_IMAGE_CONSTANTS } from '../../config/constants';
 import { isLocalMealMediaRef, resolveMealImageAttrs } from '../../core/meal-image';
+import defaultFoodDb from '../../data/food-database.json';
 import { useAppStore } from '../../store/useAppStore';
-import type { PlannedMeal } from '../../types/domain';
+import type { FoodItem, PlannedMeal } from '../../types/domain';
 import { SLOT_META } from './constants';
 import {
-  DEFAULT_FOOD_ID_SET,
   DEFAULT_MEAL_IMAGE_BY_ID,
   useResolvedMealImage,
 } from './useResolvedMealImage';
+
+const DEFAULT_FOOD_ID_SET: ReadonlySet<string> = new Set(
+  (defaultFoodDb as FoodItem[]).map((f) => f.id),
+);
 
 interface MealImageModalProps {
   meal: PlannedMeal | null;

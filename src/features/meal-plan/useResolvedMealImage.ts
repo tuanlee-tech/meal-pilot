@@ -9,8 +9,6 @@ export const DEFAULT_MEAL_IMAGE_BY_ID: ReadonlyMap<string, string> = new Map(
   DEFAULT_FOODS.filter((f) => Boolean(f.imageUrl)).map((f) => [f.id, f.imageUrl as string]),
 );
 
-export const DEFAULT_FOOD_ID_SET: ReadonlySet<string> = new Set(DEFAULT_FOODS.map((f) => f.id));
-
 type MediaStorageModule = typeof import('../../storage/meal-media-storage');
 let loadedMediaMod: MediaStorageModule | null = null;
 let loadingMediaPromise: Promise<MediaStorageModule> | null = null;

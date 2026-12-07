@@ -27,6 +27,7 @@ describe('CRUD Bữa đã lên trên Lịch ngày & Đổi buổi xuyên ngày (
         proExpiresAt: null,
       },
       toast: null,
+      onboardingCompleted: true,
     });
   });
 

@@ -263,4 +263,22 @@ describe('app-storage (Zod Schema Versioning)', () => {
     expect(loaded.deletedDefaultFoodIds).toEqual(['food_sn_sua_chua_chuoi']);
     expect(loaded.purchasedGroceryAmounts).toEqual({ 'ing_chicken_breast__split_2__b1': 300 });
   });
+
+  it('tương thích ngược dữ liệu cũ thiếu onboardingCompleted: người dùng mới là false, người dùng cũ có dữ liệu tự động thành true và giữ nguyên SCHEMA_VERSION', () => {
+    const fresh = createDefaultAppState();
+    expect(fresh.onboardingCompleted).toBe(false);
+    expect(fresh.baselineCheckpoint).toBeNull();
+
+    const adapter = createMemoryAdapter();
+    const legacyExistingUser = {
+      ...fresh,
+      profile: { ...fresh.profile, weightKg: 74.2 },
+    } as Record<string, unknown>;
+    delete legacyExistingUser.onboardingCompleted;
+    adapter.setItem(STORAGE_KEYS.APP_STATE_V1, JSON.stringify(legacyExistingUser));
+
+    const loaded = loadAppState(adapter);
+    expect(loaded.schemaVersion).toBe(STORAGE_KEYS.SCHEMA_VERSION);
+    expect(loaded.onboardingCompleted).toBe(true);
+  });
 });

@@ -4,13 +4,13 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Model tier:** Mạnh — chạm vòng đời khởi động ứng dụng, tương thích ngược dữ liệu cũ và điều hướng Framework7 iOS.
 
-- [ ] Chỉ hiển thị **Luồng khởi tạo ban đầu** khi người dùng chưa có **Mốc khởi điểm** và chưa hoàn tất onboarding; người dùng cũ đã có dữ liệu bỏ qua tự động.
-- [ ] Bước 1 có lựa chọn **Chế độ Khách** (dùng ngay) và lối vào đăng nhập sẵn sàng nối với ticket Auth.
-- [ ] Bước 2 nhập **Hồ sơ cơ thể** với xem trước **Kế hoạch dinh dưỡng** theo thời gian thực và chốt **Mốc khởi điểm** bất biến.
-- [ ] Bước 3 chọn **Cấu trúc bữa ăn** (2/3/4 bữa) và **Phong cách nấu**, sinh **Thực đơn tuần** đầu tiên và chuyển mượt vào tab Hôm nay.
-- [ ] Tương thích ngược dữ liệu cũ & **Bản sao lưu** JSON (`.optional().default(...)` trước `.transform(...)`, không tăng `SCHEMA_VERSION`).
-- [ ] Viết test trước (TDD red-green), `npm run verify` xanh 100%, kiểm tra mobile `390px` không tràn ngang.
+- [x] Chỉ hiển thị **Luồng khởi tạo ban đầu** khi người dùng chưa có **Mốc khởi điểm** và chưa hoàn tất onboarding; người dùng cũ đã có dữ liệu bỏ qua tự động.
+- [x] Bước 1 có lựa chọn **Chế độ Khách** (dùng ngay) và lối vào đăng nhập sẵn sàng nối với ticket Auth.
+- [x] Bước 2 nhập **Hồ sơ cơ thể** với xem trước **Kế hoạch dinh dưỡng** theo thời gian thực và chốt **Mốc khởi điểm** bất biến.
+- [x] Bước 3 chọn **Cấu trúc bữa ăn** (2/3/4 bữa) và **Phong cách nấu**, sinh **Thực đơn tuần** đầu tiên và chuyển mượt vào tab Hôm nay.
+- [x] Tương thích ngược dữ liệu cũ & **Bản sao lưu** JSON (`.optional().default(...)` trước `.transform(...)`, không tăng `SCHEMA_VERSION`).
+- [x] Viết test trước (TDD red-green), `npm run verify` xanh 100%, kiểm tra mobile `390px` không tràn ngang.

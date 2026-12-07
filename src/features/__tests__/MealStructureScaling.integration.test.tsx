@@ -25,6 +25,7 @@ describe('Cấu trúc bữa ăn 2/3/4 & Co giãn có chọn lọc trên tab Th�
         proExpiresAt: null,
       },
       toast: null,
+      onboardingCompleted: true,
     });
   });
 

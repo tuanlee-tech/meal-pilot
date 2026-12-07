@@ -23,6 +23,7 @@ describe('Wave 4a & 4b Integration — Kho món từ Thực đơn & Truy vết c
     useAppStore.setState({
       ...fresh,
       hydrated: true,
+      onboardingCompleted: true,
       earlyBirdFreeMode: false,
       wallet: {
         ...fresh.wallet,

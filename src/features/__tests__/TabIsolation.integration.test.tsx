@@ -21,6 +21,7 @@ describe('TabIsolation & Stagger De-Replay', () => {
 
   it('giữ Framework7 <Page> cho cả 4 tab, trì hoãn mount lần đầu, 0 DOM mutation ở tab ẩn khi state đổi, và cập nhật đúng khi quay lại tab', async () => {
     useAppStore.getState().resetAllData();
+    useAppStore.setState({ onboardingCompleted: true });
     flushPendingAppState();
 
     const { container } = render(<App />);
@@ -94,6 +95,7 @@ describe('TabIsolation & Stagger De-Replay', () => {
 
   it('không reset .fm-page-end về opacity: 0 để chạy lại stagger khi chuyển qua lại giữa các tab', async () => {
     useAppStore.getState().resetAllData();
+    useAppStore.setState({ onboardingCompleted: true });
     flushPendingAppState();
 
     const { container } = render(<App />);

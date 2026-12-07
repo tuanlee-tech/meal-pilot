@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { App as F7App, f7, View, Views } from 'framework7-react';
 import { MotionConfig } from 'motion/react';
 import { BottomDock, type TabKey } from './components/layout/BottomDock';
 import { FeatureErrorBoundary, FloatingToastHost } from './components/ui';
+import { shouldShowOnboarding } from './core/onboarding';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { GroceryPage } from './features/grocery/GroceryPage';
 import { MealPlanPage } from './features/meal-plan/MealPlanPage';
@@ -12,10 +13,13 @@ import { requestPersistentStorage } from './storage/app-storage';
 import { useAppStore } from './store/useAppStore';
 import type { MealSlotType } from './types/domain';
 
-export function App() {
+const LazyOnboardingFlow = lazy(() => import('./features/onboarding/OnboardingFlow'));
+
+export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
   const themeMode = useAppStore((s) => s.themeMode);
   const hydrated = useAppStore((s) => s.hydrated);
   const hydrate = useAppStore((s) => s.hydrate);
+  const showOnboarding = useAppStore((s) => shouldShowOnboarding(s));
   const isDark = themeMode === 'dark';
 
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
@@ -67,6 +71,19 @@ export function App() {
           <p className="fm-hydration-subtitle">Đang tải dữ liệu...</p>
         </div>
       </div>
+    );
+  }
+
+  if (showOnboarding) {
+    return (
+      <MotionConfig reducedMotion="user">
+        <F7App theme="ios" dark={isDark} name="MealPilot">
+          <Suspense fallback={null}>
+            <LazyOnboardingFlow onRequestAuth={onRequestAuth} />
+          </Suspense>
+          <FloatingToastHost />
+        </F7App>
+      </MotionConfig>
     );
   }
 

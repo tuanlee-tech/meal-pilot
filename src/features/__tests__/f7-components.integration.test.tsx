@@ -4,6 +4,7 @@ import { cleanup, render } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import '../../f7-init';
+import { useAppStore } from '../../store/useAppStore';
 import { App } from '../../App';
 import { f7 } from 'framework7-react';
 import { installF7JsdomStubs } from '../../test/installF7JsdomStubs';
@@ -18,6 +19,7 @@ describe('Framework7 lite module registry', () => {
   });
 
   it('đúng 9 thành phần thực dùng, module nặng không đăng ký', () => {
+    useAppStore.setState({ onboardingCompleted: true });
     render(<App />);
 
     expect(f7.sheet).toBeDefined();

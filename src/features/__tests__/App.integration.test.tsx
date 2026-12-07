@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import '../../f7-init';
+import { useAppStore } from '../../store/useAppStore';
 import { App } from '../../App';
 import { installF7JsdomStubs } from '../../test/installF7JsdomStubs';
 
@@ -17,6 +18,7 @@ describe('MealPilot 2026 Bento + Framework7 App Integration', () => {
   });
 
   it('render trọn vẹn 4 tab Bento iOS (Hôm nay, Thực đơn, Mua sắm, Tài khoản)', () => {
+    useAppStore.setState({ onboardingCompleted: true });
     const { container } = render(<App />);
 
     expect(screen.getByText(/3 Cột mốc cân nặng/i)).toBeInTheDocument();

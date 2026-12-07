@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import React from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import '../../f7-init';
+import { useAppStore } from '../../store/useAppStore';
 import { App } from '../../App';
 import { installF7JsdomStubs } from '../../test/installF7JsdomStubs';
 
@@ -17,6 +18,7 @@ describe('Subpages điều hướng tải lười (React.lazy trên lite-bundle)
   });
 
   it('Dashboard->MetricsHistory, MealPlan->MealDetail, Wallet->SheetSync điều hướng và quay lại đúng trang con', async () => {
+    useAppStore.setState({ onboardingCompleted: true });
     const { container } = render(<App />);
 
     // Tab Dashboard (Hôm nay) -> nút Biểu đồ mở Lịch sử chỉ số tải lười

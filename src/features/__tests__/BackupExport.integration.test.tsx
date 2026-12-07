@@ -43,6 +43,7 @@ describe('Sao lưu & Khôi phục — Xuất Bản sao lưu JSON', () => {
     Object.defineProperty(navigator, 'canShare', { value: canShareMock, configurable: true });
     Object.defineProperty(navigator, 'share', { value: shareMock, configurable: true });
 
+    useAppStore.setState({ onboardingCompleted: true });
     const { container } = render(<App />);
     const exportBtn = await openBackupRestoreSubpage(container);
 
@@ -76,6 +77,7 @@ describe('Sao lưu & Khôi phục — Xuất Bản sao lưu JSON', () => {
 
     const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
+    useAppStore.setState({ onboardingCompleted: true });
     const { container } = render(<App />);
     const exportBtn = await openBackupRestoreSubpage(container);
 
@@ -103,6 +105,7 @@ describe('Sao lưu & Khôi phục — Xuất Bản sao lưu JSON', () => {
     Object.defineProperty(URL, 'revokeObjectURL', { value: revokeObjectUrlMock, configurable: true });
     const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
+    useAppStore.setState({ onboardingCompleted: true });
     const { container } = render(<App />);
     const exportBtn = await openBackupRestoreSubpage(container);
 
@@ -143,6 +146,7 @@ describe('Sao lưu & Khôi phục — Khôi phục từ Bản sao lưu JSON', ()
     vi.restoreAllMocks();
     window.localStorage?.clear?.();
     useAppStore.getState().resetAllData();
+    useAppStore.setState({ onboardingCompleted: true });
     useAppStore.getState().clearToast();
   });
 
@@ -155,6 +159,7 @@ describe('Sao lưu & Khôi phục — Khôi phục từ Bản sao lưu JSON', ()
     };
     const payload = createBackupPayload(restoredState, '2026-12-06T09:00:00.000Z');
 
+    useAppStore.setState({ onboardingCompleted: true });
     const { container } = render(<App />);
     await openBackupRestoreSubpage(container);
 
@@ -182,6 +187,7 @@ describe('Sao lưu & Khôi phục — Khôi phục từ Bản sao lưu JSON', ()
     };
     const payload = createBackupPayload(targetState, '2026-12-06T10:00:00.000Z');
 
+    useAppStore.setState({ onboardingCompleted: true });
     const { container } = render(<App />);
     await openBackupRestoreSubpage(container);
 
@@ -210,6 +216,7 @@ describe('Sao lưu & Khôi phục — Khôi phục từ Bản sao lưu JSON', ()
   it('báo lỗi cụ thể và giữ nguyên dữ liệu khi chọn JSON hỏng, sai app hoặc phiên bản mới hơn', async () => {
     useAppStore.getState().setGasUrl('https://script.google.com/macros/s/safe-url/exec');
 
+    useAppStore.setState({ onboardingCompleted: true });
     const { container } = render(<App />);
     await openBackupRestoreSubpage(container);
 

@@ -54,6 +54,7 @@ describe('MealImageOptimization (above-the-fold vs lazy list vs modal 640w)', ()
 
   it('xuất đúng srcset, sizes, width/height, decoding và loading/fetchpriority cho từng ngữ cảnh ảnh', async () => {
     useAppStore.getState().resetAllData();
+    useAppStore.setState({ onboardingCompleted: true });
     const { container } = render(<App />);
 
     // 1. Ảnh "Bữa tiếp theo" above-the-fold trên tab Hôm nay (68x68, eager, fetchpriority="high")

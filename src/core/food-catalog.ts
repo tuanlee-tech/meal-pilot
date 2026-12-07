@@ -239,57 +239,20 @@ export function syncFoodImageToWeeklyPlan(
   return changedAnyDay ? nextDays : [...days];
 }
 
+function canonicalJson(val: unknown): string {
+  if (val === null || typeof val !== 'object') return JSON.stringify(val);
+  if (Array.isArray(val)) return `[${val.map(canonicalJson).join(',')}]`;
+  const entries = Object.entries(val as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
+}
+
 /**
  * Kiểm tra bản ghi đè có giống hệt món mặc định gốc hay không (dùng để dọn `defaultFoodOverrides` khi khôi phục ảnh).
  */
 export function isFoodEqualToDefault(candidate: FoodItem, baseFood: FoodItem): boolean {
-  if (
-    candidate.id !== baseFood.id ||
-    candidate.name !== baseFood.name ||
-    candidate.isDryForLunch !== baseFood.isDryForLunch ||
-    candidate.baseCalories !== baseFood.baseCalories ||
-    candidate.baseProtein !== baseFood.baseProtein ||
-    candidate.baseCarbs !== baseFood.baseCarbs ||
-    candidate.baseFat !== baseFood.baseFat ||
-    candidate.prepNote !== baseFood.prepNote ||
-    (candidate.imageUrl ?? undefined) !== (baseFood.imageUrl ?? undefined) ||
-    (candidate.videoUrl ?? undefined) !== (baseFood.videoUrl ?? undefined)
-  ) {
-    return false;
-  }
-  if (
-    candidate.mealTypes.length !== baseFood.mealTypes.length ||
-    candidate.mealTypes.some((slot, idx) => slot !== baseFood.mealTypes[idx])
-  ) {
-    return false;
-  }
-  if (
-    candidate.cookingStyles.length !== baseFood.cookingStyles.length ||
-    candidate.cookingStyles.some((style, idx) => style !== baseFood.cookingStyles[idx])
-  ) {
-    return false;
-  }
-  if (candidate.ingredients.length !== baseFood.ingredients.length) {
-    return false;
-  }
-  return candidate.ingredients.every((ing, idx) => {
-    const baseIng = baseFood.ingredients[idx];
-    return (
-      ing.ingredientId === baseIng.ingredientId &&
-      ing.name === baseIng.name &&
-      ing.baseAmount === baseIng.baseAmount &&
-      ing.unit === baseIng.unit &&
-      ing.unitCategory === baseIng.unitCategory &&
-      ing.groceryCategory === baseIng.groceryCategory &&
-      ing.pricePerUnitVnd === baseIng.pricePerUnitVnd &&
-      (ing.portionNote ?? undefined) === (baseIng.portionNote ?? undefined) &&
-      ing.calories === baseIng.calories &&
-      ing.proteinGrams === baseIng.proteinGrams &&
-      ing.carbsGrams === baseIng.carbsGrams &&
-      ing.fatGrams === baseIng.fatGrams &&
-      ing.scalable === baseIng.scalable
-    );
-  });
+  return canonicalJson(candidate) === canonicalJson(baseFood);
 }
 
 /**

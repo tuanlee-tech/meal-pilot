@@ -1,6 +1,8 @@
 import { clear as idbClear, createStore, del as idbDel, get as idbGet, set as idbSet } from 'idb-keyval';
 import { MEAL_IMAGE_CONSTANTS } from '../config/constants';
+import { isFoodEqualToDefault, syncFoodImageToWeeklyPlan } from '../core/food-catalog';
 import { buildLocalMealMediaKey, isLocalMealMediaRef } from '../core/meal-image';
+import type { DayMealPlan, DefaultFoodOverrides, FoodItem } from '../types/domain';
 
 export interface MealMediaIdbDriver {
   get: (key: string) => Promise<unknown>;
@@ -282,4 +284,109 @@ export function subscribeLocalMealMedia(listener: () => void): () => void {
 
 export function getLocalMealMediaVersion(): number {
   return activeLocalMealMediaStore.getVersion();
+}
+
+export interface FoodImageMutationContext {
+  customFoods: FoodItem[];
+  defaultFoodOverrides: DefaultFoodOverrides;
+  days: DayMealPlan[];
+}
+
+export async function applyFoodCustomImageMutation(params: {
+  foodId: string;
+  blob: Blob;
+  defaultFoods: readonly FoodItem[];
+  getState: () => FoodImageMutationContext;
+  commit: (patch: Partial<FoodImageMutationContext>) => void;
+  showToast?: (text: string, tone?: 'success' | 'info' | 'error') => void;
+  silent?: boolean;
+}): Promise<void> {
+  const initialState = params.getState();
+  const existsInCustom = initialState.customFoods.some((f) => f.id === params.foodId);
+  const existsInDefault = params.defaultFoods.some((f) => f.id === params.foodId);
+  if (!existsInCustom && !existsInDefault) {
+    return;
+  }
+
+  const mediaRef = await saveLocalMealImage(params.foodId, params.blob);
+  const state = params.getState();
+  const customIndex = state.customFoods.findIndex((f) => f.id === params.foodId);
+
+  if (customIndex !== -1) {
+    const nextCustomFoods = state.customFoods.map((f) =>
+      f.id === params.foodId ? { ...f, imageUrl: mediaRef } : f,
+    );
+    const nextDays = syncFoodImageToWeeklyPlan(state.days, params.foodId, mediaRef);
+    params.commit({ customFoods: nextCustomFoods, days: nextDays });
+    if (!params.silent) {
+      params.showToast?.(`Đã cập nhật ảnh cho "${state.customFoods[customIndex].name}"!`);
+    }
+    return;
+  }
+
+  const baseFood = params.defaultFoods.find((f) => f.id === params.foodId);
+  if (!baseFood) return;
+  const existing = state.defaultFoodOverrides[params.foodId] ?? baseFood;
+  const updatedOverride: FoodItem = { ...existing, imageUrl: mediaRef };
+  const nextOverrides = {
+    ...state.defaultFoodOverrides,
+    [params.foodId]: updatedOverride,
+  };
+  const nextDays = syncFoodImageToWeeklyPlan(state.days, params.foodId, mediaRef);
+  params.commit({ defaultFoodOverrides: nextOverrides, days: nextDays });
+  if (!params.silent) {
+    params.showToast?.(`Đã cập nhật ảnh cho "${updatedOverride.name}"!`);
+  }
+}
+
+export async function applyFoodResetImageMutation(params: {
+  foodId: string;
+  defaultFoods: readonly FoodItem[];
+  getState: () => FoodImageMutationContext;
+  commit: (patch: Partial<FoodImageMutationContext>) => void;
+  showToast?: (text: string, tone?: 'success' | 'info' | 'error') => void;
+  silent?: boolean;
+}): Promise<void> {
+  await deleteLocalMealImage(params.foodId);
+  const state = params.getState();
+  const customIndex = state.customFoods.findIndex((f) => f.id === params.foodId);
+
+  if (customIndex !== -1) {
+    const nextCustomFoods = state.customFoods.map((f) => {
+      if (f.id !== params.foodId) return f;
+      const copy = { ...f };
+      delete copy.imageUrl;
+      return copy;
+    });
+    const nextDays = syncFoodImageToWeeklyPlan(state.days, params.foodId, undefined);
+    params.commit({ customFoods: nextCustomFoods, days: nextDays });
+    if (!params.silent) {
+      params.showToast?.('Đã xóa ảnh món ăn', 'info');
+    }
+    return;
+  }
+
+  const baseFood = params.defaultFoods.find((f) => f.id === params.foodId);
+  if (!baseFood) return;
+  const nextOverrides = { ...state.defaultFoodOverrides };
+  const existingOverride = nextOverrides[params.foodId];
+  if (existingOverride) {
+    const candidate: FoodItem = {
+      ...existingOverride,
+      ...(baseFood.imageUrl ? { imageUrl: baseFood.imageUrl } : {}),
+    };
+    if (!baseFood.imageUrl) {
+      delete candidate.imageUrl;
+    }
+    if (isFoodEqualToDefault(candidate, baseFood)) {
+      delete nextOverrides[params.foodId];
+    } else {
+      nextOverrides[params.foodId] = candidate;
+    }
+  }
+  const nextDays = syncFoodImageToWeeklyPlan(state.days, params.foodId, baseFood.imageUrl);
+  params.commit({ defaultFoodOverrides: nextOverrides, days: nextDays });
+  if (!params.silent) {
+    params.showToast?.(`Đã khôi phục ảnh mặc định cho "${baseFood.name}"!`);
+  }
 }
