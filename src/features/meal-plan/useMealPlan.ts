@@ -14,11 +14,13 @@ function normalizeSearchText(value: string): string {
 export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
   const days = useActiveAppStore((s) => s.days, isActive);
   const activeDayIndex = useActiveAppStore((s) => s.activeDayIndex, isActive);
+  const mealStructure = useActiveAppStore((s) => s.mealStructure, isActive);
   const cookingStyle = useActiveAppStore((s) => s.cookingStyle, isActive);
   const excludedFoodIds = useActiveAppStore((s) => s.excludedFoodIds, isActive);
   const emptyPoolMissingMeal = useActiveAppStore((s) => s.emptyPoolMissingMeal, isActive);
 
   const setActiveDayIndex = useActiveAppStore((s) => s.setActiveDayIndex, isActive);
+  const setMealStructure = useActiveAppStore((s) => s.setMealStructure, isActive);
   const setCookingStyle = useActiveAppStore((s) => s.setCookingStyle, isActive);
   const regenerateMealPlan = useActiveAppStore((s) => s.regenerateMealPlan, isActive);
   const rerollMeal = useActiveAppStore((s) => s.rerollMeal, isActive);
@@ -72,6 +74,7 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
     searchQuery,
     setSearchQuery,
     dayTotals,
+    mealStructure,
     cookingStyle,
     excludedCount: excludedFoodIds.length,
     emptyPoolMissingMeal,
@@ -80,6 +83,7 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
     draggedIndex,
     setDraggedIndex,
     setActiveDayIndex,
+    setMealStructure,
     setCookingStyle,
     regenerateMealPlan,
     rerollMeal,

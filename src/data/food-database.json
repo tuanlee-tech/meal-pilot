@@ -1318,7 +1318,11 @@
         "unit": "g",
         "unitCategory": "other",
         "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 35
+        "pricePerUnitVnd": 35,
+        "calories": 130,
+        "proteinGrams": 5.5,
+        "carbsGrams": 30.2,
+        "fatGrams": 0.3
       },
       {
         "ingredientId": "ing_yogurt",
@@ -1327,7 +1331,11 @@
         "unit": "g",
         "unitCategory": "other",
         "groceryCategory": "eggs_dairy_tofu",
-        "pricePerUnitVnd": 80
+        "pricePerUnitVnd": 80,
+        "calories": 62,
+        "proteinGrams": 3.5,
+        "carbsGrams": 4.8,
+        "fatGrams": 2.8
       },
       {
         "ingredientId": "ing_pumpkin_seed",
@@ -1336,7 +1344,11 @@
         "unit": "g",
         "unitCategory": "other",
         "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 300
+        "pricePerUnitVnd": 300,
+        "calories": 58,
+        "proteinGrams": 3.0,
+        "carbsGrams": 1.0,
+        "fatGrams": 2.9
       }
     ]
   },
@@ -1365,7 +1377,11 @@
         "unit": "g",
         "unitCategory": "other",
         "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 25
+        "pricePerUnitVnd": 25,
+        "calories": 110,
+        "proteinGrams": 2.0,
+        "carbsGrams": 28.5,
+        "fatGrams": 1.1
       },
       {
         "ingredientId": "ing_egg",
@@ -1374,7 +1390,11 @@
         "unit": "piece",
         "unitCategory": "egg",
         "groceryCategory": "eggs_dairy_tofu",
-        "pricePerUnitVnd": 3500
+        "pricePerUnitVnd": 3500,
+        "calories": 72,
+        "proteinGrams": 6.0,
+        "carbsGrams": 0.5,
+        "fatGrams": 5.0
       },
       {
         "ingredientId": "ing_pumpkin_seed",
@@ -1383,7 +1403,11 @@
         "unit": "g",
         "unitCategory": "other",
         "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 300
+        "pricePerUnitVnd": 300,
+        "calories": 58,
+        "proteinGrams": 3.0,
+        "carbsGrams": 1.0,
+        "fatGrams": 2.9
       }
     ]
   },
@@ -1412,7 +1436,11 @@
         "unit": "g",
         "unitCategory": "other",
         "groceryCategory": "eggs_dairy_tofu",
-        "pricePerUnitVnd": 80
+        "pricePerUnitVnd": 80,
+        "calories": 92,
+        "proteinGrams": 5.0,
+        "carbsGrams": 7.0,
+        "fatGrams": 4.2
       },
       {
         "ingredientId": "ing_corn",
@@ -1421,7 +1449,11 @@
         "unit": "g",
         "unitCategory": "other",
         "groceryCategory": "carbs_snacks",
-        "pricePerUnitVnd": 40
+        "pricePerUnitVnd": 40,
+        "calories": 138,
+        "proteinGrams": 5.0,
+        "carbsGrams": 25.0,
+        "fatGrams": 2.8
       }
     ]
   },

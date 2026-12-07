@@ -188,4 +188,16 @@ describe('app-storage (Zod Schema Versioning)', () => {
     expect(loaded.baselineCheckpoint).toEqual(state.baselineCheckpoint);
     expect(loaded.metabolicAdjustment).toEqual(state.metabolicAdjustment);
   });
+
+  it('tương thích ngược dữ liệu cũ thiếu mealStructure (mặc định 4) và không tăng SCHEMA_VERSION', () => {
+    const adapter = createMemoryAdapter();
+    const state = createDefaultAppState();
+    const legacyRaw = { ...state } as Record<string, unknown>;
+    delete legacyRaw.mealStructure;
+    adapter.setItem(STORAGE_KEYS.APP_STATE_V1, JSON.stringify(legacyRaw));
+
+    const loaded = loadAppState(adapter);
+    expect(loaded.schemaVersion).toBe(STORAGE_KEYS.SCHEMA_VERSION);
+    expect(loaded.mealStructure).toBe(4);
+  });
 });

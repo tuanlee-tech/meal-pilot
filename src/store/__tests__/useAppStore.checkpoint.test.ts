@@ -137,7 +137,9 @@ describe('useAppStore baselineCheckpoint & weekly metabolic recalibration', () =
       expect(successCheck.result.stepCalories).toBeLessThanOrEqual(-100);
       expect(successCheck.result.stepCalories).toBeGreaterThanOrEqual(-300);
       expect(useAppStore.getState().metabolicAdjustment.lastRecalibratedAt).toBe('2026-12-08');
-      expect(useAppStore.getState().days).toEqual(daysBefore);
+      expect(useAppStore.getState().days.map((d) => d.meals.map((m) => m.foodId))).toEqual(
+        daysBefore.map((d) => d.meals.map((m) => m.foodId)),
+      );
     }
 
     // Bấm lại ngay sau đó phải bị khóa chờ chu kỳ 7 ngày mới

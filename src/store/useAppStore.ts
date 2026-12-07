@@ -3,7 +3,14 @@ import { create } from 'zustand';
 import { ERROR_CODES, NUTRITION_CONSTANTS } from '../config/constants';
 import { calculateNutritionPlan } from '../core/calculator';
 import { mergeFoodPool, validateCustomFoodInput, type CustomFoodDraft } from '../core/custom-food';
-import { generateWeeklyPlan, rerollSingleMeal, swapMealSlots } from '../core/meal-matcher';
+import {
+  applyMealStructureToWeeklyPlan,
+  generateWeeklyPlan,
+  rebalanceDayMeals,
+  rerollSingleMeal,
+  rescaleWeeklyPlan,
+  swapMealSlots,
+} from '../core/meal-matcher';
 import { checkProAccess, redeemProUnlock, rewardAdWatch, rewardReferral } from '../core/quota-engine';
 import {
   computeMetabolicRecalibration,
@@ -33,6 +40,7 @@ import type {
   FoodItem,
   GroceryCategory,
   GroceryMode,
+  MealStructure,
   RecalibrationComputationResult,
   RecalibrationEligibility,
 } from '../types/domain';
@@ -66,6 +74,7 @@ interface AppStore extends PersistedAppState {
   addBodyMetric: (entry: Omit<BodyMetricEntry, 'id'>) => void;
   deleteBodyMetric: (id: number) => void;
   setActiveDayIndex: (dayIndex: number) => void;
+  setMealStructure: (structure: MealStructure) => void;
   setCookingStyle: (style: CookingStyleFilter) => void;
   regenerateMealPlan: () => void;
   rerollMeal: (dayIndex: number, mealIndex: number) => void;
@@ -105,6 +114,7 @@ export function extractPersistedState(state: AppStore): PersistedAppState {
     cookingStyle: state.cookingStyle,
     excludedFoodIds: state.excludedFoodIds,
     customFoods: state.customFoods,
+    mealStructure: state.mealStructure,
     days: state.days,
     activeDayIndex: state.activeDayIndex,
     emptyPoolMissingMeal: state.emptyPoolMissingMeal,
@@ -208,6 +218,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (nextDays.length === 0) {
       const result = generateWeeklyPlan({
         targetCalories: plan.targetCalories,
+        mealStructure: state.mealStructure,
         cookingStyle: state.cookingStyle,
         excludedFoodIds: state.excludedFoodIds,
         foodDatabase: getMergedFoodPool(state.customFoods),
@@ -218,6 +229,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
       } else {
         nextMissingMeal = result.missingMealType;
       }
+    } else {
+      nextDays = rescaleWeeklyPlan(nextDays, {
+        targetCalories: plan.targetCalories,
+        mealStructure: state.mealStructure,
+        foodDatabase: getMergedFoodPool(state.customFoods),
+      });
     }
 
     const nextMetrics =
@@ -265,8 +282,15 @@ export const useAppStore = create<AppStore>((set, get) => ({
       currentDate,
     });
 
+    const nextDays = rescaleWeeklyPlan(state.days, {
+      targetCalories: result.nextPlan.targetCalories,
+      mealStructure: state.mealStructure,
+      foodDatabase: getMergedFoodPool(state.customFoods),
+    });
+
     persistAndSet(set, get, {
       metabolicAdjustment: result.nextAdjustment,
+      days: nextDays,
     });
 
     const deltaLabel = formatCalorieDelta(result.stepCalories);
@@ -321,11 +345,37 @@ export const useAppStore = create<AppStore>((set, get) => ({
     persistAndSet(set, get, { activeDayIndex: Math.min(6, Math.max(0, dayIndex)) });
   },
 
+  setMealStructure: (structure) => {
+    const state = get();
+    if (state.mealStructure === structure) return;
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
+    const result = applyMealStructureToWeeklyPlan(state.days, structure, {
+      targetCalories: plan.targetCalories,
+      cookingStyle: state.cookingStyle,
+      excludedFoodIds: state.excludedFoodIds,
+      foodDatabase: getMergedFoodPool(state.customFoods),
+    });
+    if (result.status === 'OK') {
+      persistAndSet(set, get, {
+        mealStructure: structure,
+        days: result.days,
+        emptyPoolMissingMeal: null,
+      });
+      get().showToast(`Đã chuyển sang cấu trúc ${structure} bữa/ngày!`);
+    } else {
+      persistAndSet(set, get, {
+        mealStructure: structure,
+        emptyPoolMissingMeal: result.missingMealType,
+      });
+    }
+  },
+
   setCookingStyle: (style) => {
     const state = get();
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
     const result = generateWeeklyPlan({
       targetCalories: plan.targetCalories,
+      mealStructure: state.mealStructure,
       cookingStyle: style,
       excludedFoodIds: state.excludedFoodIds,
       foodDatabase: getMergedFoodPool(state.customFoods),
@@ -349,6 +399,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
     const result = generateWeeklyPlan({
       targetCalories: plan.targetCalories,
+      mealStructure: state.mealStructure,
       cookingStyle: state.cookingStyle,
       excludedFoodIds: state.excludedFoodIds,
       foodDatabase: getMergedFoodPool(state.customFoods),
@@ -376,6 +427,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       idx === dayIndex
         ? rerollSingleMeal(d, mealIndex, {
             targetCalories: plan.targetCalories,
+            mealStructure: state.mealStructure,
             cookingStyle: state.cookingStyle,
             excludedFoodIds: state.excludedFoodIds,
             foodDatabase: getMergedFoodPool(state.customFoods),
@@ -388,8 +440,16 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   swapMealsInDay: (dayIndex, fromIndex, toIndex) => {
     const state = get();
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
+    const pool = getMergedFoodPool(state.customFoods);
     const nextDays = state.days.map((d, idx) =>
-      idx === dayIndex ? swapMealSlots(d, fromIndex, toIndex) : d,
+      idx === dayIndex
+        ? rebalanceDayMeals(swapMealSlots(d, fromIndex, toIndex), {
+            targetCalories: plan.targetCalories,
+            mealStructure: state.mealStructure,
+            foodDatabase: pool,
+          })
+        : d,
     );
     persistAndSet(set, get, { days: nextDays });
     get().showToast('Đã hoán đổi hai buổi ăn trong ngày!');

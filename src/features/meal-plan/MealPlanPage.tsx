@@ -32,8 +32,14 @@ import {
   widgetContainerVariants,
   widgetItemVariants,
 } from '../../config/motion';
-import type { PlannedMeal } from '../../types/domain';
-import { COOKING_FILTERS, compactFriendlyChip, SLOT_META } from './constants';
+import type { MealStructure, PlannedMeal } from '../../types/domain';
+import {
+  COOKING_FILTERS,
+  compactFriendlyChip,
+  MEAL_STRUCTURE_OPTIONS,
+  SLOT_META,
+  type MealStructureTabId,
+} from './constants';
 import { MealImageModal } from './MealImageModal';
 import { MealThumbnail } from './MealThumbnail';
 import { useMealPlan } from './useMealPlan';
@@ -55,12 +61,14 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
     searchQuery,
     setSearchQuery,
     dayTotals,
+    mealStructure,
     cookingStyle,
     excludedCount,
     emptyPoolMissingMeal,
     swapSourceIndex,
     setSwapSourceIndex,
     setActiveDayIndex,
+    setMealStructure,
     setCookingStyle,
     regenerateMealPlan,
     rerollMeal,
@@ -161,6 +169,26 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
           layoutGroupId="mealplan-style-tabs"
           ariaLabel="Bộ lọc phong cách nấu"
         />
+      </div>
+
+      <div className="fm-structure-strip">
+        <div className="fm-structure-info">
+          <div className="fm-structure-title">Số bữa ăn</div>
+          <div className="fm-structure-sub">
+            {MEAL_STRUCTURE_OPTIONS.find((opt) => opt.value === mealStructure)?.slotsSummary ??
+              'Sáng, Trưa, Xế, Tối'}
+          </div>
+        </div>
+        <div className="fm-structure-tabs">
+          <SegmentedTabs<MealStructureTabId>
+            options={MEAL_STRUCTURE_OPTIONS}
+            value={String(mealStructure) as MealStructureTabId}
+            onChange={(nextId) => setMealStructure(Number(nextId) as MealStructure)}
+            layoutGroupId="mealplan-structure-tabs"
+            compact
+            ariaLabel="Cấu trúc bữa ăn trong ngày"
+          />
+        </div>
       </div>
 
       <AnimatePresence initial={false}>

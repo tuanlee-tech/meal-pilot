@@ -57,6 +57,67 @@ export const UNIT_CONSTANTS = {
   MACRO_DECIMAL_FACTOR: 10,
 } as const;
 
+export const MEAL_STRUCTURE_CONSTANTS = {
+  DEFAULT_STRUCTURE: 4 as const,
+  SLOTS_BY_STRUCTURE: {
+    2: ['lunch', 'dinner'] as const,
+    3: ['breakfast', 'lunch', 'dinner'] as const,
+    4: ['breakfast', 'lunch', 'snack', 'dinner'] as const,
+  },
+  BUDGET_RATIOS_BY_STRUCTURE: {
+    2: { lunch: 0.52, dinner: 0.48 },
+    3: { breakfast: 0.28, lunch: 0.4, dinner: 0.32 },
+    4: { breakfast: 0.25, lunch: 0.35, snack: 0.1, dinner: 0.3 },
+  } as Record<2 | 3 | 4, Partial<Record<'breakfast' | 'lunch' | 'snack' | 'dinner', number>>>,
+} as const;
+
+export const SELECTIVE_SCALING_CONSTANTS = {
+  GRAM_STEP: 10,
+  MIN_MEAT_RICE_GRAMS: 50,
+  MIN_FLEX_CARB_GRAMS: 20,
+  EGG_STEP_PIECE: 1,
+  MIN_EGG_PIECES: 1,
+  SCALABLE_INGREDIENT_IDS: [
+    'ing_potato',
+    'ing_sweet_potato',
+    'ing_banh_canh',
+    'ing_dry_noodle',
+    'ing_corn',
+    'ing_banana',
+  ] as const,
+  SCALABLE_NAME_KEYWORDS: [
+    'khoai tay',
+    'khoai lang',
+    'banh canh',
+    'mi kho',
+    'mi khong chien',
+    'mi tuoi',
+    'mi trung',
+    'vat mi',
+    'bap my',
+    'hat bap',
+    'chuoi',
+  ] as const,
+  FIXED_NAME_KEYWORDS: [
+    'bot bap',
+    'bot mi',
+    'bot chien',
+    'ngu coc',
+    'cornflakes',
+    'mandu',
+    'banh trang',
+    'dau hu',
+    'sua chua',
+    'sua tuoi',
+    'pho mai',
+    'bo lat',
+    'bo dau phong',
+    'hat bi',
+    'nhung ao',
+    'ao vo',
+  ] as const,
+} as const;
+
 export const QUOTA_CONSTANTS = {
   TRIAL_DAYS: 7,
   PRO_UNLOCK_COST_POINTS: 300,

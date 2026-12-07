@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { ERROR_CODES, NUTRITION_CONSTANTS } from '../../config/constants';
 import rawFoodDatabase from '../../data/food-database.json';
 import type { FoodItem } from '../../types/domain';
-import { buildGroceryList, generateWeeklyPlan, swapMealSlots } from '../meal-matcher';
+import {
+  applyMealStructureToWeeklyPlan,
+  buildGroceryList,
+  generateWeeklyPlan,
+  isScalableIngredient,
+  rebalanceDayMeals,
+  rescaleWeeklyPlan,
+  swapMealSlots,
+} from '../meal-matcher';
 
 const FOOD_DATABASE = rawFoodDatabase as FoodItem[];
 
@@ -186,42 +194,163 @@ describe('meal-matcher (TC-10 .. TC-13)', () => {
     }
   });
 
-  it('ADR 0005: giữ cố định 1 khẩu phần chuẩn và macro thập phân chính xác dù targetCalories là 1400 hay 2200', () => {
-    const sampleDish = FOOD_DATABASE.find((f) => f.id === 'food_bf_vien_uc_ga_khoai_tay')!;
-    expect(sampleDish).toBeDefined();
-
-    for (const targetCalories of [1400, 2200]) {
-      const plan = generateWeeklyPlan({
-        targetCalories,
-        cookingStyle: 'all',
-        excludedFoodIds: [],
-        foodDatabase: [
-          sampleDish,
-          FOOD_DATABASE.find((f) => f.id === 'food_ln_suon_cot_let')!,
-          FOOD_DATABASE.find((f) => f.id === 'food_sn_khoai_sua_chua')!,
-          FOOD_DATABASE.find((f) => f.id === 'food_dn_tom_tomyum')!,
-        ],
-        seed: 1,
-      });
-      expect(plan.status).toBe('OK');
-      if (plan.status !== 'OK') continue;
-
-      const breakfast = plan.days[0].meals[0];
-      expect(breakfast.calories).toBe(400);
-      expect(breakfast.proteinGrams).toBe(39.0);
-      expect(breakfast.carbsGrams).toBe(47.2);
-      expect(breakfast.fatGrams).toBe(4.9);
-      breakfast.ingredients.forEach((ing, idx) => {
-        expect(ing.scaledAmount).toBe(sampleDish.ingredients[idx].baseAmount);
-        expect(ing.portionNote).toBe(sampleDish.ingredients[idx].portionNote);
-        expect(ing.calories).toBe(sampleDish.ingredients[idx].calories);
-      });
-
-      const dinner = plan.days[0].meals[3];
-      expect(dinner.calories).toBe(336);
-      expect(dinner.proteinGrams).toBe(41.0);
-      expect(dinner.carbsGrams).toBe(16.3);
-      expect(dinner.fatGrams).toBe(12.2);
+  it('ADR 0006: Co giãn có chọn lọc không giới hạn trần cho thịt/cá, cơm, củ/sợi/chuối, trứng nguyên quả và cộng ngược macro từ nguyên liệu', () => {
+    for (const dish of FOOD_DATABASE) {
+      for (const ing of dish.ingredients) {
+        expect(ing.calories).toBeDefined();
+        expect(ing.proteinGrams).toBeDefined();
+        expect(ing.carbsGrams).toBeDefined();
+        expect(ing.fatGrams).toBeDefined();
+      }
     }
+
+    const manduDish = FOOD_DATABASE.find((f) => f.id === 'food_bf_mandu_kim_chi')!;
+    const potatoDish = FOOD_DATABASE.find((f) => f.id === 'food_bf_vien_uc_ga_khoai_tay')!;
+    const riceDish = FOOD_DATABASE.find((f) => f.id === 'food_ln_suon_cot_let')!;
+    const noodleEggDish = FOOD_DATABASE.find((f) => f.id === 'food_ln_mi_tron_tom_trung')!;
+    const snackBananaDish = FOOD_DATABASE.find((f) => f.id === 'food_sn_chuoi_trung_hat_bi')!;
+    const crispyChickenDish = FOOD_DATABASE.find((f) => f.id === 'food_dn_uc_ga_gion_sot_kem')!;
+
+    // Phân loại co giãn chọn lọc: giữ cố định đồ đóng gói, gia vị, rau, trứng nhúng áo
+    expect(manduDish.ingredients.some((i) => isScalableIngredient(i))).toBe(false);
+    expect(isScalableIngredient(potatoDish.ingredients.find((i) => i.ingredientId === 'ing_potato')!)).toBe(true);
+    expect(isScalableIngredient(potatoDish.ingredients.find((i) => i.ingredientId === 'ing_cornstarch')!)).toBe(false);
+    expect(isScalableIngredient(noodleEggDish.ingredients.find((i) => i.ingredientId === 'ing_dry_noodle')!)).toBe(true);
+    expect(isScalableIngredient(noodleEggDish.ingredients.find((i) => i.ingredientId === 'ing_egg')!)).toBe(true);
+    expect(isScalableIngredient(snackBananaDish.ingredients.find((i) => i.ingredientId === 'ing_banana')!)).toBe(true);
+    expect(isScalableIngredient(snackBananaDish.ingredients.find((i) => i.ingredientId === 'ing_pumpkin_seed')!)).toBe(false);
+    expect(isScalableIngredient(crispyChickenDish.ingredients.find((i) => i.ingredientId === 'ing_egg_wash')!)).toBe(false);
+    expect(isScalableIngredient(crispyChickenDish.ingredients.find((i) => i.ingredientId === 'ing_yogurt')!)).toBe(false);
+
+    // Không giới hạn trần ở 3200 kcal
+    const bulkPlan = generateWeeklyPlan({
+      targetCalories: 3200,
+      mealStructure: 4,
+      cookingStyle: 'all',
+      excludedFoodIds: [],
+      foodDatabase: [potatoDish, riceDish, snackBananaDish, crispyChickenDish],
+      seed: 1,
+    });
+    expect(bulkPlan.status).toBe('OK');
+    if (bulkPlan.status !== 'OK') return;
+
+    const day0 = bulkPlan.days[0];
+    const bulkDayCalories = day0.meals.reduce((sum, m) => sum + m.calories, 0);
+    expect(Math.abs(bulkDayCalories - 3200)).toBeLessThanOrEqual(15);
+
+    const bulkChicken = day0.meals[0].ingredients.find((i) => i.ingredientId === 'ing_chicken_breast')!;
+    expect(bulkChicken.scaledAmount).toBeGreaterThan(250);
+    expect(bulkChicken.scaledAmount % 10).toBe(0);
+
+    // Cộng ngược macro trực tiếp từ nguyên liệu sau điều chỉnh
+    for (const meal of day0.meals) {
+      const sumCal = meal.ingredients.reduce((s, i) => s + (i.calories ?? 0), 0);
+      expect(meal.calories).toBe(sumCal);
+    }
+  });
+
+  it('Cấu trúc 2 / 3 / 4 bữa phân bổ ngân sách chính xác, chừa riêng bữa trống và bảo toàn món + dấu tích khi chuyển đổi', () => {
+    const plan2 = generateWeeklyPlan({
+      targetCalories: 1800,
+      mealStructure: 2,
+      cookingStyle: 'all',
+      excludedFoodIds: [],
+      foodDatabase: FOOD_DATABASE,
+      seed: 10,
+    });
+    expect(plan2.status).toBe('OK');
+    if (plan2.status !== 'OK') return;
+    expect(plan2.days[0].meals.map((m) => m.slotType)).toEqual(['lunch', 'dinner']);
+    const dayCal2 = plan2.days[0].meals.reduce((s, m) => s + m.calories, 0);
+    expect(Math.abs(dayCal2 - 1800)).toBeLessThanOrEqual(15);
+
+    // Khi tăng 2 -> 3 -> 4 bữa: bảo toàn món cũ và dấu tích đã ăn
+    const daysWithEaten = plan2.days.map((d, idx) =>
+      idx === 0
+        ? {
+            ...d,
+            meals: d.meals.map((m, mIdx) => (mIdx === 0 ? { ...m, eaten: true } : m)),
+          }
+        : d,
+    );
+    const eatenLunchBefore = daysWithEaten[0].meals[0];
+
+    const plan3 = applyMealStructureToWeeklyPlan(daysWithEaten, 3, {
+      targetCalories: 1800,
+      cookingStyle: 'all',
+      excludedFoodIds: [],
+      foodDatabase: FOOD_DATABASE,
+      seed: 11,
+    });
+    expect(plan3.status).toBe('OK');
+    if (plan3.status !== 'OK') return;
+    expect(plan3.days[0].meals.map((m) => m.slotType)).toEqual(['breakfast', 'lunch', 'dinner']);
+    expect(plan3.days[0].meals[1]).toEqual(eatenLunchBefore);
+
+    const plan4 = applyMealStructureToWeeklyPlan(plan3.days, 4, {
+      targetCalories: 1800,
+      cookingStyle: 'all',
+      excludedFoodIds: [],
+      foodDatabase: FOOD_DATABASE,
+      seed: 12,
+    });
+    expect(plan4.status).toBe('OK');
+    if (plan4.status !== 'OK') return;
+    expect(plan4.days[0].meals.map((m) => m.slotType)).toEqual([
+      'breakfast',
+      'lunch',
+      'snack',
+      'dinner',
+    ]);
+    expect(plan4.days[0].meals[1]).toEqual(eatenLunchBefore);
+
+    // Chừa riêng ngân sách khi có bữa trống (isEmpty) và không dồn sang bữa khác
+    const dayWithEmptySnack = {
+      ...plan4.days[0],
+      meals: plan4.days[0].meals.map((m) =>
+        m.slotType === 'snack' ? { ...m, isEmpty: true, foodId: '', calories: 0 } : m,
+      ),
+    };
+    const rebalancedEmpty = rebalanceDayMeals(dayWithEmptySnack, {
+      targetCalories: 1800,
+      mealStructure: 4,
+      foodDatabase: FOOD_DATABASE,
+    });
+    const presentCal = rebalancedEmpty.meals
+      .filter((m) => !m.isEmpty)
+      .reduce((s, m) => s + m.calories, 0);
+    // Bữa xế chiếm 10% (180 kcal) nên các bữa còn lại chỉ quanh 1620 kcal
+    expect(Math.abs(presentCal - 1620)).toBeLessThanOrEqual(20);
+  });
+
+  it('rescaleWeeklyPlan chỉ co giãn các bữa chưa ăn khi targetCalories thay đổi', () => {
+    const base = generateWeeklyPlan({
+      targetCalories: 1600,
+      mealStructure: 3,
+      cookingStyle: 'all',
+      excludedFoodIds: [],
+      foodDatabase: FOOD_DATABASE,
+      seed: 5,
+    });
+    expect(base.status).toBe('OK');
+    if (base.status !== 'OK') return;
+
+    const eatenBreakfast = { ...base.days[0].meals[0], eaten: true };
+    const modifiedDays = [
+      {
+        ...base.days[0],
+        meals: [eatenBreakfast, ...base.days[0].meals.slice(1)],
+      },
+      ...base.days.slice(1),
+    ];
+
+    const rescaled = rescaleWeeklyPlan(modifiedDays, {
+      targetCalories: 2400,
+      mealStructure: 3,
+      foodDatabase: FOOD_DATABASE,
+    });
+    expect(rescaled[0].meals[0]).toEqual(eatenBreakfast);
+    expect(rescaled[0].meals[1].foodId).toBe(base.days[0].meals[1].foodId);
+    expect(rescaled[0].meals[1].calories).toBeGreaterThan(base.days[0].meals[1].calories);
   });
 });

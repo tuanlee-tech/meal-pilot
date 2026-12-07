@@ -1,12 +1,19 @@
-import { ERROR_CODES } from '../config/constants';
+import {
+  ERROR_CODES,
+  MEAL_STRUCTURE_CONSTANTS,
+  SELECTIVE_SCALING_CONSTANTS,
+  UNIT_CONSTANTS,
+} from '../config/constants';
 import defaultFoodDb from '../data/food-database.json';
 import type {
   BuildGroceryOptions,
   DayMealPlan,
+  FoodIngredient,
   FoodItem,
   GenerateWeeklyPlanOptions,
   GroceryItem,
   MealSlotType,
+  MealStructure,
   PlannedMeal,
   ScaledIngredient,
   WeeklyPlanResult,
@@ -14,7 +21,251 @@ import type {
 import { formatFriendlyUnit, formatIngredientAmount, roundMacroToTenth } from './unit-converter';
 
 const DAY_LABELS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ Nhật'] as const;
-const MEAL_SLOTS: readonly MealSlotType[] = ['breakfast', 'lunch', 'snack', 'dinner'];
+const SCALABLE_ID_SET = new Set<string>(SELECTIVE_SCALING_CONSTANTS.SCALABLE_INGREDIENT_IDS);
+
+function normalizeVietnameseToken(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'd')
+    .toLowerCase()
+    .trim();
+}
+
+export function isScalableIngredient(ing: FoodIngredient): boolean {
+  if (typeof ing.scalable === 'boolean') {
+    return ing.scalable;
+  }
+  if (typeof ing.calories !== 'number' || ing.calories <= 0) {
+    return false;
+  }
+  if (
+    ing.groceryCategory === 'sauces_spices' ||
+    ing.unitCategory === 'fat_oil' ||
+    ing.unitCategory === 'veggie'
+  ) {
+    return false;
+  }
+  if (
+    (ing.unitCategory === 'protein_meat' || ing.unitCategory === 'carb_rice') &&
+    ing.unit === 'g'
+  ) {
+    return true;
+  }
+  if (ing.unitCategory === 'egg' && ing.unit === 'piece') {
+    return true;
+  }
+  if (SCALABLE_ID_SET.has(ing.ingredientId)) {
+    return true;
+  }
+  if (ing.unit === 'g' && ing.groceryCategory === 'carbs_snacks') {
+    const normalized = normalizeVietnameseToken(ing.name);
+    if (SELECTIVE_SCALING_CONSTANTS.FIXED_NAME_KEYWORDS.some((kw) => normalized.includes(kw))) {
+      return false;
+    }
+    return SELECTIVE_SCALING_CONSTANTS.SCALABLE_NAME_KEYWORDS.some((kw) =>
+      normalized.includes(kw),
+    );
+  }
+  return false;
+}
+
+function getMinScalableAmount(ing: FoodIngredient): number {
+  if (ing.unit === 'piece') {
+    return SELECTIVE_SCALING_CONSTANTS.MIN_EGG_PIECES;
+  }
+  if (ing.unitCategory === 'protein_meat' || ing.unitCategory === 'carb_rice') {
+    return Math.min(ing.baseAmount, SELECTIVE_SCALING_CONSTANTS.MIN_MEAT_RICE_GRAMS);
+  }
+  return Math.min(ing.baseAmount, SELECTIVE_SCALING_CONSTANTS.MIN_FLEX_CARB_GRAMS);
+}
+
+function roundScalableAmount(raw: number, ing: FoodIngredient): number {
+  const minVal = getMinScalableAmount(ing);
+  if (ing.unit === 'piece') {
+    return Math.max(minVal, Math.round(raw));
+  }
+  const step = SELECTIVE_SCALING_CONSTANTS.GRAM_STEP;
+  return Math.max(minVal, Math.round(raw / step) * step);
+}
+
+function buildScaledIngredient(ing: FoodIngredient, scaledAmount: number): ScaledIngredient {
+  const isUnscaled = scaledAmount === ing.baseAmount;
+  const factor = ing.baseAmount > 0 ? scaledAmount / ing.baseAmount : 1;
+
+  const calories =
+    ing.calories !== undefined
+      ? isUnscaled
+        ? ing.calories
+        : Math.round(ing.calories * factor)
+      : undefined;
+  const proteinGrams =
+    ing.proteinGrams !== undefined
+      ? isUnscaled
+        ? ing.proteinGrams
+        : roundMacroToTenth(ing.proteinGrams * factor)
+      : undefined;
+  const carbsGrams =
+    ing.carbsGrams !== undefined
+      ? isUnscaled
+        ? ing.carbsGrams
+        : roundMacroToTenth(ing.carbsGrams * factor)
+      : undefined;
+  const fatGrams =
+    ing.fatGrams !== undefined
+      ? isUnscaled
+        ? ing.fatGrams
+        : roundMacroToTenth(ing.fatGrams * factor)
+      : undefined;
+
+  let friendlyDisplay: string;
+  if (isUnscaled && ing.portionNote) {
+    friendlyDisplay = `${ing.portionNote} (${formatIngredientAmount(scaledAmount, ing.unit)})`;
+  } else if (ing.unit === 'piece') {
+    friendlyDisplay =
+      ing.ingredientId === 'ing_quail_egg' || ing.name.toLowerCase().includes('cút')
+        ? `${scaledAmount} quả trứng cút`
+        : formatFriendlyUnit(scaledAmount, 'egg');
+  } else if (ing.unit === 'ml' && ing.unitCategory === 'other') {
+    friendlyDisplay = `${scaledAmount}ml`;
+  } else {
+    friendlyDisplay = formatFriendlyUnit(scaledAmount, ing.unitCategory);
+  }
+
+  const next: ScaledIngredient = {
+    ...ing,
+    scaledAmount,
+    friendlyDisplay,
+    ...(calories !== undefined ? { calories } : {}),
+    ...(proteinGrams !== undefined ? { proteinGrams } : {}),
+    ...(carbsGrams !== undefined ? { carbsGrams } : {}),
+    ...(fatGrams !== undefined ? { fatGrams } : {}),
+  };
+  if (!isUnscaled) {
+    delete next.portionNote;
+  }
+  return next;
+}
+
+function sumMealMacros(
+  food: FoodItem,
+  ingredients: ScaledIngredient[],
+): { calories: number; proteinGrams: number; carbsGrams: number; fatGrams: number } {
+  const hasIngredientMacros =
+    ingredients.length > 0 && ingredients.every((ing) => typeof ing.calories === 'number');
+  if (hasIngredientMacros) {
+    return {
+      calories: ingredients.reduce((sum, ing) => sum + (ing.calories ?? 0), 0),
+      proteinGrams: roundMacroToTenth(
+        ingredients.reduce((sum, ing) => sum + (ing.proteinGrams ?? 0), 0),
+      ),
+      carbsGrams: roundMacroToTenth(
+        ingredients.reduce((sum, ing) => sum + (ing.carbsGrams ?? 0), 0),
+      ),
+      fatGrams: roundMacroToTenth(
+        ingredients.reduce((sum, ing) => sum + (ing.fatGrams ?? 0), 0),
+      ),
+    };
+  }
+  return {
+    calories: Math.round(food.baseCalories),
+    proteinGrams: roundMacroToTenth(food.baseProtein),
+    carbsGrams: roundMacroToTenth(food.baseCarbs),
+    fatGrams: roundMacroToTenth(food.baseFat),
+  };
+}
+
+function buildMealFromAmounts(
+  food: FoodItem,
+  slotType: MealSlotType,
+  amounts: number[],
+  eaten = false,
+): PlannedMeal {
+  const ingredients = food.ingredients.map((ing, idx) =>
+    buildScaledIngredient(ing, amounts[idx] ?? ing.baseAmount),
+  );
+  const macros = sumMealMacros(food, ingredients);
+  return {
+    slotType,
+    foodId: food.id,
+    name: food.name,
+    isDryForLunch: food.isDryForLunch,
+    ...macros,
+    prepNote: food.prepNote,
+    ...(food.imageUrl ? { imageUrl: food.imageUrl } : {}),
+    ingredients,
+    eaten,
+  };
+}
+
+export function scaleFoodToSlotBudget(
+  food: FoodItem,
+  slotType: MealSlotType,
+  targetMealCalories: number,
+  eaten = false,
+): PlannedMeal {
+  const scalableFlags = food.ingredients.map((ing) => isScalableIngredient(ing));
+  if (!scalableFlags.some(Boolean)) {
+    return buildMealFromAmounts(
+      food,
+      slotType,
+      food.ingredients.map((i) => i.baseAmount),
+      eaten,
+    );
+  }
+
+  let fixedCalories = 0;
+  let baseScalableCalories = 0;
+  food.ingredients.forEach((ing, idx) => {
+    const cal = ing.calories ?? 0;
+    if (scalableFlags[idx]) {
+      baseScalableCalories += cal;
+    } else {
+      fixedCalories += cal;
+    }
+  });
+
+  const desiredScalable = Math.max(0, targetMealCalories - fixedCalories);
+  const ratio = baseScalableCalories > 0 ? desiredScalable / baseScalableCalories : 1;
+
+  const amounts = food.ingredients.map((ing, idx) =>
+    scalableFlags[idx] ? roundScalableAmount(ing.baseAmount * ratio, ing) : ing.baseAmount,
+  );
+
+  // Tinh chỉnh bước 10g trên nguyên liệu tinh bột/thịt có calo gốc lớn nhất để khớp mục tiêu sát nhất
+  const gramCandidateIndices = food.ingredients
+    .map((ing, idx) => ({ ing, idx }))
+    .filter(({ ing, idx }) => scalableFlags[idx] && ing.unit === 'g')
+    .sort((a, b) => (b.ing.calories ?? 0) - (a.ing.calories ?? 0))
+    .map((x) => x.idx);
+
+  if (gramCandidateIndices.length > 0) {
+    const primaryIdx = gramCandidateIndices[0];
+    const primaryIng = food.ingredients[primaryIdx];
+    const minVal = getMinScalableAmount(primaryIng);
+    let currentMeal = buildMealFromAmounts(food, slotType, amounts, eaten);
+    for (let iter = 0; iter < 15; iter += 1) {
+      const diff = targetMealCalories - currentMeal.calories;
+      if (Math.abs(diff) <= 5) break;
+      const step = diff > 0 ? SELECTIVE_SCALING_CONSTANTS.GRAM_STEP : -SELECTIVE_SCALING_CONSTANTS.GRAM_STEP;
+      const candidateAmount = amounts[primaryIdx] + step;
+      if (candidateAmount < minVal) break;
+      const nextAmounts = [...amounts];
+      nextAmounts[primaryIdx] = candidateAmount;
+      const nextMeal = buildMealFromAmounts(food, slotType, nextAmounts, eaten);
+      if (Math.abs(targetMealCalories - nextMeal.calories) < Math.abs(diff)) {
+        amounts[primaryIdx] = candidateAmount;
+        currentMeal = nextMeal;
+      } else {
+        break;
+      }
+    }
+    return currentMeal;
+  }
+
+  return buildMealFromAmounts(food, slotType, amounts, eaten);
+}
 
 function createRng(seed?: number): () => number {
   if (seed === undefined) {
@@ -26,38 +277,6 @@ function createRng(seed?: number): () => number {
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function buildPlannedMeal(food: FoodItem, slotType: MealSlotType): PlannedMeal {
-  const ingredients: ScaledIngredient[] = food.ingredients.map((ing) => {
-    const scaledAmount = ing.baseAmount;
-    const friendlyDisplay = ing.portionNote
-      ? `${ing.portionNote} (${formatIngredientAmount(scaledAmount, ing.unit)})`
-      : ing.unit === 'ml' && ing.unitCategory === 'other'
-        ? `${scaledAmount}ml`
-        : formatFriendlyUnit(scaledAmount, ing.unitCategory);
-
-    return {
-      ...ing,
-      scaledAmount,
-      friendlyDisplay,
-    };
-  });
-
-  return {
-    slotType,
-    foodId: food.id,
-    name: food.name,
-    isDryForLunch: food.isDryForLunch,
-    calories: Math.round(food.baseCalories),
-    proteinGrams: roundMacroToTenth(food.baseProtein),
-    carbsGrams: roundMacroToTenth(food.baseCarbs),
-    fatGrams: roundMacroToTenth(food.baseFat),
-    prepNote: food.prepNote,
-    ...(food.imageUrl ? { imageUrl: food.imageUrl } : {}),
-    ingredients,
-    eaten: false,
   };
 }
 
@@ -83,19 +302,157 @@ function filterPoolForSlot(
   return matching;
 }
 
+function getSlotsForStructure(structure: MealStructure = MEAL_STRUCTURE_CONSTANTS.DEFAULT_STRUCTURE): readonly MealSlotType[] {
+  return MEAL_STRUCTURE_CONSTANTS.SLOTS_BY_STRUCTURE[structure];
+}
+
+function getSlotRatio(structure: MealStructure, slotType: MealSlotType): number {
+  return MEAL_STRUCTURE_CONSTANTS.BUDGET_RATIOS_BY_STRUCTURE[structure][slotType] ?? 0;
+}
+
+function resolveFoodForMeal(
+  meal: PlannedMeal,
+  database: FoodItem[],
+): FoodItem | undefined {
+  return database.find((f) => f.id === meal.foodId);
+}
+
+/**
+ * Cân bằng lại calo các bữa chưa ăn trong 1 ngày theo Cấu trúc bữa ăn:
+ * - Bữa trống (`isEmpty`) chừa riêng ngân sách, không dồn sang bữa khác.
+ * - Bữa đã ăn (`eaten`) hoặc chỉnh tay (`isManualPortion`) giữ nguyên bản chụp.
+ * - Phần chênh lệch từ món cố định hoặc bữa chỉnh tay được san sẻ sang các bữa tự động chưa ăn còn lại.
+ */
+export function rebalanceDayMeals(
+  dayPlan: DayMealPlan,
+  options: {
+    targetCalories: number;
+    mealStructure?: MealStructure;
+    foodDatabase?: FoodItem[];
+  },
+): DayMealPlan {
+  const structure = options.mealStructure ?? MEAL_STRUCTURE_CONSTANTS.DEFAULT_STRUCTURE;
+  const database = options.foodDatabase ?? (defaultFoodDb as FoodItem[]);
+  const ratios = MEAL_STRUCTURE_CONSTANTS.BUDGET_RATIOS_BY_STRUCTURE[structure];
+
+  let reservedEmptyBudget = 0;
+  let lockedCalories = 0;
+  const adjustableIndices: number[] = [];
+
+  const nextMeals = dayPlan.meals.map((meal, idx) => {
+    if (meal.isEmpty || meal.foodId === '') {
+      reservedEmptyBudget += Math.round(options.targetCalories * (ratios[meal.slotType] ?? 0));
+      return meal;
+    }
+    if (meal.eaten || meal.isManualPortion) {
+      lockedCalories += meal.calories;
+      return meal;
+    }
+    const food = resolveFoodForMeal(meal, database);
+    if (!food || !food.ingredients.some((ing) => isScalableIngredient(ing))) {
+      const baseMeal = food
+        ? buildMealFromAmounts(
+            food,
+            meal.slotType,
+            food.ingredients.map((i) => i.baseAmount),
+            false,
+          )
+        : meal;
+      lockedCalories += baseMeal.calories;
+      return baseMeal;
+    }
+    adjustableIndices.push(idx);
+    return meal;
+  });
+
+  if (adjustableIndices.length === 0) {
+    return { ...dayPlan, meals: nextMeals };
+  }
+
+  const presentTargetCalories = Math.max(0, options.targetCalories - reservedEmptyBudget);
+  let remainingBudget = Math.max(0, presentTargetCalories - lockedCalories);
+  let remainingRatioSum = adjustableIndices.reduce(
+    (sum, idx) => sum + getSlotRatio(structure, nextMeals[idx].slotType),
+    0,
+  );
+
+  for (const idx of adjustableIndices) {
+    const meal = nextMeals[idx];
+    const food = resolveFoodForMeal(meal, database)!;
+    const slotRatio = getSlotRatio(structure, meal.slotType);
+    const mealBudget =
+      remainingRatioSum > 0
+        ? Math.round((remainingBudget * slotRatio) / remainingRatioSum)
+        : Math.round(remainingBudget / adjustableIndices.length);
+
+    const scaledMeal = scaleFoodToSlotBudget(food, meal.slotType, mealBudget, false);
+    nextMeals[idx] = scaledMeal;
+    remainingBudget = Math.max(0, remainingBudget - scaledMeal.calories);
+    remainingRatioSum = Math.max(0, remainingRatioSum - slotRatio);
+  }
+
+  // Tinh chỉnh bước 10g cấp ngày để tổng các bữa có món khớp sát 100% presentTargetCalories
+  const getPresentCalories = (meals: PlannedMeal[]) =>
+    meals.reduce((sum, m) => (m.isEmpty || m.foodId === '' ? sum : sum + m.calories), 0);
+
+  for (let pass = 0; pass < 12; pass += 1) {
+    const currentTotal = getPresentCalories(nextMeals);
+    const diff = presentTargetCalories - currentTotal;
+    if (Math.abs(diff) <= 5) break;
+
+    let improved = false;
+    for (let i = adjustableIndices.length - 1; i >= 0; i -= 1) {
+      const idx = adjustableIndices[i];
+      const meal = nextMeals[idx];
+      const food = resolveFoodForMeal(meal, database);
+      if (!food) continue;
+
+      const gramIdx = food.ingredients
+        .map((ing, ingIdx) => ({ ing, ingIdx }))
+        .filter(({ ing }) => isScalableIngredient(ing) && ing.unit === 'g')
+        .sort((a, b) => (b.ing.calories ?? 0) - (a.ing.calories ?? 0))[0]?.ingIdx;
+
+      if (gramIdx === undefined) continue;
+      const currentAmount = meal.ingredients[gramIdx]?.scaledAmount ?? food.ingredients[gramIdx].baseAmount;
+      const minVal = getMinScalableAmount(food.ingredients[gramIdx]);
+      const step = diff > 0 ? SELECTIVE_SCALING_CONSTANTS.GRAM_STEP : -SELECTIVE_SCALING_CONSTANTS.GRAM_STEP;
+      const candidateAmount = currentAmount + step;
+      if (candidateAmount < minVal) continue;
+
+      const candidateAmounts = meal.ingredients.map((ing, ingIdx) =>
+        ingIdx === gramIdx ? candidateAmount : ing.scaledAmount,
+      );
+      const candidateMeal = buildMealFromAmounts(food, meal.slotType, candidateAmounts, false);
+      const nextTotal = currentTotal - meal.calories + candidateMeal.calories;
+      if (Math.abs(presentTargetCalories - nextTotal) < Math.abs(diff)) {
+        nextMeals[idx] = candidateMeal;
+        improved = true;
+        break;
+      }
+    }
+    if (!improved) break;
+  }
+
+  return { ...dayPlan, meals: nextMeals };
+}
+
 /**
  * Sinh thực đơn 7 ngày tự động từ kho món ăn:
  * - Lọc theo phong cách nấu & danh sách món ẩn
- * - Empty Pool Guard nếu thiếu món cho bất kỳ bữa nào
+ * - Hỗ trợ Cấu trúc bữa ăn 2 / 3 / 4 bữa
+ * - Empty Pool Guard nếu thiếu món cho bất kỳ bữa nào đang bật
  * - Ưu tiên món gọn khô cho bữa trưa (logic ngầm)
  * - Chống trùng 3 ngày liên tiếp kèm cơ chế nới lỏng nếu kho < 3 món
+ * - Áp dụng Co giãn có chọn lọc & cân bằng calo từng ngày
  */
 export function generateWeeklyPlan(options: GenerateWeeklyPlanOptions): WeeklyPlanResult {
   const database = options.foodDatabase ?? (defaultFoodDb as FoodItem[]);
+  const structure = options.mealStructure ?? MEAL_STRUCTURE_CONSTANTS.DEFAULT_STRUCTURE;
+  const activeSlots = getSlotsForStructure(structure);
   const rng = createRng(options.seed);
 
   const pools = {} as Record<MealSlotType, FoodItem[]>;
-  for (const slotType of MEAL_SLOTS) {
+  for (const slotType of activeSlots) {
     const slotPool = filterPoolForSlot(database, slotType, options);
     if (slotPool.length === 0) {
       return {
@@ -114,7 +471,7 @@ export function generateWeeklyPlan(options: GenerateWeeklyPlanOptions): WeeklyPl
   };
 
   const days: DayMealPlan[] = DAY_LABELS.map((dayLabel, dayIndex) => {
-    const meals: PlannedMeal[] = MEAL_SLOTS.map((slotType) => {
+    const rawMeals: PlannedMeal[] = activeSlots.map((slotType) => {
       const slotPool = pools[slotType];
       const recentTwo = history[slotType].slice(-2);
       const nonRepeating = slotPool.filter((item) => !recentTwo.includes(item.id));
@@ -122,18 +479,115 @@ export function generateWeeklyPlan(options: GenerateWeeklyPlanOptions): WeeklyPl
       const picked = candidates[Math.floor(rng() * candidates.length)];
 
       history[slotType].push(picked.id);
-      return buildPlannedMeal(picked, slotType);
+      return buildMealFromAmounts(
+        picked,
+        slotType,
+        picked.ingredients.map((i) => i.baseAmount),
+        false,
+      );
     });
 
-    return {
-      dayIndex,
-      dayLabel,
-      batch: dayIndex < 3 ? 1 : 2,
-      meals,
-    };
+    return rebalanceDayMeals(
+      {
+        dayIndex,
+        dayLabel,
+        batch: dayIndex < 3 ? 1 : 2,
+        meals: rawMeals,
+      },
+      {
+        targetCalories: options.targetCalories,
+        mealStructure: structure,
+        foodDatabase: database,
+      },
+    );
   });
 
   return { status: 'OK', days };
+}
+
+/**
+ * Chuyển đổi Cấu trúc bữa ăn (2 / 3 / 4 bữa) mà vẫn bảo toàn các món đang có và dấu tích đã ăn:
+ * - Giảm số bữa: chỉ gỡ khung bữa bị tắt, giữ nguyên món & dấu tích đã ăn của các bữa còn lại, co giãn lại các bữa chưa ăn.
+ * - Tăng số bữa: giữ nguyên các bữa cũ & dấu tích đã ăn, chỉ bốc món cho khung bữa mới mở và co giãn lại các bữa chưa ăn.
+ */
+export function applyMealStructureToWeeklyPlan(
+  days: DayMealPlan[],
+  nextStructure: MealStructure,
+  options: Omit<GenerateWeeklyPlanOptions, 'mealStructure'>,
+): WeeklyPlanResult {
+  const database = options.foodDatabase ?? (defaultFoodDb as FoodItem[]);
+  const targetSlots = getSlotsForStructure(nextStructure);
+  const rng = createRng(options.seed);
+
+  const missingSlots = targetSlots.filter((slotType) =>
+    days.some((d) => !d.meals.some((m) => m.slotType === slotType)),
+  );
+
+  const pools = {} as Record<MealSlotType, FoodItem[]>;
+  for (const slotType of missingSlots) {
+    const slotPool = filterPoolForSlot(database, slotType, options);
+    if (slotPool.length === 0) {
+      return {
+        status: ERROR_CODES.EMPTY_FOOD_POOL,
+        missingMealType: slotType,
+      };
+    }
+    pools[slotType] = slotPool;
+  }
+
+  const history: Record<MealSlotType, string[]> = {
+    breakfast: [],
+    lunch: [],
+    snack: [],
+    dinner: [],
+  };
+
+  const nextDays = days.map((day) => {
+    const meals: PlannedMeal[] = targetSlots.map((slotType) => {
+      const existing = day.meals.find((m) => m.slotType === slotType);
+      if (existing) {
+        return existing;
+      }
+      const slotPool = pools[slotType];
+      const recentTwo = history[slotType].slice(-2);
+      const nonRepeating = slotPool.filter((item) => !recentTwo.includes(item.id));
+      const candidates = nonRepeating.length > 0 ? nonRepeating : slotPool;
+      const picked = candidates[Math.floor(rng() * candidates.length)];
+      history[slotType].push(picked.id);
+      return buildMealFromAmounts(
+        picked,
+        slotType,
+        picked.ingredients.map((i) => i.baseAmount),
+        false,
+      );
+    });
+
+    return rebalanceDayMeals(
+      { ...day, meals },
+      {
+        targetCalories: options.targetCalories,
+        mealStructure: nextStructure,
+        foodDatabase: database,
+      },
+    );
+  });
+
+  return { status: 'OK', days: nextDays };
+}
+
+/**
+ * Co giãn lại định lượng các bữa chưa ăn trong tuần khi targetCalories thay đổi,
+ * bảo toàn 100% các món đang có và bản chụp các bữa đã tích ăn.
+ */
+export function rescaleWeeklyPlan(
+  days: DayMealPlan[],
+  options: {
+    targetCalories: number;
+    mealStructure?: MealStructure;
+    foodDatabase?: FoodItem[];
+  },
+): DayMealPlan[] {
+  return days.map((day) => rebalanceDayMeals(day, options));
 }
 
 /**
@@ -157,8 +611,20 @@ export function rerollSingleMeal(
   const picked = candidates[Math.floor(rng() * candidates.length)];
 
   const nextMeals = [...dayPlan.meals];
-  nextMeals[mealIndex] = buildPlannedMeal(picked, current.slotType);
-  return { ...dayPlan, meals: nextMeals };
+  nextMeals[mealIndex] = buildMealFromAmounts(
+    picked,
+    current.slotType,
+    picked.ingredients.map((i) => i.baseAmount),
+    false,
+  );
+  return rebalanceDayMeals(
+    { ...dayPlan, meals: nextMeals },
+    {
+      targetCalories: options.targetCalories,
+      mealStructure: options.mealStructure,
+      foodDatabase: database,
+    },
+  );
 }
 
 /**

@@ -2,6 +2,7 @@ import { get as idbGet, set as idbSet } from 'idb-keyval';
 import { z } from 'zod';
 import {
   CUSTOM_FOOD_CONSTANTS,
+  MEAL_STRUCTURE_CONSTANTS,
   NUTRITION_CONSTANTS,
   PERSISTENCE_CONSTANTS,
   STORAGE_KEYS,
@@ -21,6 +22,7 @@ import type {
   GroceryCategory,
   GroceryMode,
   MealSlotType,
+  MealStructure,
   MetabolicAdjustment,
   WalletState,
 } from '../types/domain';
@@ -79,6 +81,7 @@ export interface PersistedAppState {
   cookingStyle: CookingStyleFilter;
   excludedFoodIds: string[];
   customFoods: FoodItem[];
+  mealStructure: MealStructure;
   days: DayMealPlan[];
   activeDayIndex: number;
   emptyPoolMissingMeal: MealSlotType | null;
@@ -113,6 +116,7 @@ const FoodIngredientSchema = z.object({
   proteinGrams: z.number().optional(),
   carbsGrams: z.number().optional(),
   fatGrams: z.number().optional(),
+  scalable: z.boolean().optional(),
 });
 
 const CustomFoodItemSchema = z.object({
@@ -153,6 +157,7 @@ const ScaledIngredientSchema = z.object({
   proteinGrams: z.number().optional(),
   carbsGrams: z.number().optional(),
   fatGrams: z.number().optional(),
+  scalable: z.boolean().optional(),
   scaledAmount: z.number(),
   friendlyDisplay: z.string(),
 });
@@ -170,6 +175,8 @@ const PlannedMealSchema = z.object({
   imageUrl: z.string().optional(),
   ingredients: z.array(ScaledIngredientSchema),
   eaten: z.boolean(),
+  isEmpty: z.boolean().optional(),
+  isManualPortion: z.boolean().optional(),
 });
 
 const DayMealPlanSchema = z.object({
@@ -237,6 +244,10 @@ export const AppStateSchema = z.object({
   cookingStyle: z.enum(['all', 'quick_10m', 'vietnamese_trad', 'convenience']),
   excludedFoodIds: z.array(z.string()),
   customFoods: z.array(CustomFoodItemSchema).optional().default([]),
+  mealStructure: z
+    .union([z.literal(2), z.literal(3), z.literal(4)])
+    .optional()
+    .default(MEAL_STRUCTURE_CONSTANTS.DEFAULT_STRUCTURE),
   days: z.array(DayMealPlanSchema),
   activeDayIndex: z.number().int().min(0).max(6),
   emptyPoolMissingMeal: z.enum(['breakfast', 'lunch', 'snack', 'dinner']).nullable(),
@@ -371,6 +382,7 @@ export function createDefaultAppState(now: Date = new Date()): PersistedAppState
     cookingStyle: 'all',
     excludedFoodIds: [],
     customFoods: [],
+    mealStructure: MEAL_STRUCTURE_CONSTANTS.DEFAULT_STRUCTURE,
     days: generated.status === 'OK' ? generated.days : [],
     activeDayIndex: 0,
     emptyPoolMissingMeal: null,

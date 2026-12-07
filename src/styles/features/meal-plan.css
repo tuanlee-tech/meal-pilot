@@ -1,4 +1,44 @@
 /* Meal plan (Thực đơn) */
+.fm-structure-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 16px 8px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: var(--fm-surface);
+  border: 1px solid var(--fm-border);
+  box-shadow: var(--fm-shadow);
+}
+
+.fm-structure-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.fm-structure-title {
+  font-size: var(--fm-text-caption);
+  font-weight: 700;
+  color: var(--fm-text-primary);
+  line-height: 1.2;
+}
+
+.fm-structure-sub {
+  margin-top: 2px;
+  font-size: var(--fm-text-micro);
+  font-weight: 500;
+  color: var(--fm-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fm-structure-tabs {
+  flex: 0 0 auto;
+  min-width: 176px;
+}
+
 .fm-search-wrap {
   padding: 0 16px 6px;
   transform-origin: top center;

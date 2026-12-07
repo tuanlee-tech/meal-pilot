@@ -101,6 +101,8 @@ export type IngredientUnitCategory =
 
 export type MealSlotType = 'breakfast' | 'lunch' | 'snack' | 'dinner';
 
+export type MealStructure = 2 | 3 | 4;
+
 export type CookingStyle = 'quick_10m' | 'vietnamese_trad' | 'convenience';
 
 export type CookingStyleFilter = CookingStyle | 'all';
@@ -127,6 +129,7 @@ export interface FoodIngredient {
   proteinGrams?: number;
   carbsGrams?: number;
   fatGrams?: number;
+  scalable?: boolean;
 }
 
 export interface FoodItem {
@@ -163,6 +166,8 @@ export interface PlannedMeal {
   imageUrl?: string;
   ingredients: ScaledIngredient[];
   eaten: boolean;
+  isEmpty?: boolean;
+  isManualPortion?: boolean;
 }
 
 export interface DayMealPlan {
@@ -174,6 +179,7 @@ export interface DayMealPlan {
 
 export interface GenerateWeeklyPlanOptions {
   targetCalories: number;
+  mealStructure?: MealStructure;
   cookingStyle: CookingStyleFilter;
   excludedFoodIds: string[];
   foodDatabase?: FoodItem[];
