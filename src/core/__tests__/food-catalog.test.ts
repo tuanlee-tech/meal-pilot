@@ -480,4 +480,48 @@ describe('food-catalog pure core module', () => {
       expect(restoredAll.days[0].meals[0].name).toBe(baseFood.name);
     });
   });
+
+  describe('syncFoodImageToWeeklyPlan & isFoodEqualToDefault', () => {
+    it('đồng bộ imageUrl sang cả bữa chưa ăn lẫn bữa đã ăn mà không làm đổi calo/macro/trạng thái eaten', async () => {
+      const { syncFoodImageToWeeklyPlan, isFoodEqualToDefault } = await import('../food-catalog');
+      const targetCalories = 2000;
+      const planRes = generateWeeklyPlan({
+        targetCalories,
+        mealStructure: 4,
+        cookingStyle: 'all',
+        excludedFoodIds: [],
+        foodDatabase: DEFAULT_FOODS,
+        seed: 5,
+      });
+      if (planRes.status !== 'OK') throw new Error('Expected OK');
+
+      const baseFood = DEFAULT_FOODS[0];
+      const day0 = assignFoodToMealSlot(planRes.days[0], 0, baseFood.id, {
+        targetCalories,
+        mealStructure: 4,
+        foodDatabase: DEFAULT_FOODS,
+      });
+      const day1Assigned = assignFoodToMealSlot(planRes.days[1], 0, baseFood.id, {
+        targetCalories,
+        mealStructure: 4,
+        foodDatabase: DEFAULT_FOODS,
+      });
+      const eatenSnapshot = { ...day1Assigned.meals[0], eaten: true };
+      const day1 = { ...day1Assigned, meals: [eatenSnapshot, ...day1Assigned.meals.slice(1)] };
+
+      const nextDays = syncFoodImageToWeeklyPlan([day0, day1], baseFood.id, `media:${baseFood.id}`);
+      expect(nextDays[0].meals[0].imageUrl).toBe(`media:${baseFood.id}`);
+      expect(nextDays[1].meals[0].imageUrl).toBe(`media:${baseFood.id}`);
+      expect(nextDays[1].meals[0].eaten).toBe(true);
+      expect(nextDays[1].meals[0].calories).toBe(eatenSnapshot.calories);
+
+      // Xóa ảnh (undefined)
+      const clearedDays = syncFoodImageToWeeklyPlan(nextDays, baseFood.id, undefined);
+      expect(clearedDays[0].meals[0].imageUrl).toBeUndefined();
+      expect(clearedDays[1].meals[0].imageUrl).toBeUndefined();
+
+      expect(isFoodEqualToDefault({ ...baseFood }, baseFood)).toBe(true);
+      expect(isFoodEqualToDefault({ ...baseFood, imageUrl: `media:${baseFood.id}` }, baseFood)).toBe(false);
+    });
+  });
 });

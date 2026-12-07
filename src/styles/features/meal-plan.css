@@ -489,13 +489,21 @@ button.fm-meal-thumb,
 
 .fm-image-preview-frame {
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 1 / 1;
+  max-height: 280px;
   border-radius: 22px;
   border: 1px solid var(--fm-border);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.fm-image-modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
 }
 
 .fm-image-preview-img {

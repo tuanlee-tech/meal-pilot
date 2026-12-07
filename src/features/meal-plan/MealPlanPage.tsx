@@ -35,7 +35,7 @@ import {
   widgetItemVariants,
 } from '../../config/motion';
 import { getSlotCalorieBudget, isEmptyMeal } from '../../core/meal-matcher';
-import type { MealSlotType, MealStructure, PlannedMeal } from '../../types/domain';
+import type { MealSlotType, MealStructure } from '../../types/domain';
 import {
   COOKING_FILTERS,
   compactFriendlyChip,
@@ -104,8 +104,11 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
   const [sortableEnabled, setSortableEnabled] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [dayPickerOpen, setDayPickerOpen] = useState(false);
-  const [previewMeal, setPreviewMeal] = useState<PlannedMeal | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<{ dayIndex: number; mealIndex: number } | null>(null);
   const [sheetsMounted, setSheetsMounted] = useState(false);
+  const previewMeal = previewTarget
+    ? (days[previewTarget.dayIndex]?.meals[previewTarget.mealIndex] ?? null)
+    : null;
   const [focusedSlot, setFocusedSlot] = useState<{ dayIndex: number; slotType: MealSlotType } | null>(null);
   const mealCardRefs = useRef<Partial<Record<MealSlotType, HTMLDivElement | null>>>({});
   if ((swapSource !== null || pickerTarget !== null) && !sheetsMounted) setSheetsMounted(true);
@@ -576,7 +579,9 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                             <div className="fm-meal-card-main">
                               <MealThumbnail
                                 meal={meal}
-                                onPreview={() => setPreviewMeal(meal)}
+                                onPreview={() =>
+                                  setPreviewTarget({ dayIndex: activeDay.dayIndex, mealIndex: idx })
+                                }
                               />
 
                               <div className="fm-meal-body">
@@ -718,7 +723,7 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
         <Suspense fallback={null}>
           <LazyMealImageModal
             meal={previewMeal}
-            onClose={() => setPreviewMeal(null)}
+            onClose={() => setPreviewTarget(null)}
           />
         </Suspense>
       )}

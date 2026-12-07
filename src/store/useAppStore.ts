@@ -9,10 +9,12 @@ import {
 } from '../core/custom-food';
 import {
   cleanExcludedFoodIds,
+  isFoodEqualToDefault,
   resolveEffectiveFoodPool,
   restoreAllDefaultFoodsState,
   restoreSingleDefaultFoodState,
   syncFoodDeletionToWeeklyPlan,
+  syncFoodImageToWeeklyPlan,
   syncFoodUpdateToWeeklyPlan,
 } from '../core/food-catalog';
 import {
@@ -53,6 +55,8 @@ import {
   type PersistedAppState,
   type StorageAdapter,
 } from '../storage/app-storage';
+
+const loadMealMedia = () => import('../storage/meal-media-storage');
 import type {
   BaselineCheckpoint,
   BodyProfileInput,
@@ -127,6 +131,8 @@ interface AppStore extends PersistedAppState {
   deleteDefaultFood: (foodId: string) => void;
   restoreDefaultFood: (foodId: string) => void;
   restoreAllDefaultFoods: () => void;
+  setFoodCustomImage: (foodId: string, blob: Blob, options?: { silent?: boolean }) => Promise<void>;
+  resetFoodImage: (foodId: string, options?: { silent?: boolean }) => Promise<void>;
   setGroceryMode: (mode: GroceryMode) => void;
   toggleCustomGroceryDay: (dayIndex: number) => void;
   toggleGroceryChecked: (groceryKey: string, dayIndices?: number[]) => void;
@@ -678,9 +684,18 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const updatedItem: FoodItem = {
       ...validated.item,
       id: existing.id,
-      ...(existing.imageUrl ? { imageUrl: existing.imageUrl } : {}),
+      ...(draft.imageUrl === null || draft.imageUrl === ''
+        ? {}
+        : typeof draft.imageUrl === 'string'
+          ? { imageUrl: draft.imageUrl.trim() }
+          : existing.imageUrl
+            ? { imageUrl: existing.imageUrl }
+            : {}),
       ingredients: draft.ingredients !== undefined ? validated.item.ingredients : existing.ingredients,
     };
+    if (draft.imageUrl === null || draft.imageUrl === '') {
+      void loadMealMedia().then((m) => m.deleteLocalMealImage(foodId));
+    }
     const nextCustomFoods = state.customFoods.map((item) => (item.id === foodId ? updatedItem : item));
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
     const nextPool = resolveEffectiveFoodPool(
@@ -726,6 +741,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       excludedFoodIds: nextExcluded,
       days: nextDays,
     });
+    void loadMealMedia().then((m) => m.deleteLocalMealImage(foodId));
     get().showToast('Đã xóa món ăn khỏi Kho món và cập nhật lịch ăn tuần', 'info');
   },
 
@@ -743,8 +759,15 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const updatedItem: FoodItem = {
       ...validated.item,
       id: baseFood.id,
-      ...(baseFood.imageUrl ? { imageUrl: baseFood.imageUrl } : {}),
     };
+    if (draft.imageUrl === null || draft.imageUrl === '') {
+      void loadMealMedia().then((m) => m.deleteLocalMealImage(foodId));
+      if (baseFood.imageUrl) {
+        updatedItem.imageUrl = baseFood.imageUrl;
+      } else {
+        delete updatedItem.imageUrl;
+      }
+    }
     const nextOverrides = {
       ...state.defaultFoodOverrides,
       [foodId]: updatedItem,
@@ -818,6 +841,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       deletedDefaultFoodIds: restored.deletedDefaultFoodIds,
       days: restored.days,
     });
+    void loadMealMedia().then((m) => m.deleteLocalMealImage(foodId));
     if (restored.restoredFood) {
       get().showToast(`Đã khôi phục mặc định cho "${restored.restoredFood.name}"!`);
     }
@@ -825,6 +849,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   restoreAllDefaultFoods: () => {
     const state = get();
+    const overriddenIds = Object.keys(state.defaultFoodOverrides);
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
     const restoredAll = restoreAllDefaultFoodsState({
       defaultFoods: DEFAULT_FOODS,
@@ -840,7 +865,116 @@ export const useAppStore = create<AppStore>((set, get) => ({
       deletedDefaultFoodIds: restoredAll.deletedDefaultFoodIds,
       days: restoredAll.days,
     });
+    if (overriddenIds.length > 0) {
+      void loadMealMedia().then((m) => {
+        for (const id of overriddenIds) {
+          void m.deleteLocalMealImage(id);
+        }
+      });
+    }
     get().showToast('Đã khôi phục toàn bộ 24 món mặc định gốc!');
+  },
+
+  setFoodCustomImage: async (foodId, blob, options) => {
+    const initialState = get();
+    const existsInCustom = initialState.customFoods.some((f) => f.id === foodId);
+    const existsInDefault = DEFAULT_FOODS.some((f) => f.id === foodId);
+    if (!existsInCustom && !existsInDefault) {
+      return;
+    }
+
+    const { saveLocalMealImage } = await loadMealMedia();
+    const mediaRef = await saveLocalMealImage(foodId, blob);
+    const state = get();
+    const customIndex = state.customFoods.findIndex((f) => f.id === foodId);
+
+    if (customIndex !== -1) {
+      const nextCustomFoods = state.customFoods.map((f) =>
+        f.id === foodId ? { ...f, imageUrl: mediaRef } : f,
+      );
+      const nextDays = syncFoodImageToWeeklyPlan(state.days, foodId, mediaRef);
+      persistAndSet(set, get, {
+        customFoods: nextCustomFoods,
+        days: nextDays,
+      });
+      if (!options?.silent) {
+        get().showToast(`Đã cập nhật ảnh cho "${state.customFoods[customIndex].name}"!`);
+      }
+      return;
+    }
+
+    const baseFood = DEFAULT_FOODS.find((f) => f.id === foodId);
+    if (!baseFood) {
+      return;
+    }
+    const existing = state.defaultFoodOverrides[foodId] ?? baseFood;
+    const updatedOverride: FoodItem = { ...existing, imageUrl: mediaRef };
+    const nextOverrides = {
+      ...state.defaultFoodOverrides,
+      [foodId]: updatedOverride,
+    };
+    const nextDays = syncFoodImageToWeeklyPlan(state.days, foodId, mediaRef);
+    persistAndSet(set, get, {
+      defaultFoodOverrides: nextOverrides,
+      days: nextDays,
+    });
+    if (!options?.silent) {
+      get().showToast(`Đã cập nhật ảnh cho "${updatedOverride.name}"!`);
+    }
+  },
+
+  resetFoodImage: async (foodId, options) => {
+    const { deleteLocalMealImage } = await loadMealMedia();
+    await deleteLocalMealImage(foodId);
+    const state = get();
+    const customIndex = state.customFoods.findIndex((f) => f.id === foodId);
+
+    if (customIndex !== -1) {
+      const nextCustomFoods = state.customFoods.map((f) => {
+        if (f.id !== foodId) return f;
+        const copy = { ...f };
+        delete copy.imageUrl;
+        return copy;
+      });
+      const nextDays = syncFoodImageToWeeklyPlan(state.days, foodId, undefined);
+      persistAndSet(set, get, {
+        customFoods: nextCustomFoods,
+        days: nextDays,
+      });
+      if (!options?.silent) {
+        get().showToast('Đã xóa ảnh món ăn', 'info');
+      }
+      return;
+    }
+
+    const baseFood = DEFAULT_FOODS.find((f) => f.id === foodId);
+    if (!baseFood) {
+      return;
+    }
+    const nextOverrides = { ...state.defaultFoodOverrides };
+    const existingOverride = nextOverrides[foodId];
+    if (existingOverride) {
+      const candidate: FoodItem = {
+        ...existingOverride,
+        ...(baseFood.imageUrl ? { imageUrl: baseFood.imageUrl } : {}),
+      };
+      if (!baseFood.imageUrl) {
+        delete candidate.imageUrl;
+      }
+      if (isFoodEqualToDefault(candidate, baseFood)) {
+        delete nextOverrides[foodId];
+      } else {
+        nextOverrides[foodId] = candidate;
+      }
+    }
+    const nextDays = syncFoodImageToWeeklyPlan(state.days, foodId, baseFood.imageUrl);
+    persistAndSet(set, get, {
+      defaultFoodOverrides: nextOverrides,
+      days: nextDays,
+    });
+    if (!options?.silent) {
+      get().showToast(`Đã khôi phục ảnh mặc định cho "${baseFood.name}"!`);
+    }
   },
 
   setGroceryMode: (mode) => {
@@ -1022,6 +1156,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   resetAllData: () => {
     const fresh = createDefaultAppState();
     persistAndSet(set, get, fresh);
+    void loadMealMedia().then((m) => m.clearAllLocalMealImages());
     get().showToast('Đã khôi phục toàn bộ dữ liệu mặc định', 'info');
   },
 }));

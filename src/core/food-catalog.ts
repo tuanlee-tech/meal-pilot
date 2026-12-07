@@ -207,10 +207,96 @@ function buildFreshBasePlannedMeal(food: FoodItem, slotType: MealSlotType): Plan
 }
 
 /**
+ * Đồng bộ tức thì `imageUrl` của một món ăn sang MỌI `PlannedMeal` (cả chưa ăn lẫn đã ăn)
+ * trong Thực đơn tuần mà không làm thay đổi calo, macro, nguyên liệu hay trạng thái `eaten`.
+ */
+export function syncFoodImageToWeeklyPlan(
+  days: readonly DayMealPlan[],
+  foodId: string,
+  nextImageUrl: string | undefined,
+): DayMealPlan[] {
+  let changedAnyDay = false;
+  const nextDays = days.map((day) => {
+    let changedDay = false;
+    const nextMeals = day.meals.map((meal) => {
+      if (isEmptyMeal(meal) || meal.foodId !== foodId || meal.imageUrl === nextImageUrl) {
+        return meal;
+      }
+      changedDay = true;
+      if (nextImageUrl) {
+        return { ...meal, imageUrl: nextImageUrl };
+      }
+      const rest = { ...meal };
+      delete rest.imageUrl;
+      return rest;
+    });
+    if (!changedDay) {
+      return day;
+    }
+    changedAnyDay = true;
+    return { ...day, meals: nextMeals };
+  });
+  return changedAnyDay ? nextDays : [...days];
+}
+
+/**
+ * Kiểm tra bản ghi đè có giống hệt món mặc định gốc hay không (dùng để dọn `defaultFoodOverrides` khi khôi phục ảnh).
+ */
+export function isFoodEqualToDefault(candidate: FoodItem, baseFood: FoodItem): boolean {
+  if (
+    candidate.id !== baseFood.id ||
+    candidate.name !== baseFood.name ||
+    candidate.isDryForLunch !== baseFood.isDryForLunch ||
+    candidate.baseCalories !== baseFood.baseCalories ||
+    candidate.baseProtein !== baseFood.baseProtein ||
+    candidate.baseCarbs !== baseFood.baseCarbs ||
+    candidate.baseFat !== baseFood.baseFat ||
+    candidate.prepNote !== baseFood.prepNote ||
+    (candidate.imageUrl ?? undefined) !== (baseFood.imageUrl ?? undefined) ||
+    (candidate.videoUrl ?? undefined) !== (baseFood.videoUrl ?? undefined)
+  ) {
+    return false;
+  }
+  if (
+    candidate.mealTypes.length !== baseFood.mealTypes.length ||
+    candidate.mealTypes.some((slot, idx) => slot !== baseFood.mealTypes[idx])
+  ) {
+    return false;
+  }
+  if (
+    candidate.cookingStyles.length !== baseFood.cookingStyles.length ||
+    candidate.cookingStyles.some((style, idx) => style !== baseFood.cookingStyles[idx])
+  ) {
+    return false;
+  }
+  if (candidate.ingredients.length !== baseFood.ingredients.length) {
+    return false;
+  }
+  return candidate.ingredients.every((ing, idx) => {
+    const baseIng = baseFood.ingredients[idx];
+    return (
+      ing.ingredientId === baseIng.ingredientId &&
+      ing.name === baseIng.name &&
+      ing.baseAmount === baseIng.baseAmount &&
+      ing.unit === baseIng.unit &&
+      ing.unitCategory === baseIng.unitCategory &&
+      ing.groceryCategory === baseIng.groceryCategory &&
+      ing.pricePerUnitVnd === baseIng.pricePerUnitVnd &&
+      (ing.portionNote ?? undefined) === (baseIng.portionNote ?? undefined) &&
+      ing.calories === baseIng.calories &&
+      ing.proteinGrams === baseIng.proteinGrams &&
+      ing.carbsGrams === baseIng.carbsGrams &&
+      ing.fatGrams === baseIng.fatGrams &&
+      ing.scalable === baseIng.scalable
+    );
+  });
+}
+
+/**
  * Đồng bộ ngược tức thì khi sửa hoặc khôi phục một món trong Kho món vào Thực đơn tuần:
  * - Cập nhật mọi `PlannedMeal` CHƯA ĂN (`!meal.eaten && !isEmptyMeal(meal) && meal.foodId === updatedFood.id`)
  *   với tên, prepNote, imageUrl, isDryForLunch, nguyên liệu mới và gọi `rebalanceDayMeals`.
- * - Bảo toàn 100% các bữa ĐÃ TÍCH ĂN (`meal.eaten === true`).
+ * - Bảo toàn 100% dinh dưỡng/nguyên liệu các bữa ĐÃ TÍCH ĂN (`meal.eaten === true`), chỉ đồng bộ `imageUrl` nếu khác.
  */
 export function syncFoodUpdateToWeeklyPlan(
   days: readonly DayMealPlan[],
@@ -225,13 +311,31 @@ export function syncFoodUpdateToWeeklyPlan(
     const hasMatchingUneaten = day.meals.some(
       (meal) => !meal.eaten && !isEmptyMeal(meal) && meal.foodId === updatedFood.id,
     );
-    if (!hasMatchingUneaten) {
+    const hasMatchingEatenImageDiff = day.meals.some(
+      (meal) =>
+        meal.eaten &&
+        !isEmptyMeal(meal) &&
+        meal.foodId === updatedFood.id &&
+        meal.imageUrl !== updatedFood.imageUrl,
+    );
+    if (!hasMatchingUneaten && !hasMatchingEatenImageDiff) {
       return day;
     }
 
     const refreshedMeals = day.meals.map((meal) => {
-      if (meal.eaten || isEmptyMeal(meal) || meal.foodId !== updatedFood.id) {
+      if (isEmptyMeal(meal) || meal.foodId !== updatedFood.id) {
         return meal;
+      }
+      if (meal.eaten) {
+        if (meal.imageUrl === updatedFood.imageUrl) {
+          return meal;
+        }
+        if (updatedFood.imageUrl) {
+          return { ...meal, imageUrl: updatedFood.imageUrl };
+        }
+        const rest = { ...meal };
+        delete rest.imageUrl;
+        return rest;
       }
       const rebuilt = buildFreshBasePlannedMeal(updatedFood, meal.slotType);
       if (!updatedFood.imageUrl) {
@@ -239,6 +343,10 @@ export function syncFoodUpdateToWeeklyPlan(
       }
       return rebuilt;
     });
+
+    if (!hasMatchingUneaten) {
+      return { ...day, meals: refreshedMeals };
+    }
 
     return rebalanceDayMeals(
       { ...day, meals: refreshedMeals },

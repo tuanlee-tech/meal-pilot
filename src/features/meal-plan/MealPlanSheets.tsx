@@ -12,6 +12,7 @@ import type {
   MealStructure,
 } from '../../types/domain';
 import { COOKING_FILTERS, SLOT_META } from './constants';
+import { useLocalMealImageResolver } from './useResolvedMealImage';
 
 const PICKER_SLOT_OPTIONS: ReadonlyArray<{ id: MealSlotType | 'all'; label: string }> = [
   { id: 'all', label: 'Tất cả' },
@@ -67,6 +68,7 @@ export function MealPlanSheets({
   onClosePicker,
   onSelectPickerFood,
 }: MealPlanSheetsProps) {
+  const resolvePickerImage = useLocalMealImageResolver(pickerFoods);
   const swapSourceDay = swapSource ? days[swapSource.dayIndex] : undefined;
   const swapSourceMeal = swapSource ? swapSourceDay?.meals[swapSource.mealIndex] : undefined;
   const swapTargetDay = days[swapTargetDayIndex] ?? days[0];
@@ -289,22 +291,25 @@ export function MealPlanSheets({
                       closeSheet('.fm-food-picker-sheet', onClosePicker);
                     }}
                   >
-                    {food.imageUrl ? (
-                      <img
-                        slot="media"
-                        {...resolveMealImageAttrs(food.imageUrl, { kind: 'thumbnail' })}
-                        alt={food.name}
-                        className="fm-catalog-thumb"
-                      />
-                    ) : (
-                      <span
-                        slot="media"
-                        className="fm-catalog-thumb-fallback"
-                        style={{ background: slotMeta.badgeBg, color: slotMeta.badgeColor }}
-                      >
-                        <MealSlotBadgeIcon slot={primarySlot} />
-                      </span>
-                    )}
+                    {(() => {
+                      const resolvedUrl = resolvePickerImage(food.id, food.imageUrl);
+                      return resolvedUrl ? (
+                        <img
+                          slot="media"
+                          {...resolveMealImageAttrs(resolvedUrl, { kind: 'thumbnail' })}
+                          alt={food.name}
+                          className="fm-catalog-thumb"
+                        />
+                      ) : (
+                        <span
+                          slot="media"
+                          className="fm-catalog-thumb-fallback"
+                          style={{ background: slotMeta.badgeBg, color: slotMeta.badgeColor }}
+                        >
+                          <MealSlotBadgeIcon slot={primarySlot} />
+                        </span>
+                      );
+                    })()}
                     <span slot="after" className="fm-catalog-kcal tabular-nums">
                       {food.baseCalories} kcal
                     </span>

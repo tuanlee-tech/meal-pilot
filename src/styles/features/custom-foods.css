@@ -202,3 +202,90 @@ button.fm-catalog-restore-all-btn,
   gap: 8px;
   flex: 0 0 auto;
 }
+
+.fm-food-image-picker-card {
+  margin: 0 16px 12px;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--fm-surface);
+  border: 1px solid var(--fm-border);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.fm-food-image-preview {
+  width: 76px;
+  height: 76px;
+  border-radius: 16px;
+  flex: 0 0 76px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--fm-border);
+}
+
+.fm-food-image-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.fm-food-image-picker-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.fm-food-image-picker-title {
+  font-size: var(--fm-text-body-sm);
+  font-weight: 700;
+  color: var(--fm-text-primary);
+}
+
+.fm-food-image-picker-sub {
+  margin-top: 2px;
+  font-size: var(--fm-text-caption);
+  color: var(--fm-text-muted);
+  line-height: 1.35;
+}
+
+.fm-food-image-picker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+button.fm-food-image-action-btn,
+.fm-food-image-action-btn {
+  width: auto !important;
+  flex: 0 0 auto !important;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  border: 1px solid var(--fm-border);
+  background: var(--fm-surface-subtle);
+  color: var(--fm-text-primary);
+  font-size: var(--fm-text-caption);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+button.fm-food-image-action-btn.is-primary,
+.fm-food-image-action-btn.is-primary {
+  background: rgba(18, 183, 106, 0.14);
+  border-color: rgba(18, 183, 106, 0.32);
+  color: var(--f7-theme-color);
+}
+
+button.fm-food-image-action-btn.is-danger,
+.fm-food-image-action-btn.is-danger {
+  background: rgba(240, 68, 56, 0.12);
+  border-color: rgba(240, 68, 56, 0.28);
+  color: #f04438;
+}

@@ -125,3 +125,68 @@ export function resolvePersistedMealImageUrl(
   }
   return persistedUrl;
 }
+
+export interface SquareCropRect {
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+  targetSize: number;
+}
+
+/**
+ * Tạo khóa lưu trữ cục bộ `media:<foodId>` cho ảnh món ăn tùy chỉnh.
+ */
+export function buildLocalMealMediaKey(foodId: string): string {
+  return `${MEAL_IMAGE_CONSTANTS.LOCAL_MEDIA_PREFIX}${foodId.trim()}`;
+}
+
+/**
+ * Kiểm tra `imageUrl` có phải tham chiếu ảnh cục bộ `media:<foodId>` hay không.
+ */
+export function isLocalMealMediaRef(imageUrl: string | undefined): imageUrl is string {
+  return Boolean(
+    imageUrl &&
+      imageUrl.startsWith(MEAL_IMAGE_CONSTANTS.LOCAL_MEDIA_PREFIX) &&
+      imageUrl.length > MEAL_IMAGE_CONSTANTS.LOCAL_MEDIA_PREFIX.length,
+  );
+}
+
+/**
+ * Tách `foodId` từ tham chiếu `media:<foodId>`; trả về `null` nếu không hợp lệ.
+ */
+export function parseLocalMealMediaFoodId(imageUrl: string | undefined): string | null {
+  if (!isLocalMealMediaRef(imageUrl)) {
+    return null;
+  }
+  const foodId = imageUrl.slice(MEAL_IMAGE_CONSTANTS.LOCAL_MEDIA_PREFIX.length).trim();
+  return foodId || null;
+}
+
+/**
+ * Tính vùng cắt vuông `1:1` tại tâm ảnh và kích thước đích tối đa `maxDimensionPx` (không phóng to ảnh nhỏ).
+ */
+export function computeSquareCenterCrop(
+  width: number,
+  height: number,
+  maxDimensionPx: number = MEAL_IMAGE_CONSTANTS.CUSTOM_MAX_DIMENSION_PX,
+): SquareCropRect {
+  if (
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    !Number.isFinite(maxDimensionPx) ||
+    width <= 0 ||
+    height <= 0 ||
+    maxDimensionPx <= 0
+  ) {
+    throw new Error('Kích thước ảnh không hợp lệ để cắt vuông.');
+  }
+  const sourceSize = Math.min(width, height);
+  return {
+    sx: Math.floor((width - sourceSize) / 2),
+    sy: Math.floor((height - sourceSize) / 2),
+    sw: sourceSize,
+    sh: sourceSize,
+    targetSize: Math.min(sourceSize, Math.floor(maxDimensionPx)),
+  };
+}

@@ -4,6 +4,7 @@ import { MEAL_IMAGE_CONSTANTS } from '../../config/constants';
 import { resolveMealImageAttrs } from '../../core/meal-image';
 import type { PlannedMeal } from '../../types/domain';
 import { SLOT_META } from './constants';
+import { DEFAULT_MEAL_IMAGE_BY_ID, useResolvedMealImage } from './useResolvedMealImage';
 
 interface MealThumbnailProps {
   meal: PlannedMeal;
@@ -22,6 +23,10 @@ export function MealThumbnail({
   onPreview,
 }: MealThumbnailProps) {
   const meta = SLOT_META[meal.slotType];
+  const resolvedImageUrl = useResolvedMealImage(
+    meal.imageUrl,
+    DEFAULT_MEAL_IMAGE_BY_ID.get(meal.foodId),
+  );
   const style: React.CSSProperties = {
     width: `${size}px`,
     height: `${size}px`,
@@ -29,9 +34,9 @@ export function MealThumbnail({
     color: meal.eaten ? '#ffffff' : meta.badgeColor,
   };
 
-  const inner = meal.imageUrl ? (
+  const inner = resolvedImageUrl ? (
     <img
-      {...resolveMealImageAttrs(meal.imageUrl, {
+      {...resolveMealImageAttrs(resolvedImageUrl, {
         kind: 'thumbnail',
         displaySizePx: size,
         aboveTheFold,

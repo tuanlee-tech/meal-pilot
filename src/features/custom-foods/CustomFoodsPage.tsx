@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Block,
   BlockTitle,
@@ -11,9 +11,11 @@ import {
   Toggle,
 } from 'framework7-react';
 import { motion } from 'motion/react';
+import { processMealImageFile } from '../../adapters/web-meal-image-processor';
 import { SubpageHeader, type SubpageRouterLike } from '../../components/layout/LazySubpage';
 import {
   BanCircleIcon,
+  CameraImageIcon,
   CloseXIcon,
   MealSlotBadgeIcon,
   MenuPlateIcon,
@@ -21,13 +23,18 @@ import {
   RefreshIcon,
   SearchGlassIcon,
   SheetPortal,
+  TrashIcon,
 } from '../../components/ui';
-import { CUSTOM_FOOD_CONSTANTS } from '../../config/constants';
+import { CUSTOM_FOOD_CONSTANTS, MEAL_IMAGE_CONSTANTS } from '../../config/constants';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
 import { validateCustomIngredientDraft, type CustomIngredientDraft } from '../../core/custom-food';
 import { inferIngredientScalable } from '../../core/food-catalog';
-import { resolveMealImageAttrs } from '../../core/meal-image';
+import { isLocalMealMediaRef, resolveMealImageAttrs } from '../../core/meal-image';
 import { SLOT_META } from '../meal-plan/constants';
+import {
+  DEFAULT_MEAL_IMAGE_BY_ID,
+  useLocalMealImageResolver,
+} from '../meal-plan/useResolvedMealImage';
 import type {
   CatalogFoodEntry,
   CookingStyle,
@@ -53,6 +60,25 @@ import {
 interface CustomFoodsPageProps {
   f7router?: SubpageRouterLike;
   actionsOverride?: Partial<FoodCatalogStoreActions>;
+  processImageOverride?: typeof processMealImageFile;
+}
+
+type PendingImageAction =
+  | { kind: 'keep' }
+  | { kind: 'replace'; blob: Blob; previewUrl: string; bytes: number }
+  | { kind: 'reset' };
+
+function safeCreateObjectUrl(blob: Blob): string {
+  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+    return URL.createObjectURL(blob);
+  }
+  return '';
+}
+
+function safeRevokeObjectUrl(url: string): void {
+  if (url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    URL.revokeObjectURL(url);
+  }
 }
 
 const SHEET_SELECTOR = '.fm-add-custom-food-sheet';
@@ -66,7 +92,11 @@ function parseOptionalNumber(raw: string, fallback: number): number {
   return normalized === '' ? fallback : Number(normalized);
 }
 
-export function CustomFoodsPage({ f7router, actionsOverride }: CustomFoodsPageProps) {
+export function CustomFoodsPage({
+  f7router,
+  actionsOverride,
+  processImageOverride = processMealImageFile,
+}: CustomFoodsPageProps) {
   const {
     customFoods,
     filteredEntries,
@@ -86,7 +116,12 @@ export function CustomFoodsPage({ f7router, actionsOverride }: CustomFoodsPagePr
     deleteFoodEntry,
     restoreDefaultFood,
     restoreAllDefaultFoods,
+    setFoodCustomImage,
+    resetFoodImage,
   } = useCustomFoods(actionsOverride);
+
+  const resolveCatalogImage = useLocalMealImageResolver(filteredEntries.map((e) => e.item));
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
 
   const [sheetOpened, setSheetOpened] = useState(false);
   const [editingEntry, setEditingEntry] = useState<CatalogFoodEntry | null>(null);
@@ -109,7 +144,17 @@ export function CustomFoodsPage({ f7router, actionsOverride }: CustomFoodsPagePr
   const [ingGroceryCategory, setIngGroceryCategory] = useState<GroceryCategory>('meat_seafood');
   const [ingPriceDigits, setIngPriceDigits] = useState('');
   const [ingScalableOverride, setIngScalableOverride] = useState<boolean | null>(null);
+  const [pendingImageAction, setPendingImageAction] = useState<PendingImageAction>({ kind: 'keep' });
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pendingImageAction.kind === 'replace') {
+        safeRevokeObjectUrl(pendingImageAction.previewUrl);
+      }
+    };
+  }, [pendingImageAction]);
 
   const effectiveDraftScalable =
     ingScalableOverride ??
@@ -144,6 +189,11 @@ export function CustomFoodsPage({ f7router, actionsOverride }: CustomFoodsPagePr
     setPrepNote('');
     setIngredients([]);
     resetIngredientDraft();
+    setPendingImageAction((prev) => {
+      if (prev.kind === 'replace') safeRevokeObjectUrl(prev.previewUrl);
+      return { kind: 'keep' };
+    });
+    setIsProcessingImage(false);
     setErrorMessage(null);
   };
 
@@ -183,6 +233,11 @@ export function CustomFoodsPage({ f7router, actionsOverride }: CustomFoodsPagePr
       })),
     );
     resetIngredientDraft();
+    setPendingImageAction((prev) => {
+      if (prev.kind === 'replace') safeRevokeObjectUrl(prev.previewUrl);
+      return { kind: 'keep' };
+    });
+    setIsProcessingImage(false);
     setErrorMessage(null);
     setSheetOpened(true);
   };
@@ -230,6 +285,11 @@ export function CustomFoodsPage({ f7router, actionsOverride }: CustomFoodsPagePr
       },
     ]);
     resetIngredientDraft();
+    setPendingImageAction((prev) => {
+      if (prev.kind === 'replace') safeRevokeObjectUrl(prev.previewUrl);
+      return { kind: 'keep' };
+    });
+    setIsProcessingImage(false);
     setErrorMessage(null);
   };
 
@@ -243,7 +303,39 @@ export function CustomFoodsPage({ f7router, actionsOverride }: CustomFoodsPagePr
     setIngredients((prev) => prev.filter((_, idx) => idx !== index));
   };
 
-  const handleSave = () => {
+  const handlePickImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setErrorMessage(null);
+    setIsProcessingImage(true);
+    try {
+      const processed = await processImageOverride(file);
+      const previewUrl = safeCreateObjectUrl(processed.blob);
+      setPendingImageAction((prev) => {
+        if (prev.kind === 'replace') safeRevokeObjectUrl(prev.previewUrl);
+        return { kind: 'replace', blob: processed.blob, previewUrl, bytes: processed.bytes };
+      });
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Không thể xử lý ảnh. Vui lòng thử lại.',
+      );
+    } finally {
+      setIsProcessingImage(false);
+    }
+  };
+
+  const handleRequestResetFormImage = () => {
+    setPendingImageAction((prev) => {
+      if (prev.kind === 'replace') safeRevokeObjectUrl(prev.previewUrl);
+      if (prev.kind === 'replace' && !editingEntry) {
+        return { kind: 'keep' };
+      }
+      return { kind: 'reset' };
+    });
+  };
+
+  const handleSave = async () => {
     const parsedCalories = parseOptionalNumber(caloriesInput, Number.NaN);
     const parsedProtein = parseOptionalNumber(proteinInput, 0);
     const parsedCarbs = parseOptionalNumber(carbsInput, 0);
@@ -268,6 +360,12 @@ export function CustomFoodsPage({ f7router, actionsOverride }: CustomFoodsPagePr
     if (!result.ok) {
       setErrorMessage(result.error);
       return;
+    }
+
+    if (pendingImageAction.kind === 'replace') {
+      await setFoodCustomImage(result.item.id, pendingImageAction.blob, { silent: true });
+    } else if (pendingImageAction.kind === 'reset') {
+      await resetFoodImage(result.item.id, { silent: true });
     }
 
     resetForm();
@@ -505,10 +603,11 @@ export function CustomFoodsPage({ f7router, actionsOverride }: CustomFoodsPagePr
                         : 'is-default';
                   const macroLine = `Đạm ${entry.item.baseProtein}g | Tinh bột ${entry.item.baseCarbs}g | Béo ${entry.item.baseFat}g`;
 
-                  const mediaEl = entry.item.imageUrl ? (
+                  const resolvedListImage = resolveCatalogImage(entry.item.id, entry.item.imageUrl);
+                  const mediaEl = resolvedListImage ? (
                     <img
                       slot="media"
-                      {...resolveMealImageAttrs(entry.item.imageUrl, { kind: 'thumbnail' })}
+                      {...resolveMealImageAttrs(resolvedListImage, { kind: 'thumbnail' })}
                       alt={entry.item.name}
                       className="fm-catalog-thumb"
                     />
@@ -640,6 +739,109 @@ export function CustomFoodsPage({ f7router, actionsOverride }: CustomFoodsPagePr
                 {errorMessage}
               </div>
             )}
+
+            {(() => {
+              const existingResolved = editingEntry
+                ? resolveCatalogImage(editingEntry.item.id, editingEntry.item.imageUrl)
+                : undefined;
+              const defaultFallbackUrl =
+                editingEntry?.origin === 'default'
+                  ? DEFAULT_MEAL_IMAGE_BY_ID.get(editingEntry.item.id)
+                  : undefined;
+              const formPreviewUrl =
+                pendingImageAction.kind === 'replace'
+                  ? pendingImageAction.previewUrl
+                  : pendingImageAction.kind === 'reset'
+                    ? defaultFallbackUrl
+                    : existingResolved;
+              const hasCustomOrPendingImage =
+                pendingImageAction.kind === 'replace' ||
+                (pendingImageAction.kind === 'keep' &&
+                  Boolean(editingEntry && isLocalMealMediaRef(editingEntry.item.imageUrl)));
+              const previewSlot = mealTypes[0] ?? editingEntry?.item.mealTypes[0] ?? 'lunch';
+              const previewSlotMeta = SLOT_META[previewSlot];
+
+              return (
+                <div className="fm-food-image-picker-card">
+                  <div
+                    className="fm-food-image-preview"
+                    style={
+                      !formPreviewUrl
+                        ? { background: previewSlotMeta.badgeBg, color: previewSlotMeta.badgeColor }
+                        : undefined
+                    }
+                  >
+                    {formPreviewUrl ? (
+                      <img
+                        src={formPreviewUrl}
+                        alt={name.trim() || editingEntry?.item.name || 'Ảnh món ăn'}
+                      />
+                    ) : (
+                      <MealSlotBadgeIcon slot={previewSlot} />
+                    )}
+                  </div>
+
+                  <div className="fm-food-image-picker-body">
+                    <div className="fm-food-image-picker-title">Ảnh món ăn</div>
+                    <div className="fm-food-image-picker-sub">
+                      {pendingImageAction.kind === 'replace'
+                        ? `Đã nén WebP (${Math.max(1, Math.round(pendingImageAction.bytes / 1024))} KB)`
+                        : hasCustomOrPendingImage
+                          ? 'Đang dùng ảnh tùy chỉnh cục bộ'
+                          : 'Tự động cắt vuông 1:1 và nén nhẹ'}
+                    </div>
+
+                    <input
+                      ref={imageInputRef}
+                      type="file"
+                      accept={MEAL_IMAGE_CONSTANTS.CUSTOM_ACCEPTED_MIME_TYPES}
+                      aria-label="Chọn ảnh cho món ăn"
+                      style={{ display: 'none' }}
+                      onChange={handlePickImageFile}
+                    />
+
+                    <div className="fm-food-image-picker-actions">
+                      <button
+                        type="button"
+                        disabled={isProcessingImage}
+                        className="fm-food-image-action-btn is-primary"
+                        onClick={() => imageInputRef.current?.click()}
+                      >
+                        <CameraImageIcon size={14} />
+                        <span>
+                          {isProcessingImage
+                            ? 'Đang nén...'
+                            : formPreviewUrl
+                              ? 'Đổi ảnh'
+                              : 'Chọn / chụp ảnh'}
+                        </span>
+                      </button>
+
+                      {hasCustomOrPendingImage && (
+                        <button
+                          type="button"
+                          disabled={isProcessingImage}
+                          className="fm-food-image-action-btn is-danger"
+                          onClick={handleRequestResetFormImage}
+                        >
+                          {editingEntry?.origin === 'default' ? (
+                            <>
+                              <RefreshIcon size={13} />
+                              <span>Khôi phục ảnh mặc định</span>
+                            </>
+                          ) : (
+                            <>
+                              <TrashIcon size={13} />
+                              <span>Xóa ảnh</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
 
             <List strongIos outlineIos insetIos dividersIos>
               <ListInput

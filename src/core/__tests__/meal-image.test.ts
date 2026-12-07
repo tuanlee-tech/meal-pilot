@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import defaultFoodDb from '../../data/food-database.json';
-import { buildMealImagesUrlPattern, resolveMealImageAttrs } from '../meal-image';
+import {
+  buildLocalMealMediaKey,
+  buildMealImagesUrlPattern,
+  computeSquareCenterCrop,
+  isLocalMealMediaRef,
+  parseLocalMealMediaFoodId,
+  resolveMealImageAttrs,
+  resolvePersistedMealImageUrl,
+} from '../meal-image';
 
 describe('meal-image (responsive WebP & priority attributes)', () => {
   it('dựng thuộc tính thumbnail danh sách mặc định 52px với srcset 160w/640w và loading="lazy"', () => {
@@ -114,5 +122,48 @@ describe('meal-image (responsive WebP & priority attributes)', () => {
       expect(item.imageUrl).toMatch(/^\/meals\/[^/?#]+-160w\.webp$/);
       expect(item.imageUrl).not.toMatch(/\.png$/i);
     }
+  });
+
+  it('xây dựng và phân tích khóa media:<foodId> cho ảnh cục bộ', () => {
+    expect(buildLocalMealMediaKey(' custom_123 ')).toBe('media:custom_123');
+    expect(isLocalMealMediaRef('media:custom_123')).toBe(true);
+    expect(isLocalMealMediaRef('/meals/a-160w.webp')).toBe(false);
+    expect(isLocalMealMediaRef(undefined)).toBe(false);
+    expect(parseLocalMealMediaFoodId('media:food_bf_banh_cuon_ga')).toBe('food_bf_banh_cuon_ga');
+    expect(parseLocalMealMediaFoodId('media:')).toBeNull();
+    expect(parseLocalMealMediaFoodId('/meals/a-160w.webp')).toBeNull();
+  });
+
+  it('tính toán cắt vuông 1:1 tại tâm và thu nhỏ tối đa 640px (không phóng to ảnh nhỏ)', () => {
+    expect(computeSquareCenterCrop(1600, 1200, 640)).toEqual({
+      sx: 200,
+      sy: 0,
+      sw: 1200,
+      sh: 1200,
+      targetSize: 640,
+    });
+    expect(computeSquareCenterCrop(900, 1500, 640)).toEqual({
+      sx: 0,
+      sy: 300,
+      sw: 900,
+      sh: 900,
+      targetSize: 640,
+    });
+    expect(computeSquareCenterCrop(400, 300, 640)).toEqual({
+      sx: 50,
+      sy: 0,
+      sw: 300,
+      sh: 300,
+      targetSize: 300,
+    });
+    expect(() => computeSquareCenterCrop(0, 300, 640)).toThrow();
+    expect(() => computeSquareCenterCrop(300, -10, 640)).toThrow();
+    expect(() => computeSquareCenterCrop(Number.NaN, 300, 640)).toThrow();
+  });
+
+  it('resolvePersistedMealImageUrl giữ nguyên tham chiếu media:<foodId>', () => {
+    expect(
+      resolvePersistedMealImageUrl('media:food_bf_banh_cuon_ga', '/meals/food_bf_banh_cuon_ga-160w.webp'),
+    ).toBe('media:food_bf_banh_cuon_ga');
   });
 });

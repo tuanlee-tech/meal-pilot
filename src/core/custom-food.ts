@@ -38,6 +38,7 @@ export interface CustomFoodDraft {
   baseCarbs: number;
   baseFat: number;
   prepNote?: string;
+  imageUrl?: string | null;
   videoUrl?: string;
   ingredients?: CustomIngredientDraft[];
 }
@@ -279,6 +280,8 @@ export function validateCustomFoodInput(
     return ingredientsResult;
   }
 
+  const trimmedImageUrl = typeof draft.imageUrl === 'string' ? draft.imageUrl.trim() : '';
+
   const item: FoodItem = {
     id: `${CUSTOM_FOOD_CONSTANTS.ID_PREFIX}${generateSuffix()}`,
     name: trimmedName,
@@ -290,6 +293,7 @@ export function validateCustomFoodInput(
     baseCarbs: roundMacroToTenth(draft.baseCarbs),
     baseFat: roundMacroToTenth(draft.baseFat),
     prepNote: (draft.prepNote ?? '').trim(),
+    ...(trimmedImageUrl ? { imageUrl: trimmedImageUrl } : {}),
     ...(normalizedVideoUrl ? { videoUrl: normalizedVideoUrl } : {}),
     ingredients: ingredientsResult.ingredients,
   };
@@ -391,10 +395,16 @@ export function validateFoodOverrideInput(
   }
 
   const ingredients = hydrateOverrideIngredients(baseFood, validated.item, draft.ingredients);
+  const resolvedImageUrl =
+    draft.imageUrl === undefined
+      ? baseFood.imageUrl
+      : draft.imageUrl
+        ? draft.imageUrl.trim() || undefined
+        : undefined;
   const item: FoodItem = {
     ...validated.item,
     id: baseFood.id,
-    ...(baseFood.imageUrl ? { imageUrl: baseFood.imageUrl } : {}),
+    ...(resolvedImageUrl ? { imageUrl: resolvedImageUrl } : {}),
     ingredients,
   };
 

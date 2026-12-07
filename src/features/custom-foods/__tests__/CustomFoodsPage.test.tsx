@@ -226,4 +226,113 @@ describe('Kho món (CustomFoodsPage & useCustomFoods — Wave 4a)', () => {
     fireEvent.click(restoreAllBtn);
     expect(restoreAllSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('hỗ trợ chọn/xem trước/xóa ảnh trong biểu mẫu Kho món và chỉ lưu vào media store khi bấm Lưu món ăn', async () => {
+    const processedBlob = new Blob(['custom-food-webp'], { type: 'image/webp' });
+    const processImageSpy = vi.fn().mockResolvedValue({
+      blob: processedBlob,
+      width: 640,
+      height: 640,
+      bytes: processedBlob.size,
+      mimeType: 'image/webp',
+    });
+    const setFoodCustomImageSpy = vi.fn().mockResolvedValue(undefined);
+    const resetFoodImageSpy = vi.fn().mockResolvedValue(undefined);
+
+    const { container } = render(
+      <F7App theme="ios">
+        <View main>
+          <Page name="custom-foods">
+            <CustomFoodsPage
+              actionsOverride={{
+                setFoodCustomImage: setFoodCustomImageSpy,
+                resetFoodImage: resetFoodImageSpy,
+              }}
+              processImageOverride={processImageSpy}
+            />
+          </Page>
+        </View>
+      </F7App>,
+    );
+
+    // Mở form Thêm món mới
+    fireEvent.click(screen.getAllByRole('button', { name: /Thêm món mới/i })[0]);
+
+    const fileInput = container.querySelector('input[type="file"][aria-label="Chọn ảnh cho món ăn"]') as HTMLInputElement;
+    expect(fileInput).not.toBeNull();
+
+    // Chọn ảnh -> gọi bộ xử lý ảnh nhưng CHƯA ghi store cho tới khi Lưu
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['img'], 'dish.jpg', { type: 'image/jpeg' })] },
+    });
+
+    await waitFor(() => {
+      expect(processImageSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(setFoodCustomImageSpy).not.toHaveBeenCalled();
+
+    // Điền thông tin tối thiểu và bấm Lưu
+    fireEvent.input(container.querySelector('#custom-food-name') as HTMLInputElement, {
+      target: { value: 'Ức gà sốt cam' },
+    });
+    fireEvent.input(container.querySelector('#custom-food-calories') as HTMLInputElement, {
+      target: { value: '420' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Bữa trưa' }));
+    fireEvent.click(screen.getByRole('button', { name: /Lưu món ăn/i }));
+
+    await waitFor(() => {
+      expect(setFoodCustomImageSpy).toHaveBeenCalledTimes(1);
+    });
+    const [savedFoodId, savedBlob] = setFoodCustomImageSpy.mock.calls[0];
+    expect(savedFoodId).toMatch(/^custom_/);
+    expect(savedBlob).toBe(processedBlob);
+  });
+
+  it('cho phép Xóa ảnh Món của tôi và Khôi phục ảnh mặc định cho món gốc trong form sửa', async () => {
+    const customRes = useAppStore.getState().addCustomFood({
+      name: 'Salad cá ngừ có ảnh',
+      mealTypes: ['lunch'],
+      baseCalories: 350,
+      baseProtein: 32,
+      baseCarbs: 15,
+      baseFat: 14,
+      imageUrl: 'media:custom_salad_1',
+    });
+    expect(customRes.ok).toBe(true);
+    if (!customRes.ok) return;
+
+    const firstDefault = DEFAULT_FOODS[0];
+    useAppStore.setState({
+      defaultFoodOverrides: {
+        [firstDefault.id]: {
+          ...firstDefault,
+          imageUrl: `media:${firstDefault.id}`,
+        },
+      },
+    });
+
+    const resetFoodImageSpy = vi.fn().mockResolvedValue(undefined);
+    renderCustomFoodsPage({ resetFoodImage: resetFoodImageSpy });
+
+    // 1. Mở sửa Món của tôi có ảnh -> bấm Xóa ảnh -> Lưu -> gọi resetFoodImage
+    fireEvent.click(screen.getByText('Salad cá ngừ có ảnh'));
+    const removeImgBtn = await screen.findByRole('button', { name: /^Xóa ảnh$/i });
+    fireEvent.click(removeImgBtn);
+    fireEvent.click(screen.getByRole('button', { name: /Lưu món ăn/i }));
+
+    await waitFor(() => {
+      expect(resetFoodImageSpy).toHaveBeenCalledWith(customRes.item.id, { silent: true });
+    });
+
+    // 2. Mở sửa món mặc định có ảnh tùy chỉnh -> bấm Khôi phục ảnh mặc định -> Lưu -> gọi resetFoodImage
+    fireEvent.click(screen.getByText(firstDefault.name));
+    const restoreImgBtn = await screen.findByRole('button', { name: /Khôi phục ảnh mặc định/i });
+    fireEvent.click(restoreImgBtn);
+    fireEvent.click(screen.getByRole('button', { name: /Lưu món ăn/i }));
+
+    await waitFor(() => {
+      expect(resetFoodImageSpy).toHaveBeenCalledWith(firstDefault.id, { silent: true });
+    });
+  });
 });

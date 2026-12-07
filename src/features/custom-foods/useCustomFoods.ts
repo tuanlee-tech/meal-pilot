@@ -42,6 +42,8 @@ export interface FoodCatalogStoreActions {
   deleteDefaultFood: (foodId: string) => void;
   restoreDefaultFood: (foodId: string) => void;
   restoreAllDefaultFoods: () => void;
+  setFoodCustomImage: (foodId: string, blob: Blob, options?: { silent?: boolean }) => Promise<void>;
+  resetFoodImage: (foodId: string, options?: { silent?: boolean }) => Promise<void>;
 }
 
 export const CATALOG_SLOT_FILTER_OPTIONS: ReadonlyArray<{
@@ -173,6 +175,8 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
   const deleteDefaultFoodStore = useAppStore((s) => s.deleteDefaultFood);
   const restoreDefaultFoodStore = useAppStore((s) => s.restoreDefaultFood);
   const restoreAllDefaultFoodsStore = useAppStore((s) => s.restoreAllDefaultFoods);
+  const setFoodCustomImageStore = useAppStore((s) => s.setFoodCustomImage);
+  const resetFoodImageStore = useAppStore((s) => s.resetFoodImage);
 
   const [query, setQuery] = useState('');
   const [originFilter, setOriginFilter] = useState<CatalogOriginFilter>('all');
@@ -304,6 +308,28 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
     restoreAllDefaultFoodsStore();
   }, [actionsOverride, restoreAllDefaultFoodsStore]);
 
+  const setFoodCustomImage = useCallback(
+    async (foodId: string, blob: Blob, options?: { silent?: boolean }): Promise<void> => {
+      if (actionsOverride?.setFoodCustomImage) {
+        await actionsOverride.setFoodCustomImage(foodId, blob, options);
+        return;
+      }
+      await setFoodCustomImageStore(foodId, blob, options);
+    },
+    [actionsOverride, setFoodCustomImageStore],
+  );
+
+  const resetFoodImage = useCallback(
+    async (foodId: string, options?: { silent?: boolean }): Promise<void> => {
+      if (actionsOverride?.resetFoodImage) {
+        await actionsOverride.resetFoodImage(foodId, options);
+        return;
+      }
+      await resetFoodImageStore(foodId, options);
+    },
+    [actionsOverride, resetFoodImageStore],
+  );
+
   const saveFoodEdit = useCallback(
     (entry: CatalogFoodEntry, draft: CustomFoodDraft): FoodMutationResult => {
       if (entry.origin === 'default') {
@@ -349,6 +375,8 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
     deleteDefaultFood,
     restoreDefaultFood,
     restoreAllDefaultFoods,
+    setFoodCustomImage,
+    resetFoodImage,
     saveFoodEdit,
     deleteFoodEntry,
   };

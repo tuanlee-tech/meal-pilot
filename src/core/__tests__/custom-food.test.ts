@@ -515,4 +515,36 @@ describe('Wave 4a: extended ingredient fields and validateFoodOverrideInput', ()
       expect(inheritedRes.item.ingredients[0].scalable).toBe(false);
     }
   });
+
+  it('validateFoodOverrideInput preserves custom imageUrl when omitted and overrides when provided', () => {
+    const baseFood = (defaultFoodDb as FoodItem[])[0];
+    const withCustomImg: FoodItem = { ...baseFood, imageUrl: `media:${baseFood.id}` };
+
+    const kept = validateFoodOverrideInput(withCustomImg, {
+      name: `${baseFood.name} (đổi tên)`,
+      mealTypes: baseFood.mealTypes,
+      baseCalories: baseFood.baseCalories,
+      baseProtein: baseFood.baseProtein,
+      baseCarbs: baseFood.baseCarbs,
+      baseFat: baseFood.baseFat,
+    });
+    expect(kept.ok).toBe(true);
+    if (kept.ok) {
+      expect(kept.item.imageUrl).toBe(`media:${baseFood.id}`);
+    }
+
+    const cleared = validateFoodOverrideInput(withCustomImg, {
+      name: baseFood.name,
+      mealTypes: baseFood.mealTypes,
+      baseCalories: baseFood.baseCalories,
+      baseProtein: baseFood.baseProtein,
+      baseCarbs: baseFood.baseCarbs,
+      baseFat: baseFood.baseFat,
+      imageUrl: null,
+    });
+    expect(cleared.ok).toBe(true);
+    if (cleared.ok) {
+      expect(cleared.item.imageUrl).toBeUndefined();
+    }
+  });
 });
