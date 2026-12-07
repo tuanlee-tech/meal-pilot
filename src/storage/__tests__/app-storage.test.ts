@@ -200,4 +200,67 @@ describe('app-storage (Zod Schema Versioning)', () => {
     expect(loaded.schemaVersion).toBe(STORAGE_KEYS.SCHEMA_VERSION);
     expect(loaded.mealStructure).toBe(4);
   });
+
+  it('tương thích ngược dữ liệu cũ thiếu defaultFoodOverrides, deletedDefaultFoodIds, purchasedGroceryAmounts và giữ nguyên checkedGroceryKeys', () => {
+    const adapter = createMemoryAdapter();
+    const state = {
+      ...createDefaultAppState(),
+      checkedGroceryKeys: ['ing_chicken_breast@day0', 'ing_white_rice__1'],
+    };
+    const legacyRaw = { ...state } as Record<string, unknown>;
+    delete legacyRaw.defaultFoodOverrides;
+    delete legacyRaw.deletedDefaultFoodIds;
+    delete legacyRaw.purchasedGroceryAmounts;
+    adapter.setItem(STORAGE_KEYS.APP_STATE_V1, JSON.stringify(legacyRaw));
+
+    const loaded = loadAppState(adapter);
+    expect(loaded.schemaVersion).toBe(STORAGE_KEYS.SCHEMA_VERSION);
+    expect(loaded.defaultFoodOverrides).toEqual({});
+    expect(loaded.deletedDefaultFoodIds).toEqual([]);
+    expect(loaded.purchasedGroceryAmounts).toEqual({});
+    expect(loaded.checkedGroceryKeys).toEqual(['ing_chicken_breast@day0', 'ing_white_rice__1']);
+  });
+
+  it('lưu và đọc round-trip defaultFoodOverrides, deletedDefaultFoodIds (khử trùng lặp) và purchasedGroceryAmounts', () => {
+    const adapter = createMemoryAdapter();
+    const state = createDefaultAppState();
+    const firstMeal = state.days[0].meals[0];
+    const overrideItem = {
+      id: firstMeal.foodId,
+      name: `${firstMeal.name} (đã sửa)`,
+      mealTypes: ['breakfast' as const],
+      cookingStyles: ['quick_10m' as const],
+      isDryForLunch: false,
+      baseCalories: 420,
+      baseProtein: 32,
+      baseCarbs: 40,
+      baseFat: 12,
+      prepNote: 'Ghi chú mới',
+      ingredients: firstMeal.ingredients.map((ing) => ({
+        ingredientId: ing.ingredientId,
+        name: ing.name,
+        baseAmount: ing.baseAmount,
+        unit: ing.unit,
+        unitCategory: ing.unitCategory,
+        groceryCategory: ing.groceryCategory,
+        pricePerUnitVnd: ing.pricePerUnitVnd,
+        scalable: true,
+      })),
+    };
+
+    saveAppState(
+      {
+        ...state,
+        defaultFoodOverrides: { [overrideItem.id]: overrideItem },
+        deletedDefaultFoodIds: ['food_sn_sua_chua_chuoi', 'food_sn_sua_chua_chuoi'],
+        purchasedGroceryAmounts: { 'ing_chicken_breast__split_2__b1': 300 },
+      },
+      adapter,
+    );
+
+    const loaded = loadAppState(adapter);
+    expect(loaded.defaultFoodOverrides[overrideItem.id]?.name).toBe(overrideItem.name);
+    expect(loaded.deletedDefaultFoodIds).toEqual(['food_sn_sua_chua_chuoi']);
+    expect(loaded.purchasedGroceryAmounts).toEqual({ 'ing_chicken_breast__split_2__b1': 300 });
+  });
 });

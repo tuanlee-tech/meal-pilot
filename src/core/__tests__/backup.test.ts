@@ -218,4 +218,30 @@ describe('parseBackupPayload', () => {
       expect(result.state.startWeightKg).toBe(75);
     }
   });
+
+  it('khôi phục an toàn Bản sao lưu JSON cũ thiếu defaultFoodOverrides, deletedDefaultFoodIds và purchasedGroceryAmounts', () => {
+    const legacyState = {
+      ...createDefaultAppState(),
+      checkedGroceryKeys: ['ing_chicken_breast__1'],
+    } as Record<string, unknown>;
+    delete legacyState.defaultFoodOverrides;
+    delete legacyState.deletedDefaultFoodIds;
+    delete legacyState.purchasedGroceryAmounts;
+
+    const legacyBackup = JSON.stringify({
+      app: BACKUP_CONSTANTS.APP_ID,
+      backupVersion: BACKUP_CONSTANTS.VERSION,
+      exportedAt: '2026-12-06T08:00:00.000Z',
+      state: legacyState,
+    });
+
+    const result = parseBackupPayload(legacyBackup);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.state.defaultFoodOverrides).toEqual({});
+      expect(result.state.deletedDefaultFoodIds).toEqual([]);
+      expect(result.state.purchasedGroceryAmounts).toEqual({});
+      expect(result.state.checkedGroceryKeys).toEqual(['ing_chicken_breast__1']);
+    }
+  });
 });

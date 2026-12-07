@@ -18,12 +18,14 @@ import type {
   BodyProfileInput,
   CookingStyleFilter,
   DayMealPlan,
+  DefaultFoodOverrides,
   FoodItem,
   GroceryCategory,
   GroceryMode,
   MealSlotType,
   MealStructure,
   MetabolicAdjustment,
+  PurchasedGroceryAmounts,
   WalletState,
 } from '../types/domain';
 
@@ -81,6 +83,8 @@ export interface PersistedAppState {
   cookingStyle: CookingStyleFilter;
   excludedFoodIds: string[];
   customFoods: FoodItem[];
+  defaultFoodOverrides: DefaultFoodOverrides;
+  deletedDefaultFoodIds: string[];
   mealStructure: MealStructure;
   days: DayMealPlan[];
   activeDayIndex: number;
@@ -88,6 +92,7 @@ export interface PersistedAppState {
   groceryMode: GroceryMode;
   selectedGroceryDays: number[];
   checkedGroceryKeys: string[];
+  purchasedGroceryAmounts: PurchasedGroceryAmounts;
   customPrices: Record<string, number>;
   manualGroceryItems: ManualGroceryItem[];
   wallet: WalletState;
@@ -244,6 +249,16 @@ export const AppStateSchema = z.object({
   cookingStyle: z.enum(['all', 'quick_10m', 'vietnamese_trad', 'convenience']),
   excludedFoodIds: z.array(z.string()),
   customFoods: z.array(CustomFoodItemSchema).optional().default([]),
+  defaultFoodOverrides: z
+    .record(z.string(), CustomFoodItemSchema)
+    .optional()
+    .default({})
+    .transform((overrides) => overrides),
+  deletedDefaultFoodIds: z
+    .array(z.string().min(1))
+    .optional()
+    .default([])
+    .transform((ids) => Array.from(new Set(ids))),
   mealStructure: z
     .union([z.literal(2), z.literal(3), z.literal(4)])
     .optional()
@@ -254,6 +269,11 @@ export const AppStateSchema = z.object({
   groceryMode: z.enum(['weekly_1', 'split_2', 'custom_days']),
   selectedGroceryDays: z.array(z.number().int().min(0).max(6)),
   checkedGroceryKeys: z.array(z.string()),
+  purchasedGroceryAmounts: z
+    .record(z.string(), z.number().nonnegative())
+    .optional()
+    .default({})
+    .transform((amounts) => amounts),
   customPrices: z.record(z.string(), z.number().nonnegative()),
   manualGroceryItems: z.array(
     z.object({
@@ -382,6 +402,8 @@ export function createDefaultAppState(now: Date = new Date()): PersistedAppState
     cookingStyle: 'all',
     excludedFoodIds: [],
     customFoods: [],
+    defaultFoodOverrides: {},
+    deletedDefaultFoodIds: [],
     mealStructure: MEAL_STRUCTURE_CONSTANTS.DEFAULT_STRUCTURE,
     days: generated.status === 'OK' ? generated.days : [],
     activeDayIndex: 0,
@@ -389,6 +411,7 @@ export function createDefaultAppState(now: Date = new Date()): PersistedAppState
     groceryMode: 'split_2',
     selectedGroceryDays: [0, 1, 2],
     checkedGroceryKeys: [],
+    purchasedGroceryAmounts: {},
     customPrices: {},
     manualGroceryItems: [],
     wallet: {
@@ -473,11 +496,21 @@ export function hydratePersistedAppState(rawInput: unknown): PersistedAppState |
     };
   }
 
+  const hydratedOverrides: DefaultFoodOverrides = {};
+  for (const [foodId, item] of Object.entries(result.data.defaultFoodOverrides)) {
+    const resolvedImage = resolvePersistedMealImageUrl(
+      item.imageUrl,
+      DEFAULT_IMAGE_BY_FOOD_ID.get(foodId),
+    );
+    hydratedOverrides[foodId] = resolvedImage ? { ...item, imageUrl: resolvedImage } : { ...item };
+  }
+
   return {
     ...result.data,
     baselineCheckpoint,
     profile,
     metabolicAdjustment,
+    defaultFoodOverrides: hydratedOverrides,
     days: result.data.days.map((day) => ({
       ...day,
       meals: day.meals.map((meal) => ({

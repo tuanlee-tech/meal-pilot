@@ -196,12 +196,49 @@ export type WeeklyPlanResult =
       missingMealType: MealSlotType;
     };
 
+export type DefaultFoodOverrides = Record<string, FoodItem>;
+
+export type FoodOrigin = 'default' | 'custom';
+
+export interface CatalogFoodEntry {
+  item: FoodItem;
+  origin: FoodOrigin;
+  isOverridden: boolean;
+  isDeleted: boolean;
+}
+
+export interface PendingMealFocus {
+  dayIndex: number;
+  slotType: MealSlotType;
+}
+
 export type GroceryMode = 'weekly_1' | 'split_2' | 'custom_days';
+
+export interface GrocerySource {
+  dayIndex: number;
+  dayLabel: string;
+  slot: MealSlotType;
+  mealIndex: number;
+  foodId: string;
+  foodName: string;
+  amount: number;
+  unit: IngredientUnit;
+  friendlyDisplay: string;
+}
+
+export type GroceryPurchaseStatus = 'unpurchased' | 'partial' | 'purchased';
+
+export type PurchasedGroceryAmounts = Record<string, number>;
 
 export interface BuildGroceryOptions {
   mode: GroceryMode;
   selectedDayIndices?: number[];
   customPrices?: Record<string, number>;
+}
+
+export interface BuildTrackedGroceryOptions extends BuildGroceryOptions {
+  purchasedGroceryAmounts?: PurchasedGroceryAmounts;
+  checkedGroceryKeys?: readonly string[];
 }
 
 export interface GroceryItem {
@@ -215,6 +252,22 @@ export interface GroceryItem {
   unitPriceVnd: number;
   estimatedCostVnd: number;
   checked: boolean;
+  purchaseStatus?: GroceryPurchaseStatus;
+  purchasedAmount?: number;
+  missingAmount?: number;
+  sources?: GrocerySource[];
+}
+
+export interface TrackedGroceryItem extends GroceryItem {
+  scopeKey: string;
+  scopeDayIndices: number[];
+  purchaseStatus: GroceryPurchaseStatus;
+  purchasedAmount: number;
+  missingAmount: number;
+  missingFriendlyDisplay: string;
+  completionRatio: number;
+  isPartial: boolean;
+  sources: GrocerySource[];
 }
 
 export interface WalletState {
