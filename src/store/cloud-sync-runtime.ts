@@ -47,6 +47,7 @@ export interface CloudSyncPayload {
 
 const loadSupabaseAuth = () => import('../adapters/supabase-auth');
 const loadSupabaseCloudSync = () => import('../adapters/supabase-cloud-sync');
+const loadMealMediaStorage = () => import('../storage/meal-media-storage');
 
 export async function resolveAuthAdapter(customAdapter?: AuthAdapter): Promise<AuthAdapter> {
   if (customAdapter) {
@@ -257,20 +258,34 @@ export async function reconcileUserCloudState(
       syncError: null,
       syncPending: false,
     });
+    void loadMealMediaStorage().then((m) =>
+      m.handleMealMediaOnlineRecovery({ userId: user.id, scope, isOnline: ctx.isOnline }),
+    );
     return;
   }
 
   if (decision.action === 'merge_guest_to_cloud' || decision.action === 'push_local_user') {
-    if (decision.action === 'merge_guest_to_cloud') {
-      await saveAppStateAsync(decision.state, storageAdapter, scope);
+    const mediaMod = await loadMealMediaStorage();
+    const migratedState = mediaMod.isCloudMealMediaSyncEnabled()
+      ? await mediaMod.migrateStateLocalMealImagesToCloud({
+          state: decision.state,
+          userId: user.id,
+          scope,
+          isOnline: ctx.isOnline,
+        })
+      : decision.state;
+
+    if (decision.action === 'merge_guest_to_cloud' || migratedState !== decision.state) {
+      await saveAppStateAsync(migratedState, storageAdapter, scope);
       if (seq !== ctx.getAuthSwitchSequence()) return;
       ctx.setState({
-        ...decision.state,
+        ...migratedState,
         hydrated: true,
         pendingMealFocus: null,
       });
     }
-    await pushUserSnapshotToCloud(ctx, user.id, scope, decision.state);
+    await pushUserSnapshotToCloud(ctx, user.id, scope, migratedState);
+    void mediaMod.handleMealMediaOnlineRecovery({ userId: user.id, scope, isOnline: ctx.isOnline });
     return;
   }
 
@@ -280,6 +295,9 @@ export async function reconcileUserCloudState(
     syncError: null,
     syncPending: false,
   });
+  void loadMealMediaStorage().then((m) =>
+    m.handleMealMediaOnlineRecovery({ userId: user.id, scope, isOnline: ctx.isOnline }),
+  );
 }
 
 export async function syncNowRuntime(
@@ -302,6 +320,13 @@ export async function syncNowRuntime(
 
   await flushPendingAppState();
   cancelCloudSyncScheduler();
+  void loadMealMediaStorage().then((m) =>
+    m.handleMealMediaOnlineRecovery({
+      userId: state.authUser!.id,
+      scope: state.authScope,
+      isOnline: ctx.isOnline,
+    }),
+  );
   const ok = await pushUserSnapshotToCloud(ctx, state.authUser.id, state.authScope, snapshot);
   if (!options?.silent) {
     if (ok) {
@@ -311,6 +336,20 @@ export async function syncNowRuntime(
     }
   }
   return ok;
+}
+
+export function onNetworkOnline(ctx: CloudSyncRuntimeContext): void {
+  const state = ctx.getState();
+  if (!state.authUser || state.authScope === AUTH_CONSTANTS.GUEST_SCOPE) {
+    return;
+  }
+  void loadMealMediaStorage().then((m) =>
+    m.handleMealMediaOnlineRecovery({
+      userId: state.authUser!.id,
+      scope: state.authScope,
+      isOnline: ctx.isOnline,
+    }),
+  );
 }
 
 export async function runSignInWithGoogle(params: {

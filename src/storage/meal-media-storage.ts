@@ -1,7 +1,24 @@
 import { clear as idbClear, createStore, del as idbDel, get as idbGet, set as idbSet } from 'idb-keyval';
-import { MEAL_IMAGE_CONSTANTS } from '../config/constants';
+import { AUTH_CONSTANTS, MEAL_IMAGE_CONSTANTS } from '../config/constants';
+import { isSupabaseConfigured } from '../config/env';
+import type { AuthScope, AuthUser } from '../core/auth-scope';
+import {
+  buildCloudMealMediaRef,
+  buildMealImageStoragePath,
+  collectLocalOnlyMealMediaFoodIds,
+  dequeueMediaDelete,
+  dequeueMediaUpload,
+  enqueueMediaDelete,
+  enqueueMediaUpload,
+  parseCloudMealMediaRef,
+  readPendingMealMediaQueue,
+  rewriteStateMealMediaRefs,
+  writePendingMealMediaQueue,
+  type CloudMealMediaAdapter,
+} from '../core/cloud-meal-media';
 import { isFoodEqualToDefault, syncFoodImageToWeeklyPlan } from '../core/food-catalog';
 import { buildLocalMealMediaKey, isLocalMealMediaRef } from '../core/meal-image';
+import { getActiveAsyncStorageAdapter, type PersistedAppState } from './app-storage';
 import type { DayMealPlan, DefaultFoodOverrides, FoodItem } from '../types/domain';
 
 export interface MealMediaIdbDriver {
@@ -18,10 +35,15 @@ export interface ObjectUrlHost {
 
 export interface LocalMealMediaStore {
   saveMealImage: (foodId: string, blob: Blob) => Promise<string>;
+  saveMealImageByRef: (mediaRef: string, blob: Blob) => Promise<string>;
   loadMealImageBlob: (foodId: string) => Promise<Blob | null>;
+  loadMealImageBlobByRef: (mediaRef: string) => Promise<Blob | null>;
   ensureMealImageUrl: (mediaRef: string) => Promise<string | null>;
   getCachedUrl: (mediaRef: string) => string | null | undefined;
   deleteMealImage: (foodId: string) => Promise<void>;
+  deleteMealImageByRef: (mediaRef: string) => Promise<void>;
+  resetTransientRemoteFailures: () => void;
+  retryTransientRemoteFailures: () => void;
   clearAll: () => Promise<void>;
   subscribe: (listener: () => void) => () => void;
   getVersion: () => number;
@@ -84,6 +106,7 @@ export function createLocalMealMediaStore(options?: {
   const memoryBlobs = new Map<string, Blob>();
   const urlCache = new Map<string, string>();
   const missingKeys = new Set<string>();
+  const transientFailedRefs = new Set<string>();
   const inflightReads = new Map<string, Promise<string | null>>();
   const listeners = new Set<() => void>();
   let version = 0;
@@ -134,24 +157,51 @@ export function createLocalMealMediaStore(options?: {
     }
   };
 
-  return {
-    async saveMealImage(foodId: string, blob: Blob): Promise<string> {
-      const key = buildLocalMealMediaKey(foodId);
-      memoryBlobs.set(key, blob);
-      cacheObjectUrl(key, blob);
-      if (canUseIndexedDb) {
-        try {
-          await idbDriver.set(key, blob);
-        } catch {
-          // Giữ bản RAM fallback khi IndexedDB lỗi
-        }
+  const writeBlobByKey = async (key: string, blob: Blob): Promise<string> => {
+    memoryBlobs.set(key, blob);
+    transientFailedRefs.delete(key);
+    cacheObjectUrl(key, blob);
+    if (canUseIndexedDb) {
+      try {
+        await idbDriver.set(key, blob);
+      } catch {
+        // Giữ bản RAM fallback khi IndexedDB lỗi
       }
-      notify();
-      return key;
+    }
+    notify();
+    return key;
+  };
+
+  const removeBlobByKey = async (key: string): Promise<void> => {
+    memoryBlobs.delete(key);
+    missingKeys.delete(key);
+    transientFailedRefs.delete(key);
+    revokeUrlForKey(key);
+    notify();
+    if (canUseIndexedDb) {
+      try {
+        await idbDriver.del(key);
+      } catch {
+        // Bỏ qua lỗi xóa IDB
+      }
+    }
+  };
+
+  const storeApi: LocalMealMediaStore = {
+    async saveMealImage(foodId: string, blob: Blob): Promise<string> {
+      return writeBlobByKey(buildLocalMealMediaKey(foodId), blob);
+    },
+
+    async saveMealImageByRef(mediaRef: string, blob: Blob): Promise<string> {
+      return writeBlobByKey(mediaRef, blob);
     },
 
     async loadMealImageBlob(foodId: string): Promise<Blob | null> {
       return readBlobByKey(buildLocalMealMediaKey(foodId));
+    },
+
+    async loadMealImageBlobByRef(mediaRef: string): Promise<Blob | null> {
+      return readBlobByKey(mediaRef);
     },
 
     async ensureMealImageUrl(mediaRef: string): Promise<string | null> {
@@ -172,14 +222,34 @@ export function createLocalMealMediaStore(options?: {
 
       const task = (async () => {
         const blob = await readBlobByKey(mediaRef);
-        if (!blob) {
-          missingKeys.add(mediaRef);
+        if (blob) {
+          const url = cacheObjectUrl(mediaRef, blob);
           notify();
-          return null;
+          return url;
         }
-        const url = cacheObjectUrl(mediaRef, blob);
+
+        const parsedRemote = parseCloudMealMediaRef(mediaRef);
+        if (parsedRemote && isCloudMealMediaSyncEnabled()) {
+          const adapter = await resolveCloudMealMediaAdapter();
+          if (adapter.isConfigured()) {
+            const downloaded = await adapter.downloadMealImage(parsedRemote.storagePath);
+            if (downloaded.ok) {
+              await writeBlobByKey(mediaRef, downloaded.blob);
+              return urlCache.get(mediaRef) ?? null;
+            }
+            if (downloaded.reason === 'not_found') {
+              missingKeys.add(mediaRef);
+            } else {
+              transientFailedRefs.add(mediaRef);
+            }
+            notify();
+            return null;
+          }
+        }
+
+        missingKeys.add(mediaRef);
         notify();
-        return url;
+        return null;
       })().finally(() => {
         inflightReads.delete(mediaRef);
       });
@@ -200,23 +270,30 @@ export function createLocalMealMediaStore(options?: {
     },
 
     async deleteMealImage(foodId: string): Promise<void> {
-      const key = buildLocalMealMediaKey(foodId);
-      memoryBlobs.delete(key);
-      missingKeys.delete(key);
-      revokeUrlForKey(key);
-      notify();
-      if (canUseIndexedDb) {
-        try {
-          await idbDriver.del(key);
-        } catch {
-          // Bỏ qua lỗi xóa IDB
-        }
+      await removeBlobByKey(buildLocalMealMediaKey(foodId));
+    },
+
+    async deleteMealImageByRef(mediaRef: string): Promise<void> {
+      await removeBlobByKey(mediaRef);
+    },
+
+    resetTransientRemoteFailures(): void {
+      transientFailedRefs.clear();
+    },
+
+    retryTransientRemoteFailures(): void {
+      if (transientFailedRefs.size === 0) return;
+      const refs = Array.from(transientFailedRefs);
+      transientFailedRefs.clear();
+      for (const ref of refs) {
+        void storeApi.ensureMealImageUrl(ref);
       }
     },
 
     async clearAll(): Promise<void> {
       memoryBlobs.clear();
       missingKeys.clear();
+      transientFailedRefs.clear();
       for (const key of Array.from(urlCache.keys())) {
         revokeUrlForKey(key);
       }
@@ -241,6 +318,8 @@ export function createLocalMealMediaStore(options?: {
       return version;
     },
   };
+
+  return storeApi;
 }
 
 const defaultLocalMealMediaStore = createLocalMealMediaStore();
@@ -286,6 +365,249 @@ export function getLocalMealMediaVersion(): number {
   return activeLocalMealMediaStore.getVersion();
 }
 
+let customCloudMealMediaAdapter: CloudMealMediaAdapter | undefined;
+
+export function setActiveCloudMealMediaAdapter(adapter?: CloudMealMediaAdapter): void {
+  customCloudMealMediaAdapter = adapter;
+  activeLocalMealMediaStore.resetTransientRemoteFailures();
+}
+
+export function isCloudMealMediaSyncEnabled(): boolean {
+  if (customCloudMealMediaAdapter) {
+    return customCloudMealMediaAdapter.isConfigured();
+  }
+  return isSupabaseConfigured();
+}
+
+export async function resolveCloudMealMediaAdapter(): Promise<CloudMealMediaAdapter> {
+  if (customCloudMealMediaAdapter) {
+    return customCloudMealMediaAdapter;
+  }
+  const mod = await import('../adapters/supabase-meal-media');
+  return mod.getDefaultSupabaseMealMediaAdapter();
+}
+
+function defaultMediaIsOnline(): boolean {
+  if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') {
+    return navigator.onLine;
+  }
+  return true;
+}
+
+export async function syncUploadedMealImageToCloud(params: {
+  userId: string;
+  scope: AuthScope;
+  foodId: string;
+  blob: Blob;
+  isOnline?: () => boolean;
+}): Promise<boolean> {
+  if (!isCloudMealMediaSyncEnabled()) {
+    return false;
+  }
+  const storageAdapter = getActiveAsyncStorageAdapter();
+  const currentQueue = await readPendingMealMediaQueue(storageAdapter, params.scope);
+  await writePendingMealMediaQueue(
+    storageAdapter,
+    params.scope,
+    enqueueMediaUpload(currentQueue, params.foodId, params.userId),
+  );
+
+  const online = params.isOnline ? params.isOnline() : defaultMediaIsOnline();
+  if (!online) {
+    return false;
+  }
+
+  const adapter = await resolveCloudMealMediaAdapter();
+  if (!adapter.isConfigured()) {
+    return false;
+  }
+
+  const result = await adapter.uploadMealImage(params.userId, params.foodId, params.blob);
+  if (result.ok) {
+    const latestQueue = await readPendingMealMediaQueue(storageAdapter, params.scope);
+    await writePendingMealMediaQueue(
+      storageAdapter,
+      params.scope,
+      dequeueMediaUpload(latestQueue, params.foodId),
+    );
+    return true;
+  }
+  return false;
+}
+
+export async function syncDeletedMealImageToCloud(params: {
+  userId: string;
+  scope: AuthScope;
+  foodId: string;
+  isOnline?: () => boolean;
+}): Promise<boolean> {
+  if (!isCloudMealMediaSyncEnabled()) {
+    return false;
+  }
+  const storagePath = buildMealImageStoragePath(params.userId, params.foodId);
+  const storageAdapter = getActiveAsyncStorageAdapter();
+  const currentQueue = await readPendingMealMediaQueue(storageAdapter, params.scope);
+  await writePendingMealMediaQueue(
+    storageAdapter,
+    params.scope,
+    enqueueMediaDelete(currentQueue, storagePath, params.foodId),
+  );
+
+  const online = params.isOnline ? params.isOnline() : defaultMediaIsOnline();
+  if (!online) {
+    return false;
+  }
+
+  const adapter = await resolveCloudMealMediaAdapter();
+  if (!adapter.isConfigured()) {
+    return false;
+  }
+
+  const result = await adapter.deleteMealImage(storagePath);
+  if (result.ok) {
+    const latestQueue = await readPendingMealMediaQueue(storageAdapter, params.scope);
+    await writePendingMealMediaQueue(
+      storageAdapter,
+      params.scope,
+      dequeueMediaDelete(latestQueue, storagePath),
+    );
+    return true;
+  }
+  return false;
+}
+
+export async function drainPendingMealMediaQueue(params: {
+  userId: string;
+  scope: AuthScope;
+  isOnline?: () => boolean;
+}): Promise<void> {
+  if (!isCloudMealMediaSyncEnabled()) {
+    return;
+  }
+  const online = params.isOnline ? params.isOnline() : defaultMediaIsOnline();
+  if (!online) {
+    return;
+  }
+  const adapter = await resolveCloudMealMediaAdapter();
+  if (!adapter.isConfigured()) {
+    return;
+  }
+
+  const storageAdapter = getActiveAsyncStorageAdapter();
+  let queue = await readPendingMealMediaQueue(storageAdapter, params.scope);
+  if (queue.deletes.length === 0 && queue.uploads.length === 0) {
+    return;
+  }
+
+  for (const storagePath of [...queue.deletes]) {
+    const res = await adapter.deleteMealImage(storagePath);
+    if (res.ok) {
+      queue = dequeueMediaDelete(queue, storagePath);
+      await writePendingMealMediaQueue(storageAdapter, params.scope, queue);
+    }
+  }
+
+  for (const foodId of [...queue.uploads]) {
+    const cloudRef = buildCloudMealMediaRef(params.userId, foodId);
+    const blob =
+      (await activeLocalMealMediaStore.loadMealImageBlobByRef(cloudRef)) ??
+      (await activeLocalMealMediaStore.loadMealImageBlob(foodId));
+    if (!blob) {
+      queue = dequeueMediaUpload(queue, foodId);
+      await writePendingMealMediaQueue(storageAdapter, params.scope, queue);
+      continue;
+    }
+    const res = await adapter.uploadMealImage(params.userId, foodId, blob);
+    if (res.ok) {
+      queue = dequeueMediaUpload(queue, foodId);
+      await writePendingMealMediaQueue(storageAdapter, params.scope, queue);
+    }
+  }
+}
+
+export async function handleMealMediaOnlineRecovery(params: {
+  userId: string;
+  scope: AuthScope;
+  isOnline?: () => boolean;
+}): Promise<void> {
+  activeLocalMealMediaStore.retryTransientRemoteFailures();
+  await drainPendingMealMediaQueue(params);
+}
+
+export async function migrateStateLocalMealImagesToCloud(params: {
+  state: PersistedAppState;
+  userId: string;
+  scope: AuthScope;
+  isOnline?: () => boolean;
+}): Promise<PersistedAppState> {
+  if (!isCloudMealMediaSyncEnabled()) {
+    return params.state;
+  }
+  const localFoodIds = collectLocalOnlyMealMediaFoodIds(params.state);
+  if (localFoodIds.length === 0) {
+    return params.state;
+  }
+
+  const replacements: Record<string, string> = {};
+  for (const foodId of localFoodIds) {
+    const blob = await activeLocalMealMediaStore.loadMealImageBlob(foodId);
+    const cloudRef = buildCloudMealMediaRef(params.userId, foodId);
+    replacements[buildLocalMealMediaKey(foodId)] = cloudRef;
+    if (blob) {
+      await activeLocalMealMediaStore.saveMealImageByRef(cloudRef, blob);
+      void syncUploadedMealImageToCloud({
+        userId: params.userId,
+        scope: params.scope,
+        foodId,
+        blob,
+        isOnline: params.isOnline,
+      });
+    }
+  }
+
+  return rewriteStateMealMediaRefs(params.state, replacements);
+}
+
+export async function cleanupRemovedFoodImages(params: {
+  foodIds: readonly string[];
+  previousImageUrls?: readonly (string | undefined)[];
+  authUser?: AuthUser | null;
+  authScope?: AuthScope;
+  isOnline?: () => boolean;
+}): Promise<void> {
+  const { foodIds, previousImageUrls, authUser, authScope, isOnline } = params;
+  const shouldSyncRemote = Boolean(
+    authUser &&
+      authScope &&
+      authScope !== AUTH_CONSTANTS.GUEST_SCOPE &&
+      isCloudMealMediaSyncEnabled(),
+  );
+
+  for (let i = 0; i < foodIds.length; i += 1) {
+    const foodId = foodIds[i];
+    const prevUrl = previousImageUrls?.[i];
+    await activeLocalMealMediaStore.deleteMealImage(foodId);
+
+    if (authUser) {
+      const cloudRef = buildCloudMealMediaRef(authUser.id, foodId);
+      await activeLocalMealMediaStore.deleteMealImageByRef(cloudRef);
+    }
+
+    if (shouldSyncRemote && authUser && authScope) {
+      const hadPrevCheck = previousImageUrls !== undefined;
+      const shouldDeleteRemote = !hadPrevCheck || isLocalMealMediaRef(prevUrl);
+      if (shouldDeleteRemote) {
+        void syncDeletedMealImageToCloud({
+          userId: authUser.id,
+          scope: authScope,
+          foodId,
+          isOnline,
+        });
+      }
+    }
+  }
+}
+
 export interface FoodImageMutationContext {
   customFoods: FoodItem[];
   defaultFoodOverrides: DefaultFoodOverrides;
@@ -300,6 +622,9 @@ export async function applyFoodCustomImageMutation(params: {
   commit: (patch: Partial<FoodImageMutationContext>) => void;
   showToast?: (text: string, tone?: 'success' | 'info' | 'error') => void;
   silent?: boolean;
+  authUser?: AuthUser | null;
+  authScope?: AuthScope;
+  isOnline?: () => boolean;
 }): Promise<void> {
   const initialState = params.getState();
   const existsInCustom = initialState.customFoods.some((f) => f.id === params.foodId);
@@ -308,7 +633,20 @@ export async function applyFoodCustomImageMutation(params: {
     return;
   }
 
-  const mediaRef = await saveLocalMealImage(params.foodId, params.blob);
+  const useCloudMedia = Boolean(
+    params.authUser &&
+      params.authScope &&
+      params.authScope !== AUTH_CONSTANTS.GUEST_SCOPE &&
+      isCloudMealMediaSyncEnabled(),
+  );
+  const mediaRef =
+    useCloudMedia && params.authUser
+      ? await activeLocalMealMediaStore.saveMealImageByRef(
+          buildCloudMealMediaRef(params.authUser.id, params.foodId),
+          params.blob,
+        )
+      : await saveLocalMealImage(params.foodId, params.blob);
+
   const state = params.getState();
   const customIndex = state.customFoods.findIndex((f) => f.id === params.foodId);
 
@@ -320,6 +658,15 @@ export async function applyFoodCustomImageMutation(params: {
     params.commit({ customFoods: nextCustomFoods, days: nextDays });
     if (!params.silent) {
       params.showToast?.(`Đã cập nhật ảnh cho "${state.customFoods[customIndex].name}"!`);
+    }
+    if (useCloudMedia && params.authUser && params.authScope) {
+      void syncUploadedMealImageToCloud({
+        userId: params.authUser.id,
+        scope: params.authScope,
+        foodId: params.foodId,
+        blob: params.blob,
+        isOnline: params.isOnline,
+      });
     }
     return;
   }
@@ -337,6 +684,15 @@ export async function applyFoodCustomImageMutation(params: {
   if (!params.silent) {
     params.showToast?.(`Đã cập nhật ảnh cho "${updatedOverride.name}"!`);
   }
+  if (useCloudMedia && params.authUser && params.authScope) {
+    void syncUploadedMealImageToCloud({
+      userId: params.authUser.id,
+      scope: params.authScope,
+      foodId: params.foodId,
+      blob: params.blob,
+      isOnline: params.isOnline,
+    });
+  }
 }
 
 export async function applyFoodResetImageMutation(params: {
@@ -346,8 +702,16 @@ export async function applyFoodResetImageMutation(params: {
   commit: (patch: Partial<FoodImageMutationContext>) => void;
   showToast?: (text: string, tone?: 'success' | 'info' | 'error') => void;
   silent?: boolean;
+  authUser?: AuthUser | null;
+  authScope?: AuthScope;
+  isOnline?: () => boolean;
 }): Promise<void> {
-  await deleteLocalMealImage(params.foodId);
+  await cleanupRemovedFoodImages({
+    foodIds: [params.foodId],
+    authUser: params.authUser,
+    authScope: params.authScope,
+    isOnline: params.isOnline,
+  });
   const state = params.getState();
   const customIndex = state.customFoods.findIndex((f) => f.id === params.foodId);
 

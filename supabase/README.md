@@ -7,7 +7,8 @@ MealPilot sử dụng Supabase Free Tier (`$0`) cho xác thực **Google / Email
 1. Đăng nhập [Supabase Dashboard](https://supabase.com/dashboard) và mở project của bạn.
 2. Vào **SQL Editor** -> **New query**.
 3. Mở file [`supabase/migrations/20261207_create_user_app_states.sql`](migrations/20261207_create_user_app_states.sql), sao chép toàn bộ nội dung và bấm **Run**.
-4. Vào **Table Editor** -> xác nhận bảng `public.user_app_states` đã được tạo và hiển thị nhãn **RLS enabled**.
+4. Mở tiếp file [`supabase/migrations/20261207_create_meal_images_bucket.sql`](migrations/20261207_create_meal_images_bucket.sql), sao chép toàn bộ nội dung và bấm **Run** để tạo bucket riêng tư `meal-images` cho **Ảnh món ăn tùy chỉnh**.
+5. Vào **Table Editor** -> xác nhận bảng `public.user_app_states` hiển thị nhãn **RLS enabled**, và vào **Storage** -> xác nhận bucket `meal-images` ở trạng thái **Private**.
 
 ## 2. Bật Google & Email Auth
 
@@ -32,3 +33,5 @@ VITE_SUPABASE_ANON_KEY=<anon-public-key>
 ## 4. Kiểm tra cô lập dữ liệu (RLS)
 
 Bảng `public.user_app_states` áp dụng 4 policy (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) cho vai trò `authenticated` với điều kiện `auth.uid() = user_id`. Người dùng A không thể đọc, ghi hoặc xóa snapshot của người dùng B.
+
+Bucket `meal-images` trên **Supabase Storage** là bucket riêng tư (`public = false`) áp dụng 4 policy trên `storage.objects` cho vai trò `authenticated` với điều kiện `(storage.foldername(name))[1] = auth.uid()::text`, cô lập đường dẫn `<user_id>/<foodId>.webp` theo từng **Tài khoản người dùng**.

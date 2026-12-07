@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** resolved
 
 # Ảnh món ăn tùy chỉnh & Mở khóa Cập nhật ảnh từ Kho món
 

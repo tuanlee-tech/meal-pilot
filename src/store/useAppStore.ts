@@ -334,6 +334,21 @@ function scheduleCloudSyncForCurrentUser(
   });
 }
 
+function cleanupFoodImagesForStore(
+  get: () => AppStore,
+  foodIds: readonly string[],
+  previousImageUrls?: readonly (string | undefined)[],
+): void {
+  void loadMealMedia().then((m) =>
+    m.cleanupRemovedFoodImages({
+      ...get(),
+      foodIds,
+      previousImageUrls,
+      isOnline: isNetworkOnline,
+    }),
+  );
+}
+
 export const useAppStore = create<AppStore>((set, get) => ({
   ...initial,
   hydrated: !hasIndexedDbRuntime,
@@ -394,6 +409,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (state.syncPending || state.syncStatus === 'offline' || state.syncStatus === 'error') {
       void get().syncNow({ silent: true });
     }
+    void resolveCloudSyncRuntime().then((r) => r.onNetworkOnline(buildCloudSyncContext(set, get)));
   },
 
   hydrate: async (options) => {
@@ -1005,7 +1021,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       ingredients: draft.ingredients !== undefined ? validated.item.ingredients : existing.ingredients,
     };
     if (draft.imageUrl === null || draft.imageUrl === '') {
-      void loadMealMedia().then((m) => m.deleteLocalMealImage(foodId));
+      cleanupFoodImagesForStore(get, [foodId], [existing.imageUrl]);
     }
     const nextCustomFoods = state.customFoods.map((item) => (item.id === foodId ? updatedItem : item));
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
@@ -1030,7 +1046,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
   deleteCustomFood: (foodId) => {
     const state = get();
-    if (!state.customFoods.some((item) => item.id === foodId)) {
+    const deletedItem = state.customFoods.find((item) => item.id === foodId);
+    if (!deletedItem) {
       return;
     }
     const nextCustomFoods = state.customFoods.filter((item) => item.id !== foodId);
@@ -1052,7 +1069,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       excludedFoodIds: nextExcluded,
       days: nextDays,
     });
-    void loadMealMedia().then((m) => m.deleteLocalMealImage(foodId));
+    cleanupFoodImagesForStore(get, [foodId], [deletedItem.imageUrl]);
     get().showToast('Đã xóa món ăn khỏi Kho món và cập nhật lịch ăn tuần', 'info');
   },
 
@@ -1072,7 +1089,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       id: baseFood.id,
     };
     if (draft.imageUrl === null || draft.imageUrl === '') {
-      void loadMealMedia().then((m) => m.deleteLocalMealImage(foodId));
+      cleanupFoodImagesForStore(get, [foodId], [existing.imageUrl]);
       if (baseFood.imageUrl) {
         updatedItem.imageUrl = baseFood.imageUrl;
       } else {
@@ -1147,12 +1164,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
       targetCalories: plan.targetCalories,
       mealStructure: state.mealStructure,
     });
+    const prevOverrideUrl = state.defaultFoodOverrides[foodId]?.imageUrl;
     persistAndSet(set, get, {
       defaultFoodOverrides: restored.defaultFoodOverrides,
       deletedDefaultFoodIds: restored.deletedDefaultFoodIds,
       days: restored.days,
     });
-    void loadMealMedia().then((m) => m.deleteLocalMealImage(foodId));
+    cleanupFoodImagesForStore(get, [foodId], [prevOverrideUrl]);
     if (restored.restoredFood) {
       get().showToast(`Đã khôi phục mặc định cho "${restored.restoredFood.name}"!`);
     }
@@ -1177,11 +1195,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
       days: restoredAll.days,
     });
     if (overriddenIds.length > 0) {
-      void loadMealMedia().then((m) => {
-        for (const id of overriddenIds) {
-          void m.deleteLocalMealImage(id);
-        }
-      });
+      cleanupFoodImagesForStore(
+        get,
+        overriddenIds,
+        overriddenIds.map((id) => state.defaultFoodOverrides[id]?.imageUrl),
+      );
     }
     get().showToast('Đã khôi phục toàn bộ 24 món mặc định gốc!');
   },
@@ -1189,25 +1207,27 @@ export const useAppStore = create<AppStore>((set, get) => ({
   setFoodCustomImage: async (foodId, blob, options) => {
     const { applyFoodCustomImageMutation } = await loadMealMedia();
     await applyFoodCustomImageMutation({
+      ...get(),
       foodId,
       blob,
       defaultFoods: DEFAULT_FOODS,
       getState: get,
       commit: (patch) => persistAndSet(set, get, patch),
-      showToast: get().showToast,
       silent: options?.silent,
+      isOnline: isNetworkOnline,
     });
   },
 
   resetFoodImage: async (foodId, options) => {
     const { applyFoodResetImageMutation } = await loadMealMedia();
     await applyFoodResetImageMutation({
+      ...get(),
       foodId,
       defaultFoods: DEFAULT_FOODS,
       getState: get,
       commit: (patch) => persistAndSet(set, get, patch),
-      showToast: get().showToast,
       silent: options?.silent,
+      isOnline: isNetworkOnline,
     });
   },
 

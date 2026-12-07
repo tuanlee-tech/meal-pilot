@@ -29,6 +29,7 @@ import { CUSTOM_FOOD_CONSTANTS, MEAL_IMAGE_CONSTANTS } from '../../config/consta
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
 import { validateCustomIngredientDraft, type CustomIngredientDraft } from '../../core/custom-food';
 import { inferIngredientScalable } from '../../core/food-catalog';
+import { isCloudMealMediaRef } from '../../core/cloud-meal-media';
 import { isLocalMealMediaRef, resolveMealImageAttrs } from '../../core/meal-image';
 import { SLOT_META } from '../meal-plan/constants';
 import {
@@ -787,7 +788,9 @@ export function CustomFoodsPage({
                       {pendingImageAction.kind === 'replace'
                         ? `Đã nén WebP (${Math.max(1, Math.round(pendingImageAction.bytes / 1024))} KB)`
                         : hasCustomOrPendingImage
-                          ? 'Đang dùng ảnh tùy chỉnh cục bộ'
+                          ? isCloudMealMediaRef(editingEntry?.item.imageUrl)
+                            ? 'Đang dùng ảnh tùy chỉnh (đồng bộ đám mây)'
+                            : 'Đang dùng ảnh tùy chỉnh cục bộ'
                           : 'Tự động cắt vuông 1:1 và nén nhẹ'}
                     </div>
 

@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** resolved
 
 # Tài khoản người dùng (Google & Email), Đồng bộ đám mây & Luồng khởi tạo lần đầu
 

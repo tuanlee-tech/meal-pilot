@@ -5,7 +5,7 @@ Các quyết định thiết kế đã chốt của đợt này lưu tại [phas
 
 > **Nguyên tắc thực thi**: Mỗi ticket triển khai trong **1 phiên chat mới sạch bối cảnh** bằng skill `/implement`, chọn model theo cột `Model` (tra tên model tại [docs/agents/model-routing.md](../docs/agents/model-routing.md)).
 
-## Phase 3 (Đang mở)
+## Phase 3 (Đã hoàn thành)
 
 Thêm **Ảnh món ăn tùy chỉnh** & mở khóa **Cập nhật ảnh** từ **Kho món**, bổ sung **Luồng khởi tạo ban đầu** (Onboarding) và đăng nhập **Google / Email** (Supabase) để mỗi **Tài khoản người dùng** có **Hồ sơ cơ thể** và dữ liệu đồng bộ riêng.
 
@@ -22,7 +22,7 @@ Thêm **Ảnh món ăn tùy chỉnh** & mở khóa **Cập nhật ảnh** từ *
 | 1b *(song song được với 1a)* | [auth-and-onboarding/01 — Luồng khởi tạo ban đầu (Onboarding Screen) 3 bước cho người dùng mới](auth-and-onboarding/issues/01-luong-khoi-tao-lan-dau-onboarding.md) | None | `resolved` | Mạnh |
 | 2 | [auth-and-onboarding/02 — Đăng nhập Google & Email (Supabase) và Cô lập Hồ sơ cơ thể theo từng User](auth-and-onboarding/issues/02-dang-nhap-google-email-va-tach-ho-so-theo-user.md) | `auth-and-onboarding/01` | `resolved` | Mạnh |
 | 3 | [auth-and-onboarding/03 — Đồng bộ đám mây theo User và Gộp dữ liệu Khách khi đăng nhập lần đầu](auth-and-onboarding/issues/03-dong-bo-dam-may-va-gop-du-lieu-khach.md) | `auth-and-onboarding/02` | `resolved` | Mạnh |
-| 4 | [custom-meal-images/02 — Đồng bộ Ảnh món ăn tùy chỉnh lên Cloud Storage theo User](custom-meal-images/issues/02-dong-bo-anh-mon-an-len-cloud-storage.md) | `custom-meal-images/01`, `auth-and-onboarding/03` | `ready-for-agent` | Vừa |
+| 4 | [custom-meal-images/02 — Đồng bộ Ảnh món ăn tùy chỉnh lên Cloud Storage theo User](custom-meal-images/issues/02-dong-bo-anh-mon-an-len-cloud-storage.md) | `custom-meal-images/01`, `auth-and-onboarding/03` | `resolved` | Vừa |
 
 ## Phase 2 (Đã hoàn thành)
 
