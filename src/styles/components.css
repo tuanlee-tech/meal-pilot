@@ -129,6 +129,27 @@ button.fm-sheet-close {
   border-radius: 9999px;
   background: rgba(142, 142, 147, 0.38);
   margin: 8px auto 4px;
+  flex-shrink: 0;
+}
+
+.sheet-modal .fm-sheet-head {
+  flex-shrink: 0;
+}
+
+.sheet-modal .sheet-modal-inner {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+
+.sheet-modal .sheet-modal-inner > .page-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: calc(26px + var(--f7-safe-area-bottom, 0px)) !important;
 }
 
 /* ==================== PRESERVED SHARED & PAGE 2-4 STYLES ==================== */

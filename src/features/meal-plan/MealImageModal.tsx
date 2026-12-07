@@ -1,6 +1,6 @@
 import React from 'react';
 import { f7, PageContent, Sheet } from 'framework7-react';
-import { CameraImageIcon, CloseXIcon, MealSlotBadgeIcon } from '../../components/ui';
+import { CameraImageIcon, CloseXIcon, MealSlotBadgeIcon, SheetPortal } from '../../components/ui';
 import { resolveMealImageAttrs } from '../../core/meal-image';
 import type { PlannedMeal } from '../../types/domain';
 import { SLOT_META } from './constants';
@@ -24,7 +24,8 @@ export function MealImageModal({ meal, onClose }: MealImageModalProps) {
   const meta = meal ? SLOT_META[meal.slotType] : SLOT_META.breakfast;
 
   return (
-    <Sheet
+    <SheetPortal>
+      <Sheet
       className="fm-image-sheet"
       opened={meal !== null}
       onSheetClosed={onClose}
@@ -90,7 +91,8 @@ export function MealImageModal({ meal, onClose }: MealImageModalProps) {
           </div>
         )}
       </PageContent>
-    </Sheet>
+      </Sheet>
+    </SheetPortal>
   );
 }
 

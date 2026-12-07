@@ -685,36 +685,35 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                       )}
                     </div>
                 )}
-
-                {sheetsMounted && (
-                  <Suspense fallback={null}>
-                    <LazyMealPlanSheets
-                      days={days}
-                      targetCalories={targetCalories}
-                      mealStructure={mealStructure}
-                      swapSource={swapSource}
-                      swapTargetDayIndex={swapTargetDayIndex}
-                      onChangeSwapTargetDay={setSwapTargetDayIndex}
-                      onCloseSwap={() => setSwapSource(null)}
-                      onConfirmSwap={swapMeals}
-                      pickerTarget={pickerTarget}
-                      pickerQuery={pickerQuery}
-                      onChangePickerQuery={setPickerQuery}
-                      pickerSlotFilter={pickerSlotFilter}
-                      onChangePickerSlot={setPickerSlotFilter}
-                      pickerStyleFilter={pickerStyleFilter}
-                      onChangePickerStyle={setPickerStyleFilter}
-                      pickerFoods={pickerFoods}
-                      onClosePicker={() => setPickerTarget(null)}
-                      onSelectPickerFood={assignMealSlotFood}
-                    />
-                  </Suspense>
-                )}
               </>
             )}
           </>
         )}
       </motion.div>
+      {sheetsMounted && (
+        <Suspense fallback={null}>
+          <LazyMealPlanSheets
+            days={days}
+            targetCalories={targetCalories}
+            mealStructure={mealStructure}
+            swapSource={swapSource}
+            swapTargetDayIndex={swapTargetDayIndex}
+            onChangeSwapTargetDay={setSwapTargetDayIndex}
+            onCloseSwap={() => setSwapSource(null)}
+            onConfirmSwap={swapMeals}
+            pickerTarget={pickerTarget}
+            pickerQuery={pickerQuery}
+            onChangePickerQuery={setPickerQuery}
+            pickerSlotFilter={pickerSlotFilter}
+            onChangePickerSlot={setPickerSlotFilter}
+            pickerStyleFilter={pickerStyleFilter}
+            onChangePickerStyle={setPickerStyleFilter}
+            pickerFoods={pickerFoods}
+            onClosePicker={() => setPickerTarget(null)}
+            onSelectPickerFood={assignMealSlotFood}
+          />
+        </Suspense>
+      )}
       {previewMeal !== null && (
         <Suspense fallback={null}>
           <LazyMealImageModal

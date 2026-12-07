@@ -45,7 +45,10 @@ describe('CRUD Bữa đã lên trên Lịch ngày & Đổi buổi xuyên ngày (
     fireEvent.click(pickButtons[1]);
 
     const pickerSearch = await screen.findByPlaceholderText(/Tìm tên món hoặc nguyên liệu/i, {}, { timeout: 4000 });
-    expect(container.querySelector('.fm-food-picker-sheet .list.media-list')).not.toBeNull();
+    const pickerSheet = container.querySelector('.fm-food-picker-sheet');
+    expect(pickerSheet?.querySelector('.list.media-list')).not.toBeNull();
+    expect(pickerSheet?.parentElement?.classList.contains('framework7-root')).toBe(true);
+    expect(pickerSheet?.closest('.page-content')).toBeNull();
 
     // Lọc theo Bữa & Phong cách nấu rồi tìm kiếm
     const breakfastFilterBtn = container.querySelector('.fm-food-picker-sheet [aria-label="Lọc theo bữa"] button:nth-child(2)') as HTMLElement;

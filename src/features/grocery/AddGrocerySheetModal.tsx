@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Block, BlockTitle, Button, f7, List, ListInput, PageContent, Sheet } from 'framework7-react';
-import { CloseXIcon } from '../../components/ui';
+import { CloseXIcon, SheetPortal } from '../../components/ui';
 import type { GroceryCategory } from '../../types/domain';
 
 interface AddGrocerySheetModalProps {
@@ -40,8 +40,9 @@ export function AddGrocerySheetModal({ opened, onClose, onAdd }: AddGrocerySheet
   };
 
   return (
-    <Sheet
-      className="fm-add-grocery-sheet"
+    <SheetPortal>
+      <Sheet
+        className="fm-add-grocery-sheet"
       opened={opened}
       onSheetClosed={onClose}
       backdrop
@@ -101,7 +102,8 @@ export function AddGrocerySheetModal({ opened, onClose, onAdd }: AddGrocerySheet
           </Button>
         </Block>
       </PageContent>
-    </Sheet>
+      </Sheet>
+    </SheetPortal>
   );
 }
 

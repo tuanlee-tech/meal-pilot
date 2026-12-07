@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Block, Button, f7, List, ListInput, PageContent, Sheet } from 'framework7-react';
 import { CloseXIcon } from '../../components/ui/ModernIcons';
+import { SheetPortal } from '../../components/ui/SheetPortal';
 import type { GroceryItem } from '../../types/domain';
 
 interface PriceSheetModalProps {
@@ -96,8 +97,9 @@ export function PriceSheetModal({ item, onClose, onSavePrice }: PriceSheetModalP
     : 0;
 
   return (
-    <Sheet
-      className="fm-price-sheet"
+    <SheetPortal>
+      <Sheet
+        className="fm-price-sheet"
       opened={item !== null}
       onSheetClosed={onClose}
       backdrop
@@ -170,7 +172,8 @@ export function PriceSheetModal({ item, onClose, onSavePrice }: PriceSheetModalP
           </>
         )}
       </PageContent>
-    </Sheet>
+      </Sheet>
+    </SheetPortal>
   );
 }
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Block, Button, f7, List, ListInput, PageContent, Sheet } from 'framework7-react';
-import { CloseXIcon } from '../../components/ui';
+import { CloseXIcon, SheetPortal } from '../../components/ui';
 import type { BodyMetricEntry } from '../../storage/app-storage';
 
 interface MetricSheetModalProps {
@@ -79,8 +79,9 @@ export function MetricSheetModal({
   };
 
   return (
-    <Sheet
-      className="fm-metric-sheet"
+    <SheetPortal>
+      <Sheet
+        className="fm-metric-sheet"
       opened={opened}
       onSheetClosed={onClose}
       backdrop
@@ -180,7 +181,8 @@ export function MetricSheetModal({
           </Button>
         </Block>
       </PageContent>
-    </Sheet>
+      </Sheet>
+    </SheetPortal>
   );
 }
 

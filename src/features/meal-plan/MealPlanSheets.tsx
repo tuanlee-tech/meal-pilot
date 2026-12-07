@@ -1,6 +1,7 @@
 import React from 'react';
 import { f7, List, ListItem, PageContent, Sheet } from 'framework7-react';
 import { CloseXIcon, MealSlotBadgeIcon, SearchGlassIcon } from '../../components/ui/ModernIcons';
+import { SheetPortal } from '../../components/ui/SheetPortal';
 import { getSlotCalorieBudget, isEmptyMeal } from '../../core/meal-matcher';
 import type {
   CookingStyleFilter,
@@ -79,7 +80,7 @@ export function MealPlanSheets({
   };
 
   return (
-    <>
+    <SheetPortal>
       <Sheet
         className="fm-swap-sheet"
         opened={swapSource !== null}
@@ -288,7 +289,7 @@ export function MealPlanSheets({
           )}
         </PageContent>
       </Sheet>
-    </>
+    </SheetPortal>
   );
 }
 

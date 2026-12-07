@@ -11,7 +11,7 @@ import {
   Sheet,
   Stepper,
 } from 'framework7-react';
-import { CloseXIcon, LockGlyphIcon, SegmentedTabs } from '../../components/ui';
+import { CloseXIcon, LockGlyphIcon, SegmentedTabs, SheetPortal } from '../../components/ui';
 import { NUTRITION_CONSTANTS, RECALIBRATION_CONSTANTS } from '../../config/constants';
 import type {
   BaselineCheckpoint,
@@ -129,8 +129,9 @@ export function ProfileSheetModal({
   };
 
   return (
-    <Sheet
-      className="fm-profile-sheet"
+    <SheetPortal>
+      <Sheet
+        className="fm-profile-sheet"
       opened={opened}
       onSheetClosed={onClose}
       backdrop
@@ -381,7 +382,8 @@ export function ProfileSheetModal({
           )}
         </Block>
       </PageContent>
-    </Sheet>
+      </Sheet>
+    </SheetPortal>
   );
 }
 

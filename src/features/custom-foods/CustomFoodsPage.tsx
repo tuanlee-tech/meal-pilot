@@ -19,6 +19,7 @@ import {
   PlusTinyIcon,
   RefreshIcon,
   SearchGlassIcon,
+  SheetPortal,
 } from '../../components/ui';
 import { CUSTOM_FOOD_CONSTANTS } from '../../config/constants';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
@@ -531,8 +532,9 @@ export function CustomFoodsPage({ f7router, actionsOverride }: CustomFoodsPagePr
         </motion.div>
       </motion.div>
 
-      <Sheet
-        className="fm-add-custom-food-sheet"
+      <SheetPortal>
+        <Sheet
+          className="fm-add-custom-food-sheet"
         containerEl=".framework7-root"
         opened={sheetOpened}
         onSheetClosed={() => setSheetOpened(false)}
@@ -876,7 +878,8 @@ export function CustomFoodsPage({ f7router, actionsOverride }: CustomFoodsPagePr
             </Block>
           </PageContent>
         )}
-      </Sheet>
+        </Sheet>
+      </SheetPortal>
     </>
   );
 }
