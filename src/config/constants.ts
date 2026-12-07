@@ -238,3 +238,11 @@ export const CUSTOM_FOOD_CONSTANTS = {
   MAX_INGREDIENT_NAME_LENGTH: 80,
 } as const;
 
+export const AUTH_CONSTANTS = {
+  GUEST_SCOPE: 'guest',
+  USER_SCOPE_PREFIX: 'user:',
+  MIN_PASSWORD_LENGTH: 6,
+  UNCONFIGURED_MESSAGE:
+    'Chưa cấu hình VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY. Ứng dụng đang chạy ở Chế độ Khách.',
+} as const;
+

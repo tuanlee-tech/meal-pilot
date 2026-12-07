@@ -1,6 +1,7 @@
 import { get as idbGet, set as idbSet } from 'idb-keyval';
 import { z } from 'zod';
 import {
+  AUTH_CONSTANTS,
   CUSTOM_FOOD_CONSTANTS,
   MEAL_STRUCTURE_CONSTANTS,
   NUTRITION_CONSTANTS,
@@ -8,6 +9,7 @@ import {
   STORAGE_KEYS,
 } from '../config/constants';
 import { ENV } from '../config/env';
+import { resolveScopedStorageKey, type AuthScope } from '../core/auth-scope';
 import { calculateNutritionPlan } from '../core/calculator';
 import { resolvePersistedMealImageUrl } from '../core/meal-image';
 import { generateWeeklyPlan } from '../core/meal-matcher';
@@ -599,6 +601,7 @@ export function createIdbStorageAdapter(options?: {
 
 const defaultAsyncStorageAdapter = createIdbStorageAdapter();
 let activeAsyncStorageAdapter: AsyncStorageAdapter = defaultAsyncStorageAdapter;
+let activeStorageScope: AuthScope = AUTH_CONSTANTS.GUEST_SCOPE;
 
 export function setActiveAsyncStorageAdapter(adapter?: AsyncStorageAdapter): void {
   activeAsyncStorageAdapter = adapter ?? defaultAsyncStorageAdapter;
@@ -606,6 +609,14 @@ export function setActiveAsyncStorageAdapter(adapter?: AsyncStorageAdapter): voi
 
 export function getActiveAsyncStorageAdapter(): AsyncStorageAdapter {
   return activeAsyncStorageAdapter;
+}
+
+export function setActiveStorageScope(scope: AuthScope): void {
+  activeStorageScope = scope;
+}
+
+export function getActiveStorageScope(): AuthScope {
+  return activeStorageScope;
 }
 
 export async function requestPersistentStorage(
@@ -633,13 +644,16 @@ async function safeSetAsyncItem(adapter: AsyncStorageAdapter, key: string, value
 export async function loadAppStateFromAsyncStorage(options?: {
   asyncAdapter?: AsyncStorageAdapter;
   legacySyncAdapter?: StorageAdapter;
+  scope?: AuthScope;
 }): Promise<PersistedAppState> {
   const asyncAdapter = options?.asyncAdapter ?? activeAsyncStorageAdapter;
   const legacySyncAdapter = options?.legacySyncAdapter ?? browserStorageAdapter;
+  const scope = options?.scope ?? activeStorageScope;
+  const storageKey = resolveScopedStorageKey(scope);
 
   let rawIdb: string | null = null;
   try {
-    rawIdb = await asyncAdapter.getItem(STORAGE_KEYS.APP_STATE_V1);
+    rawIdb = await asyncAdapter.getItem(storageKey);
   } catch (err) {
     console.warn('[MealPilot] Failed to read IndexedDB storage, checking fallback', err);
     rawIdb = null;
@@ -649,35 +663,41 @@ export async function loadAppStateFromAsyncStorage(options?: {
     return parseAndHydrateRawState(rawIdb, 'IndexedDB') ?? createDefaultAppState();
   }
 
-  let rawLegacy: string | null = null;
-  try {
-    rawLegacy = legacySyncAdapter.getItem(STORAGE_KEYS.APP_STATE_V1);
-  } catch {
-    rawLegacy = null;
-  }
+  if (scope === AUTH_CONSTANTS.GUEST_SCOPE) {
+    let rawLegacy: string | null = null;
+    try {
+      rawLegacy = legacySyncAdapter.getItem(storageKey);
+    } catch {
+      rawLegacy = null;
+    }
 
-  if (rawLegacy !== null) {
-    const migratedState = parseAndHydrateRawState(rawLegacy, 'localStorage');
-    if (migratedState) {
-      await safeSetAsyncItem(asyncAdapter, STORAGE_KEYS.APP_STATE_V1, JSON.stringify(migratedState));
-      return migratedState;
+    if (rawLegacy !== null) {
+      const migratedState = parseAndHydrateRawState(rawLegacy, 'localStorage');
+      if (migratedState) {
+        await safeSetAsyncItem(asyncAdapter, storageKey, JSON.stringify(migratedState));
+        return migratedState;
+      }
     }
   }
 
   const fresh = createDefaultAppState();
-  await safeSetAsyncItem(asyncAdapter, STORAGE_KEYS.APP_STATE_V1, JSON.stringify(fresh));
+  await safeSetAsyncItem(asyncAdapter, storageKey, JSON.stringify(fresh));
   return fresh;
 }
 
 export async function saveAppStateAsync(
   state: PersistedAppState,
   adapter: AsyncStorageAdapter = activeAsyncStorageAdapter,
+  scope: AuthScope = activeStorageScope,
 ): Promise<void> {
-  await safeSetAsyncItem(adapter, STORAGE_KEYS.APP_STATE_V1, JSON.stringify(state));
+  await safeSetAsyncItem(adapter, resolveScopedStorageKey(scope), JSON.stringify(state));
 }
 
-export function loadAppState(adapter: StorageAdapter = browserStorageAdapter): PersistedAppState {
-  const raw = adapter.getItem(STORAGE_KEYS.APP_STATE_V1);
+export function loadAppState(
+  adapter: StorageAdapter = browserStorageAdapter,
+  scope: AuthScope = AUTH_CONSTANTS.GUEST_SCOPE,
+): PersistedAppState {
+  const raw = adapter.getItem(resolveScopedStorageKey(scope));
   if (!raw) {
     return createDefaultAppState();
   }
@@ -687,8 +707,9 @@ export function loadAppState(adapter: StorageAdapter = browserStorageAdapter): P
 export function saveAppState(
   state: PersistedAppState,
   adapter: StorageAdapter = browserStorageAdapter,
+  scope: AuthScope = AUTH_CONSTANTS.GUEST_SCOPE,
 ): void {
-  adapter.setItem(STORAGE_KEYS.APP_STATE_V1, JSON.stringify(state));
+  adapter.setItem(resolveScopedStorageKey(scope), JSON.stringify(state));
 }
 
 export interface MainThreadYieldHost {
@@ -730,12 +751,15 @@ export function yieldToMainThread(
 export function createDeferredStatePersister(options?: {
   adapter?: StorageAdapter | AsyncStorageAdapter;
   getAdapter?: () => StorageAdapter | AsyncStorageAdapter;
+  getStorageKey?: () => string;
   host?: MainThreadYieldHost;
 }): DeferredStatePersister {
   const resolveAdapter = () => options?.getAdapter?.() ?? options?.adapter ?? activeAsyncStorageAdapter;
+  const resolveKey = () => options?.getStorageKey?.() ?? STORAGE_KEYS.APP_STATE_V1;
   const host = options?.host ?? (globalThis as unknown as MainThreadYieldHost);
 
   let pendingState: PersistedAppState | null = null;
+  let pendingKey: string | null = null;
   let generation = 0;
   let pendingTimerHandle: unknown = null;
 
@@ -750,8 +774,10 @@ export function createDeferredStatePersister(options?: {
   const commitPending = (): Promise<void> => {
     if (!pendingState) return Promise.resolve();
     const snapshot = pendingState;
+    const targetKey = pendingKey ?? resolveKey();
     pendingState = null;
-    return Promise.resolve(resolveAdapter().setItem(STORAGE_KEYS.APP_STATE_V1, JSON.stringify(snapshot))).catch(() => {
+    pendingKey = null;
+    return Promise.resolve(resolveAdapter().setItem(targetKey, JSON.stringify(snapshot))).catch(() => {
       // Bỏ qua lỗi ghi nền để không làm văng unhandled rejection
     });
   };
@@ -763,8 +789,13 @@ export function createDeferredStatePersister(options?: {
   };
 
   const scheduleSave = async (state: PersistedAppState): Promise<void> => {
+    const nextKey = resolveKey();
+    if (pendingState && pendingKey && pendingKey !== nextKey) {
+      await flushNow();
+    }
     cancelPendingTimer();
     pendingState = state;
+    pendingKey = nextKey;
     generation += 1;
     const targetGeneration = generation;
 
@@ -793,6 +824,7 @@ export function createDeferredStatePersister(options?: {
 
 const defaultStatePersister = createDeferredStatePersister({
   getAdapter: () => activeAsyncStorageAdapter,
+  getStorageKey: () => resolveScopedStorageKey(activeStorageScope),
 });
 
 export function scheduleSaveAppState(state: PersistedAppState): Promise<void> {

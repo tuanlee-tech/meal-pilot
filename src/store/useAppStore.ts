@@ -1,6 +1,14 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
-import { ERROR_CODES, NUTRITION_CONSTANTS } from '../config/constants';
+import { AUTH_CONSTANTS, ERROR_CODES, NUTRITION_CONSTANTS } from '../config/constants';
+import { isSupabaseConfigured } from '../config/env';
+import {
+  buildAuthScope,
+  type AuthAdapter,
+  type AuthResult,
+  type AuthScope,
+  type AuthUser,
+} from '../core/auth-scope';
 import { calculateNutritionPlan } from '../core/calculator';
 import {
   validateCustomFoodInput,
@@ -49,6 +57,7 @@ import {
   loadAppStateFromAsyncStorage,
   scheduleSaveAppState,
   setActiveAsyncStorageAdapter,
+  setActiveStorageScope,
   type AsyncStorageAdapter,
   type BodyMetricEntry,
   type PersistedAppState,
@@ -56,6 +65,7 @@ import {
 } from '../storage/app-storage';
 
 const loadMealMedia = () => import('../storage/meal-media-storage');
+const loadSupabaseAuth = () => import('../adapters/supabase-auth');
 import type {
   BaselineCheckpoint,
   BodyProfileInput,
@@ -80,11 +90,24 @@ interface AppStore extends PersistedAppState {
   hydrated: boolean;
   toast: ToastMessage | null;
   pendingMealFocus: PendingMealFocus | null;
+  authScope: AuthScope;
+  authUser: AuthUser | null;
+  authConfigured: boolean;
+  authInitialized: boolean;
+  authBusy: boolean;
   setStorageAdapter: (adapter?: AsyncStorageAdapter) => void;
+  setAuthAdapter: (adapter?: AuthAdapter) => void;
   hydrate: (options?: {
     asyncAdapter?: AsyncStorageAdapter;
     legacySyncAdapter?: StorageAdapter;
+    scope?: AuthScope;
   }) => Promise<void>;
+  initAuthAndHydrate: () => Promise<() => void>;
+  switchAuthSession: (user: AuthUser | null) => Promise<void>;
+  signInWithGoogle: (redirectTo?: string) => Promise<AuthResult>;
+  signInWithEmail: (email: string, password: string) => Promise<AuthResult>;
+  signUpWithEmail: (email: string, password: string) => Promise<AuthResult>;
+  signOut: () => Promise<void>;
   clearToast: () => void;
   showToast: (text: string, tone?: ToastMessage['tone']) => void;
   setPendingMealFocus: (focus: PendingMealFocus | null) => void;
@@ -216,28 +239,52 @@ const hasIndexedDbRuntime =
 const initial = hasIndexedDbRuntime ? createDefaultAppState() : loadAppState();
 
 let activeHydrationPromise: Promise<void> | null = null;
+let customAuthAdapter: AuthAdapter | undefined;
+let authSwitchSequence = 0;
+
+async function resolveAuthAdapter(): Promise<AuthAdapter> {
+  if (customAuthAdapter) {
+    return customAuthAdapter;
+  }
+  const mod = await loadSupabaseAuth();
+  return mod.getDefaultSupabaseAuthAdapter();
+}
 
 export const useAppStore = create<AppStore>((set, get) => ({
   ...initial,
   hydrated: !hasIndexedDbRuntime,
   toast: null,
   pendingMealFocus: null,
+  authScope: AUTH_CONSTANTS.GUEST_SCOPE,
+  authUser: null,
+  authConfigured: false,
+  authInitialized: false,
+  authBusy: false,
 
   setStorageAdapter: (adapter) => {
     setActiveAsyncStorageAdapter(adapter);
+  },
+
+  setAuthAdapter: (adapter) => {
+    customAuthAdapter = adapter;
   },
 
   hydrate: async (options) => {
     if (options?.asyncAdapter) {
       setActiveAsyncStorageAdapter(options.asyncAdapter);
     }
+    const targetScope = options?.scope ?? get().authScope;
+    setActiveStorageScope(targetScope);
     if (activeHydrationPromise && !options) {
       return activeHydrationPromise;
     }
     const run = (async () => {
       try {
-        const loaded = await loadAppStateFromAsyncStorage(options);
-        set({ ...loaded, hydrated: true });
+        const loaded = await loadAppStateFromAsyncStorage({
+          ...options,
+          scope: targetScope,
+        });
+        set({ ...loaded, hydrated: true, pendingMealFocus: null });
       } finally {
         activeHydrationPromise = null;
       }
@@ -246,6 +293,130 @@ export const useAppStore = create<AppStore>((set, get) => ({
       activeHydrationPromise = run;
     }
     return run;
+  },
+
+  switchAuthSession: async (user) => {
+    const seq = ++authSwitchSequence;
+    const nextScope = buildAuthScope(user?.id);
+    const currentScope = get().authScope;
+
+    if (nextScope === currentScope && get().hydrated) {
+      set({ authUser: user });
+      return;
+    }
+
+    await flushPendingAppState();
+    if (seq !== authSwitchSequence) return;
+
+    setActiveStorageScope(nextScope);
+    set({
+      authScope: nextScope,
+      authUser: user,
+      pendingMealFocus: null,
+    });
+
+    const loaded = await loadAppStateFromAsyncStorage({ scope: nextScope });
+    if (seq !== authSwitchSequence) return;
+    set({ ...loaded, hydrated: true, pendingMealFocus: null });
+  },
+
+  initAuthAndHydrate: async () => {
+    if (!customAuthAdapter && !isSupabaseConfigured()) {
+      setActiveStorageScope(AUTH_CONSTANTS.GUEST_SCOPE);
+      set({
+        authConfigured: false,
+        authScope: AUTH_CONSTANTS.GUEST_SCOPE,
+        authUser: null,
+        authInitialized: true,
+      });
+      await get().hydrate({ scope: AUTH_CONSTANTS.GUEST_SCOPE });
+      return () => {};
+    }
+
+    const adapter = await resolveAuthAdapter();
+    const configured = adapter.isConfigured();
+    set({ authConfigured: configured });
+
+    const sessionUser = configured ? await adapter.getSession() : null;
+    const initialScope = buildAuthScope(sessionUser?.id);
+    setActiveStorageScope(initialScope);
+    set({
+      authScope: initialScope,
+      authUser: sessionUser,
+      authInitialized: true,
+    });
+
+    await get().hydrate({ scope: initialScope });
+
+    return adapter.onAuthStateChange((nextUser) => {
+      void get().switchAuthSession(nextUser);
+    });
+  },
+
+  signInWithGoogle: async (redirectTo) => {
+    set({ authBusy: true });
+    try {
+      const adapter = await resolveAuthAdapter();
+      const result = await adapter.signInWithGoogle(redirectTo);
+      if (!result.ok) {
+        get().showToast(result.error, 'info');
+      }
+      return result;
+    } finally {
+      set({ authBusy: false });
+    }
+  },
+
+  signInWithEmail: async (email, password) => {
+    set({ authBusy: true });
+    try {
+      const adapter = await resolveAuthAdapter();
+      const result = await adapter.signInWithEmail(email, password);
+      if (result.ok && result.user) {
+        await get().switchAuthSession(result.user);
+        get().showToast(`Đã đăng nhập ${result.user.email}`);
+      } else if (!result.ok) {
+        get().showToast(result.error, 'error');
+      }
+      return result;
+    } finally {
+      set({ authBusy: false });
+    }
+  },
+
+  signUpWithEmail: async (email, password) => {
+    set({ authBusy: true });
+    try {
+      const adapter = await resolveAuthAdapter();
+      const result = await adapter.signUpWithEmail(email, password);
+      if (result.ok && result.user) {
+        await get().switchAuthSession(result.user);
+        get().showToast(`Đã tạo tài khoản ${result.user.email}`);
+      } else if (result.ok && result.message) {
+        get().showToast(result.message, 'info');
+      } else if (!result.ok) {
+        get().showToast(result.error, 'error');
+      }
+      return result;
+    } finally {
+      set({ authBusy: false });
+    }
+  },
+
+  signOut: async () => {
+    set({ authBusy: true });
+    try {
+      const adapter = await resolveAuthAdapter();
+      const result = await adapter.signOut();
+      if (!result.ok) {
+        get().showToast(result.error, 'error');
+        return;
+      }
+      await get().switchAuthSession(null);
+      get().showToast('Đã đăng xuất. Đang dùng Chế độ Khách.', 'info');
+    } finally {
+      set({ authBusy: false });
+    }
   },
 
   clearToast: () => set({ toast: null }),

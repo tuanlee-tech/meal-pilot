@@ -32,3 +32,9 @@ export const ENV = parsedEnv.success
       VITE_ENABLE_ADS: false,
       VITE_EARLY_BIRD_FREE_MODE: true,
     };
+
+export function isSupabaseConfigured(
+  env: Pick<typeof ENV, 'VITE_SUPABASE_URL' | 'VITE_SUPABASE_ANON_KEY'> = ENV,
+): boolean {
+  return Boolean(env.VITE_SUPABASE_URL?.trim() && env.VITE_SUPABASE_ANON_KEY?.trim());
+}

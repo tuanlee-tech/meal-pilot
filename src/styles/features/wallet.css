@@ -174,3 +174,127 @@
   color: var(--fm-text-muted);
 }
 
+/* Tài khoản người dùng & Sheet đăng nhập */
+.fm-account-card {
+  margin: 10px 16px 2px;
+  padding: 14px 16px;
+  border-radius: 22px;
+  background: var(--fm-surface);
+  border: 1px solid var(--fm-border);
+  box-shadow: var(--fm-shadow);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.fm-account-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--f7-theme-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.fm-account-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.fm-account-kicker {
+  font-size: var(--fm-text-micro);
+  font-weight: 600;
+  color: var(--fm-text-muted);
+}
+
+.fm-account-identity {
+  margin-top: 2px;
+  font-size: var(--fm-text-body);
+  font-weight: 700;
+  color: var(--fm-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.fm-account-sub {
+  margin-top: 2px;
+  font-size: var(--fm-text-caption);
+  font-weight: 400;
+  color: var(--fm-text-muted);
+  line-height: 1.35;
+}
+
+.fm-account-action-btn {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: var(--fm-text-caption);
+}
+
+.fm-auth-notice {
+  margin: 4px 16px 12px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: rgba(247, 144, 9, 0.12);
+  border: 1px solid rgba(247, 144, 9, 0.28);
+  color: var(--fm-text-primary);
+  font-size: var(--fm-text-caption);
+  line-height: 1.45;
+}
+
+.fm-auth-google-btn {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px solid var(--fm-border);
+  background: var(--fm-surface-subtle);
+  color: var(--fm-text-primary);
+  font-size: var(--fm-text-body-sm);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.fm-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 16px 10px;
+  font-size: var(--fm-text-caption);
+  color: var(--fm-text-muted);
+}
+
+.fm-auth-divider::before,
+.fm-auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--fm-border);
+}
+
+.fm-auth-feedback {
+  margin: 6px 16px 4px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: var(--fm-text-caption);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.fm-auth-feedback.is-error {
+  background: rgba(239, 68, 68, 0.14);
+  color: #ef4444;
+}
+
+.fm-auth-feedback.is-info {
+  background: rgba(16, 185, 129, 0.14);
+  color: #10b981;
+}
+

@@ -94,7 +94,11 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  esbuild: {
+    legalComments: 'none',
+  },
   build: {
+    target: 'es2022',
     rollupOptions: {
       output: {
         manualChunks: resolveVendorChunk,
@@ -106,5 +110,9 @@ export default defineConfig({
     environment: 'node',
     maxWorkers: 4,
     include: ['src/**/__tests__/**/*.test.{ts,tsx}'],
+    env: {
+      VITE_SUPABASE_URL: '',
+      VITE_SUPABASE_ANON_KEY: '',
+    },
   },
 });

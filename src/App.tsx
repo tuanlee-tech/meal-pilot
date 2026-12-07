@@ -14,15 +14,27 @@ import { useAppStore } from './store/useAppStore';
 import type { MealSlotType } from './types/domain';
 
 const LazyOnboardingFlow = lazy(() => import('./features/onboarding/OnboardingFlow'));
+const LazyAuthSheetModal = lazy(() => import('./features/auth/AuthSheetModal'));
 
 export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
   const themeMode = useAppStore((s) => s.themeMode);
   const hydrated = useAppStore((s) => s.hydrated);
-  const hydrate = useAppStore((s) => s.hydrate);
+  const initAuthAndHydrate = useAppStore((s) => s.initAuthAndHydrate);
   const showOnboarding = useAppStore((s) => shouldShowOnboarding(s));
   const isDark = themeMode === 'dark';
 
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
+  const [authSheetOpen, setAuthSheetOpen] = useState(false);
+  const [authSheetMounted, setAuthSheetMounted] = useState(false);
+  if (authSheetOpen && !authSheetMounted) setAuthSheetMounted(true);
+
+  const handleRequestAuth = useCallback(() => {
+    if (onRequestAuth) {
+      onRequestAuth();
+      return;
+    }
+    setAuthSheetOpen(true);
+  }, [onRequestAuth]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -36,8 +48,20 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
   useEffect(() => {
     if (hydrated) return;
     void requestPersistentStorage();
-    void hydrate();
-  }, [hydrated, hydrate]);
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    void initAuthAndHydrate().then((unsub) => {
+      if (active) {
+        unsubscribe = unsub;
+      } else {
+        unsub();
+      }
+    });
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [hydrated, initAuthAndHydrate]);
 
   const switchToTab = useCallback((key: TabKey, href: string) => {
     setActiveTab(key);
@@ -79,8 +103,16 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
       <MotionConfig reducedMotion="user">
         <F7App theme="ios" dark={isDark} name="MealPilot">
           <Suspense fallback={null}>
-            <LazyOnboardingFlow onRequestAuth={onRequestAuth} />
+            <LazyOnboardingFlow onRequestAuth={handleRequestAuth} />
           </Suspense>
+          {authSheetMounted && (
+            <Suspense fallback={null}>
+              <LazyAuthSheetModal
+                opened={authSheetOpen}
+                onClose={() => setAuthSheetOpen(false)}
+              />
+            </Suspense>
+          )}
           <FloatingToastHost />
         </F7App>
       </MotionConfig>
@@ -143,11 +175,22 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
             onTabShow={() => setActiveTab('wallet')}
           >
             <FeatureErrorBoundary featureName="Tài khoản">
-              <WalletPage isActive={activeTab === 'wallet'} />
+              <WalletPage
+                isActive={activeTab === 'wallet'}
+                onOpenAuth={handleRequestAuth}
+              />
             </FeatureErrorBoundary>
           </View>
         </Views>
 
+        {authSheetMounted && (
+          <Suspense fallback={null}>
+            <LazyAuthSheetModal
+              opened={authSheetOpen}
+              onClose={() => setAuthSheetOpen(false)}
+            />
+          </Suspense>
+        )}
         <FloatingToastHost />
         <BottomDock activeTab={activeTab} onSelect={switchToTab} />
       </F7App>

@@ -20,7 +20,7 @@ Thêm **Ảnh món ăn tùy chỉnh** & mở khóa **Cập nhật ảnh** từ *
 | --- | --- | --- | --- | --- |
 | 1a *(song song được với 1b)* | [custom-meal-images/01 — Thêm và Cập nhật ảnh món ăn cục bộ từ Kho món & Hộp thoại ảnh](custom-meal-images/issues/01-them-va-cap-nhat-anh-mon-an-cuc-bo.md) | None | `resolved` | Mạnh |
 | 1b *(song song được với 1a)* | [auth-and-onboarding/01 — Luồng khởi tạo ban đầu (Onboarding Screen) 3 bước cho người dùng mới](auth-and-onboarding/issues/01-luong-khoi-tao-lan-dau-onboarding.md) | None | `resolved` | Mạnh |
-| 2 | [auth-and-onboarding/02 — Đăng nhập Google & Email (Supabase) và Cô lập Hồ sơ cơ thể theo từng User](auth-and-onboarding/issues/02-dang-nhap-google-email-va-tach-ho-so-theo-user.md) | `auth-and-onboarding/01` | `ready-for-agent` | Mạnh |
+| 2 | [auth-and-onboarding/02 — Đăng nhập Google & Email (Supabase) và Cô lập Hồ sơ cơ thể theo từng User](auth-and-onboarding/issues/02-dang-nhap-google-email-va-tach-ho-so-theo-user.md) | `auth-and-onboarding/01` | `resolved` | Mạnh |
 | 3 | [auth-and-onboarding/03 — Đồng bộ đám mây theo User và Gộp dữ liệu Khách khi đăng nhập lần đầu](auth-and-onboarding/issues/03-dong-bo-dam-may-va-gop-du-lieu-khach.md) | `auth-and-onboarding/02` | `ready-for-agent` | Mạnh |
 | 4 | [custom-meal-images/02 — Đồng bộ Ảnh món ăn tùy chỉnh lên Cloud Storage theo User](custom-meal-images/issues/02-dong-bo-anh-mon-an-len-cloud-storage.md) | `custom-meal-images/01`, `auth-and-onboarding/03` | `ready-for-agent` | Vừa |
 

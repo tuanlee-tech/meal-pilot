@@ -33,6 +33,11 @@ export function useWalletSync({ isActive = true }: { isActive?: boolean } = {}) 
   const toggleEarlyBirdPreview = useActiveAppStore((s) => s.toggleEarlyBirdPreview, isActive);
   const setThemeMode = useActiveAppStore((s) => s.setThemeMode, isActive);
   const setOsTheme = useActiveAppStore((s) => s.setOsTheme, isActive);
+  const authUser = useActiveAppStore((s) => s.authUser, isActive);
+  const authScope = useActiveAppStore((s) => s.authScope, isActive);
+  const authConfigured = useActiveAppStore((s) => s.authConfigured, isActive);
+  const authBusy = useActiveAppStore((s) => s.authBusy, isActive);
+  const signOut = useActiveAppStore((s) => s.signOut, isActive);
 
   const accessStatus = useMemo(
     () =>
@@ -56,5 +61,10 @@ export function useWalletSync({ isActive = true }: { isActive?: boolean } = {}) 
     toggleEarlyBirdPreview,
     setThemeMode,
     setOsTheme,
+    authUser,
+    authScope,
+    authConfigured,
+    authBusy,
+    signOut,
   };
 }

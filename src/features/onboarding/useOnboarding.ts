@@ -22,6 +22,7 @@ export function useOnboarding() {
   const initialStyle = useAppStore((s) => s.cookingStyle);
   const completeOnboarding = useAppStore((s) => s.completeOnboarding);
   const showToast = useAppStore((s) => s.showToast);
+  const authUser = useAppStore((s) => s.authUser);
 
   const [step, setStep] = useState<OnboardingStep>(1);
   const [sex, setSex] = useState<BiologicalSex>(
@@ -162,5 +163,6 @@ export function useOnboarding() {
     goBack,
     finishOnboarding,
     notifyAuthPending,
+    authUser,
   };
 }

@@ -7,6 +7,7 @@ import {
   GiftShareIcon,
   MenuPlateIcon,
   MoonMinimalIcon,
+  PassCardIcon,
   PlayMediaIcon,
   SparklesStarIcon,
 } from '../../components/ui';
@@ -27,15 +28,27 @@ const SOURCE_LABELS = {
   expired: 'Hết dùng thử — Tích điểm gia hạn',
 } as const;
 
-export function WalletPage({ isActive = true }: { isActive?: boolean }) {
+export function WalletPage({
+  isActive = true,
+  onOpenAuth,
+}: {
+  isActive?: boolean;
+  onOpenAuth?: () => void;
+}) {
   return (
     <IsolatedTabPage pageName="wallet" isActive={isActive}>
-      {(active) => <WalletTabContent isActive={active} />}
+      {(active) => <WalletTabContent isActive={active} onOpenAuth={onOpenAuth} />}
     </IsolatedTabPage>
   );
 }
 
-function WalletTabContent({ isActive }: { isActive: boolean }) {
+function WalletTabContent({
+  isActive,
+  onOpenAuth,
+}: {
+  isActive: boolean;
+  onOpenAuth?: () => void;
+}) {
   const {
     wallet,
     accessStatus,
@@ -47,6 +60,10 @@ function WalletTabContent({ isActive }: { isActive: boolean }) {
     unlockProWithPoints,
     toggleEarlyBirdPreview,
     setThemeMode,
+    authUser,
+    authConfigured,
+    authBusy,
+    signOut,
   } = useWalletSync({ isActive });
 
   const pointsRatio = clampUnitRatio(
@@ -72,6 +89,45 @@ function WalletTabContent({ isActive }: { isActive: boolean }) {
         initial="hidden"
         animate="visible"
       >
+        {/* Tài khoản người dùng */}
+        <motion.div className="fm-account-card" variants={widgetItemVariants}>
+          <div className="fm-account-avatar" aria-hidden="true">
+            <PassCardIcon size={20} />
+          </div>
+          <div className="fm-account-meta">
+            <div className="fm-account-kicker">Tài khoản người dùng</div>
+            <div className="fm-account-identity">
+              {authUser ? authUser.email || authUser.displayName || 'Đã đăng nhập' : 'Chế độ Khách'}
+            </div>
+            <div className="fm-account-sub">
+              {authUser
+                ? `Dữ liệu tách biệt theo tài khoản (${authUser.provider === 'google' ? 'Google' : 'Email'})`
+                : authConfigured
+                  ? 'Đăng nhập Google hoặc Email để tách hồ sơ theo tài khoản'
+                  : 'Đang lưu cục bộ trên thiết bị này'}
+            </div>
+          </div>
+          {authUser ? (
+            <button
+              type="button"
+              className="fm-btn-soft fm-account-action-btn"
+              disabled={authBusy}
+              onClick={() => void signOut()}
+            >
+              Đăng xuất
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="fm-cta-pill fm-account-action-btn"
+              disabled={authBusy}
+              onClick={onOpenAuth}
+            >
+              Đăng nhập
+            </button>
+          )}
+        </motion.div>
+
         {/* MealPilot Metallic Emerald Pass */}
         <motion.div className="fm-wallet-pass" variants={widgetItemVariants}>
           <div className="fm-wallet-pass-top">

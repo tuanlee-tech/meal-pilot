@@ -66,6 +66,7 @@ export function OnboardingFlow({ onRequestAuth }: OnboardingFlowProps) {
     goBack,
     finishOnboarding,
     notifyAuthPending,
+    authUser,
   } = useOnboarding();
 
   const handleAuthClick = () => {
@@ -128,20 +129,37 @@ export function OnboardingFlow({ onRequestAuth }: OnboardingFlowProps) {
               </div>
 
               <div className="fm-onboarding-actions">
-                <button
-                  type="button"
-                  className="fm-btn-primary"
-                  onClick={goNextFromStep1}
-                >
-                  Dùng ngay không cần đăng nhập
-                </button>
-                <button
-                  type="button"
-                  className="fm-btn-soft"
-                  onClick={handleAuthClick}
-                >
-                  Đăng nhập với Google / Email
-                </button>
+                {authUser ? (
+                  <>
+                    <div className="fm-onboarding-summary-card" style={{ marginBottom: '4px' }}>
+                      Đang đăng nhập: <strong>{authUser.email || authUser.displayName}</strong>
+                    </div>
+                    <button
+                      type="button"
+                      className="fm-btn-primary"
+                      onClick={goNextFromStep1}
+                    >
+                      Tiếp tục thiết lập hồ sơ
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="fm-btn-primary"
+                      onClick={goNextFromStep1}
+                    >
+                      Dùng ngay không cần đăng nhập
+                    </button>
+                    <button
+                      type="button"
+                      className="fm-btn-soft"
+                      onClick={handleAuthClick}
+                    >
+                      Đăng nhập với Google / Email
+                    </button>
+                  </>
+                )}
               </div>
             </section>
           )}
