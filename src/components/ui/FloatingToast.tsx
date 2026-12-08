@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { UI_TIMING_CONSTANTS } from '../../config/constants';
 import { useAppStore, type ToastMessage } from '../../store/useAppStore';
 
@@ -20,7 +20,7 @@ export function FloatingToast({ toast }: FloatingToastProps) {
     <div className="fm-toast-layer" aria-live="polite" aria-atomic="true">
       <AnimatePresence mode="wait">
         {toast && (
-          <motion.div
+          <m.div
             key={toast.id}
             role="status"
             className="fm-toast-pill"
@@ -31,7 +31,7 @@ export function FloatingToast({ toast }: FloatingToastProps) {
           >
             <span className={dotClass} aria-hidden="true" />
             <span className="fm-toast-text">{toast.text}</span>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

@@ -1,6 +1,8 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { App as F7App, f7, View, Views } from 'framework7-react';
-import { MotionConfig } from 'motion/react';
+import { LazyMotion, MotionConfig } from 'motion/react';
+
+const loadMotionFeatures = () => import('./config/motion-features').then((mod) => mod.default);
 import { BottomDock, type TabKey } from './components/layout/BottomDock';
 import { FeatureErrorBoundary, FloatingToastHost } from './components/ui';
 import { shouldShowOnboarding } from './core/onboarding';
@@ -111,27 +113,30 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
 
   if (showOnboarding) {
     return (
-      <MotionConfig reducedMotion="user">
-        <F7App theme="ios" dark={isDark} name="MealPilot">
-          <Suspense fallback={null}>
-            <LazyOnboardingFlow onRequestAuth={handleRequestAuth} />
-          </Suspense>
-          {authSheetMounted && (
+      <LazyMotion features={loadMotionFeatures}>
+        <MotionConfig reducedMotion="user">
+          <F7App theme="ios" dark={isDark} name="MealPilot">
             <Suspense fallback={null}>
-              <LazyAuthSheetModal
-                opened={authSheetOpen}
-                onClose={() => setAuthSheetOpen(false)}
-              />
+              <LazyOnboardingFlow onRequestAuth={handleRequestAuth} />
             </Suspense>
-          )}
-          <FloatingToastHost />
-        </F7App>
-      </MotionConfig>
+            {authSheetMounted && (
+              <Suspense fallback={null}>
+                <LazyAuthSheetModal
+                  opened={authSheetOpen}
+                  onClose={() => setAuthSheetOpen(false)}
+                />
+              </Suspense>
+            )}
+            <FloatingToastHost />
+          </F7App>
+        </MotionConfig>
+      </LazyMotion>
     );
   }
 
   return (
-    <MotionConfig reducedMotion="user">
+    <LazyMotion features={loadMotionFeatures}>
+      <MotionConfig reducedMotion="user">
       <F7App theme="ios" dark={isDark} name="MealPilot" routes={appRoutes}>
         <Views tabs className="safe-areas">
           <View
@@ -205,7 +210,8 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
         <FloatingToastHost />
         <BottomDock activeTab={activeTab} onSelect={switchToTab} />
       </F7App>
-    </MotionConfig>
+      </MotionConfig>
+    </LazyMotion>
   );
 }
 

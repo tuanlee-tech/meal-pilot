@@ -3,23 +3,33 @@ import { AUTH_CONSTANTS, MEAL_IMAGE_CONSTANTS } from '../config/constants';
 import { isSupabaseConfigured } from '../config/env';
 import type { AuthScope, AuthUser } from '../core/auth-scope';
 import {
+  buildCloudIngredientMediaRef,
   buildCloudMealMediaRef,
+  buildIngredientImageStoragePath,
   buildMealImageStoragePath,
+  collectLocalOnlyIngredientMediaIds,
   collectLocalOnlyMealMediaFoodIds,
   dequeueMediaDelete,
   dequeueMediaUpload,
   enqueueMediaDelete,
   enqueueMediaUpload,
+  parseCloudIngredientMediaRef,
   parseCloudMealMediaRef,
   readPendingMealMediaQueue,
+  rewriteStateIngredientMediaRefs,
   rewriteStateMealMediaRefs,
   writePendingMealMediaQueue,
   type CloudMealMediaAdapter,
 } from '../core/cloud-meal-media';
 import { isFoodEqualToDefault, syncFoodImageToWeeklyPlan } from '../core/food-catalog';
-import { buildLocalMealMediaKey, isLocalMealMediaRef } from '../core/meal-image';
+import {
+  buildLocalIngredientMediaKey,
+  buildLocalMealMediaKey,
+  isLocalIngredientMediaRef,
+  isLocalMealMediaRef,
+} from '../core/meal-image';
 import { getActiveAsyncStorageAdapter, type PersistedAppState } from './app-storage';
-import type { DayMealPlan, DefaultFoodOverrides, FoodItem } from '../types/domain';
+import type { CatalogIngredient, DayMealPlan, DefaultFoodOverrides, FoodItem } from '../types/domain';
 
 export interface MealMediaIdbDriver {
   get: (key: string) => Promise<unknown>;
@@ -228,7 +238,7 @@ export function createLocalMealMediaStore(options?: {
           return url;
         }
 
-        const parsedRemote = parseCloudMealMediaRef(mediaRef);
+        const parsedRemote = parseCloudMealMediaRef(mediaRef) ?? parseCloudIngredientMediaRef(mediaRef);
         if (parsedRemote && isCloudMealMediaSyncEnabled()) {
           const adapter = await resolveCloudMealMediaAdapter();
           if (adapter.isConfigured()) {
@@ -351,6 +361,25 @@ export function getCachedLocalMealImageUrl(mediaRef: string): string | null | un
 
 export function deleteLocalMealImage(foodId: string): Promise<void> {
   return activeLocalMealMediaStore.deleteMealImage(foodId);
+}
+
+export function saveLocalIngredientImage(ingredientId: string, blob: Blob): Promise<string> {
+  return activeLocalMealMediaStore.saveMealImageByRef(
+    buildLocalIngredientMediaKey(ingredientId),
+    blob,
+  );
+}
+
+export function loadLocalIngredientImageBlob(ingredientId: string): Promise<Blob | null> {
+  return activeLocalMealMediaStore.loadMealImageBlobByRef(
+    buildLocalIngredientMediaKey(ingredientId),
+  );
+}
+
+export function deleteLocalIngredientImage(ingredientId: string): Promise<void> {
+  return activeLocalMealMediaStore.deleteMealImageByRef(
+    buildLocalIngredientMediaKey(ingredientId),
+  );
 }
 
 export function clearAllLocalMealImages(): Promise<void> {
@@ -514,22 +543,35 @@ export async function drainPendingMealMediaQueue(params: {
     }
   }
 
-  for (const foodId of [...queue.uploads]) {
-    if (inflightUploads.has(`${params.userId}/${foodId}`)) {
+  for (const mediaId of [...queue.uploads]) {
+    if (inflightUploads.has(`${params.userId}/${mediaId}`)) {
       continue;
     }
-    const cloudRef = buildCloudMealMediaRef(params.userId, foodId);
-    const blob =
-      (await activeLocalMealMediaStore.loadMealImageBlobByRef(cloudRef)) ??
-      (await activeLocalMealMediaStore.loadMealImageBlob(foodId));
+    const isIngredientMedia = mediaId.startsWith(MEAL_IMAGE_CONSTANTS.INGREDIENT_STORAGE_KEY_PREFIX);
+    const blob = isIngredientMedia
+      ? await (async () => {
+          const ingredientId = mediaId.slice(MEAL_IMAGE_CONSTANTS.INGREDIENT_STORAGE_KEY_PREFIX.length);
+          const cloudRef = buildCloudIngredientMediaRef(params.userId, ingredientId);
+          return (
+            (await activeLocalMealMediaStore.loadMealImageBlobByRef(cloudRef)) ??
+            (await loadLocalIngredientImageBlob(ingredientId))
+          );
+        })()
+      : await (async () => {
+          const cloudRef = buildCloudMealMediaRef(params.userId, mediaId);
+          return (
+            (await activeLocalMealMediaStore.loadMealImageBlobByRef(cloudRef)) ??
+            (await activeLocalMealMediaStore.loadMealImageBlob(mediaId))
+          );
+        })();
     if (!blob) {
-      queue = dequeueMediaUpload(queue, foodId);
+      queue = dequeueMediaUpload(queue, mediaId);
       await writePendingMealMediaQueue(storageAdapter, params.scope, queue);
       continue;
     }
-    const res = await adapter.uploadMealImage(params.userId, foodId, blob);
+    const res = await adapter.uploadMealImage(params.userId, mediaId, blob);
     if (res.ok) {
-      queue = dequeueMediaUpload(queue, foodId);
+      queue = dequeueMediaUpload(queue, mediaId);
       await writePendingMealMediaQueue(storageAdapter, params.scope, queue);
     }
   }
@@ -554,16 +596,17 @@ export async function migrateStateLocalMealImagesToCloud(params: {
     return params.state;
   }
   const localFoodIds = collectLocalOnlyMealMediaFoodIds(params.state);
-  if (localFoodIds.length === 0) {
+  const localIngredientIds = collectLocalOnlyIngredientMediaIds(params.state);
+  if (localFoodIds.length === 0 && localIngredientIds.length === 0) {
     return params.state;
   }
 
-  const replacements: Record<string, string> = {};
+  const foodReplacements: Record<string, string> = {};
   for (const foodId of localFoodIds) {
     const blob = await activeLocalMealMediaStore.loadMealImageBlob(foodId);
     if (blob) {
       const cloudRef = buildCloudMealMediaRef(params.userId, foodId);
-      replacements[buildLocalMealMediaKey(foodId)] = cloudRef;
+      foodReplacements[buildLocalMealMediaKey(foodId)] = cloudRef;
       await activeLocalMealMediaStore.saveMealImageByRef(cloudRef, blob);
       void syncUploadedMealImageToCloud({
         userId: params.userId,
@@ -575,7 +618,25 @@ export async function migrateStateLocalMealImagesToCloud(params: {
     }
   }
 
-  return rewriteStateMealMediaRefs(params.state, replacements);
+  const ingredientReplacements: Record<string, string> = {};
+  for (const ingredientId of localIngredientIds) {
+    const blob = await loadLocalIngredientImageBlob(ingredientId);
+    if (blob) {
+      const cloudRef = buildCloudIngredientMediaRef(params.userId, ingredientId);
+      ingredientReplacements[buildLocalIngredientMediaKey(ingredientId)] = cloudRef;
+      await activeLocalMealMediaStore.saveMealImageByRef(cloudRef, blob);
+      void syncUploadedMealImageToCloud({
+        userId: params.userId,
+        scope: params.scope,
+        foodId: `${MEAL_IMAGE_CONSTANTS.INGREDIENT_STORAGE_KEY_PREFIX}${ingredientId}`,
+        blob,
+        isOnline: params.isOnline,
+      });
+    }
+  }
+
+  const withFoods = rewriteStateMealMediaRefs(params.state, foodReplacements);
+  return rewriteStateIngredientMediaRefs(withFoods, ingredientReplacements);
 }
 
 export async function cleanupRemovedFoodImages(params: {
@@ -762,5 +823,148 @@ export async function applyFoodResetImageMutation(params: {
   params.commit({ defaultFoodOverrides: nextOverrides, days: nextDays });
   if (!params.silent) {
     params.showToast?.(`Đã khôi phục ảnh mặc định cho "${baseFood.name}"!`);
+  }
+}
+
+export async function cleanupRemovedIngredientImages(params: {
+  ingredientIds: readonly string[];
+  previousImageUrls?: readonly (string | undefined)[];
+  authUser?: AuthUser | null;
+  authScope?: AuthScope;
+  isOnline?: () => boolean;
+}): Promise<void> {
+  const { ingredientIds, previousImageUrls, authUser, authScope, isOnline } = params;
+  const shouldSyncRemote = Boolean(
+    authUser &&
+      authScope &&
+      authScope !== AUTH_CONSTANTS.GUEST_SCOPE &&
+      isCloudMealMediaSyncEnabled(),
+  );
+
+  for (let i = 0; i < ingredientIds.length; i += 1) {
+    const ingredientId = ingredientIds[i];
+    const prevUrl = previousImageUrls?.[i];
+    await deleteLocalIngredientImage(ingredientId);
+
+    if (authUser) {
+      const cloudRef = buildCloudIngredientMediaRef(authUser.id, ingredientId);
+      await activeLocalMealMediaStore.deleteMealImageByRef(cloudRef);
+    }
+
+    if (shouldSyncRemote && authUser && authScope) {
+      const hadPrevCheck = previousImageUrls !== undefined;
+      const shouldDeleteRemote = !hadPrevCheck || isLocalIngredientMediaRef(prevUrl);
+      if (shouldDeleteRemote) {
+        const storagePath = buildIngredientImageStoragePath(authUser.id, ingredientId);
+        const mediaId = `${MEAL_IMAGE_CONSTANTS.INGREDIENT_STORAGE_KEY_PREFIX}${ingredientId}`;
+        const storageAdapter = getActiveAsyncStorageAdapter();
+        const currentQueue = await readPendingMealMediaQueue(storageAdapter, authScope);
+        await writePendingMealMediaQueue(
+          storageAdapter,
+          authScope,
+          enqueueMediaDelete(currentQueue, storagePath, mediaId),
+        );
+        const online = isOnline ? isOnline() : defaultMediaIsOnline();
+        if (online) {
+          const adapter = await resolveCloudMealMediaAdapter();
+          if (adapter.isConfigured()) {
+            const res = await adapter.deleteMealImage(storagePath);
+            if (res.ok) {
+              const latestQueue = await readPendingMealMediaQueue(storageAdapter, authScope);
+              await writePendingMealMediaQueue(
+                storageAdapter,
+                authScope,
+                dequeueMediaDelete(latestQueue, storagePath),
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+export interface IngredientImageMutationContext {
+  ingredientCatalog: CatalogIngredient[];
+}
+
+export async function applyIngredientImageMutation(params: {
+  ingredientId: string;
+  blob: Blob;
+  getState: () => IngredientImageMutationContext;
+  commit: (patch: Partial<IngredientImageMutationContext>) => void;
+  showToast?: (text: string, tone?: 'success' | 'info' | 'error') => void;
+  silent?: boolean;
+  authUser?: AuthUser | null;
+  authScope?: AuthScope;
+  isOnline?: () => boolean;
+}): Promise<void> {
+  const initialState = params.getState();
+  const target = initialState.ingredientCatalog.find((i) => i.id === params.ingredientId);
+  if (!target) {
+    return;
+  }
+
+  const useCloudMedia = Boolean(
+    params.authUser &&
+      params.authScope &&
+      params.authScope !== AUTH_CONSTANTS.GUEST_SCOPE &&
+      isCloudMealMediaSyncEnabled(),
+  );
+  const mediaRef =
+    useCloudMedia && params.authUser
+      ? await activeLocalMealMediaStore.saveMealImageByRef(
+          buildCloudIngredientMediaRef(params.authUser.id, params.ingredientId),
+          params.blob,
+        )
+      : await saveLocalIngredientImage(params.ingredientId, params.blob);
+
+  const state = params.getState();
+  const nextCatalog = state.ingredientCatalog.map((item) =>
+    item.id === params.ingredientId ? { ...item, imageUrl: mediaRef } : item,
+  );
+  params.commit({ ingredientCatalog: nextCatalog });
+  if (!params.silent) {
+    params.showToast?.(`Đã cập nhật ảnh cho "${target.name}"!`);
+  }
+  if (useCloudMedia && params.authUser && params.authScope) {
+    void syncUploadedMealImageToCloud({
+      userId: params.authUser.id,
+      scope: params.authScope,
+      foodId: `${MEAL_IMAGE_CONSTANTS.INGREDIENT_STORAGE_KEY_PREFIX}${params.ingredientId}`,
+      blob: params.blob,
+      isOnline: params.isOnline,
+    });
+  }
+}
+
+export async function applyIngredientResetImageMutation(params: {
+  ingredientId: string;
+  getState: () => IngredientImageMutationContext;
+  commit: (patch: Partial<IngredientImageMutationContext>) => void;
+  showToast?: (text: string, tone?: 'success' | 'info' | 'error') => void;
+  silent?: boolean;
+  authUser?: AuthUser | null;
+  authScope?: AuthScope;
+  isOnline?: () => boolean;
+}): Promise<void> {
+  const current = params.getState().ingredientCatalog.find((i) => i.id === params.ingredientId);
+  await cleanupRemovedIngredientImages({
+    ingredientIds: [params.ingredientId],
+    previousImageUrls: [current?.imageUrl],
+    authUser: params.authUser,
+    authScope: params.authScope,
+    isOnline: params.isOnline,
+  });
+  const state = params.getState();
+  const nextCatalog = state.ingredientCatalog.map((item) => {
+    if (item.id !== params.ingredientId) return item;
+    const copy = { ...item };
+    delete copy.imageUrl;
+    return copy;
+  });
+  params.commit({ ingredientCatalog: nextCatalog });
+  if (!params.silent) {
+    params.showToast?.('Đã xóa ảnh nguyên liệu', 'info');
   }
 }

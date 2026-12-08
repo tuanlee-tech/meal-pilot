@@ -13,13 +13,6 @@ const F7_VENDOR_PACKAGES = new Set([
   'ssr-window',
   'skeleton-elements',
 ]);
-const MOTION_VENDOR_PACKAGES = new Set([
-  'motion',
-  'framer-motion',
-  'motion-dom',
-  'motion-utils',
-  'tslib',
-]);
 
 function extractPackageName(id: string): string | null {
   const normalized = id.replace(/\\/g, '/');
@@ -40,7 +33,6 @@ function resolveVendorChunk(id: string): string | undefined {
   if (!pkg) return undefined;
   if (REACT_VENDOR_PACKAGES.has(pkg)) return 'vendor-react';
   if (F7_VENDOR_PACKAGES.has(pkg)) return 'vendor-f7';
-  if (MOTION_VENDOR_PACKAGES.has(pkg)) return 'vendor-motion';
   return undefined;
 }
 

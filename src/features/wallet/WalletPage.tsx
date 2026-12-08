@@ -1,6 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import { BlockTitle, List, ListItem, Toggle } from 'framework7-react';
-import { motion } from 'motion/react';
+import {m} from 'motion/react';
 import { IsolatedTabPage } from '../../components/layout/IsolatedTabPage';
 import {
   BackupArchiveIcon,
@@ -90,14 +90,14 @@ function WalletTabContent({
         </div>
       </header>
 
-      <motion.div
+      <m.div
         className="fm-page-end"
         variants={widgetContainerVariants}
         initial="hidden"
         animate="visible"
       >
         {/* Tài khoản người dùng */}
-        <motion.div className="fm-account-card" variants={widgetItemVariants}>
+        <m.div className="fm-account-card" variants={widgetItemVariants}>
           <div className="fm-account-header">
             <div className="fm-account-avatar" aria-hidden="true">
               <PassCardIcon size={20} />
@@ -141,10 +141,10 @@ function WalletTabContent({
               <LazyAccountSyncBar isActive={isActive} />
             </Suspense>
           )}
-        </motion.div>
+        </m.div>
 
         {/* MealPilot Metallic Emerald Pass */}
-        <motion.div className="fm-wallet-pass" variants={widgetItemVariants}>
+        <m.div className="fm-wallet-pass" variants={widgetItemVariants}>
           <div className="fm-wallet-pass-top">
             <div style={{ minWidth: 0, flex: 1 }}>
               <div className="fm-wallet-pass-kicker">
@@ -170,7 +170,7 @@ function WalletTabContent({
           </div>
 
           <div className="fm-wallet-progress-track">
-            <motion.div
+            <m.div
               className="fm-wallet-progress-fill"
               style={{ transform: `scaleX(${pointsRatio})` }}
               initial={false}
@@ -185,11 +185,11 @@ function WalletTabContent({
               {wallet.monthlyAdPoints} / {QUOTA_CONSTANTS.MONTHLY_AD_CAP_POINTS} điểm
             </span>
           </div>
-        </motion.div>
+        </m.div>
 
         {/* Bento Rewards 2 cột */}
         <div className="fm-bento-pair">
-          <motion.button
+          <m.button
             type="button"
             className="fm-bento-mini"
             style={{ border: '1px solid var(--fm-border)' }}
@@ -211,9 +211,9 @@ function WalletTabContent({
               điểm
             </div>
             <div className="fm-bento-sub">Điểm danh hôm nay</div>
-          </motion.button>
+          </m.button>
 
-          <motion.button
+          <m.button
             type="button"
             className="fm-bento-mini"
             style={{ border: '1px solid var(--fm-border)' }}
@@ -231,10 +231,10 @@ function WalletTabContent({
               +{QUOTA_CONSTANTS.REFERRAL_BONUS_POINTS} điểm
             </div>
             <div className="fm-bento-sub">Mời bạn bè</div>
-          </motion.button>
+          </m.button>
         </div>
 
-        <motion.div className="fm-redeem-card" variants={widgetItemVariants}>
+        <m.div className="fm-redeem-card" variants={widgetItemVariants}>
           <div style={{ minWidth: 0, flex: 1 }}>
             <div className="fm-redeem-title">
               Mở {QUOTA_CONSTANTS.PRO_UNLOCK_DURATION_DAYS} ngày Tự động hóa
@@ -243,17 +243,17 @@ function WalletTabContent({
               Hiện có {wallet.pointsBalance} điểm tích lũy
             </div>
           </div>
-          <motion.button
+          <m.button
             type="button"
             className="fm-cta-pill"
             whileTap={{ scale: 0.94 }}
             onClick={unlockProWithPoints}
           >
             Đổi {QUOTA_CONSTANTS.PRO_UNLOCK_COST_POINTS} điểm
-          </motion.button>
-        </motion.div>
+          </m.button>
+        </m.div>
 
-        <motion.div variants={widgetItemVariants}>
+        <m.div variants={widgetItemVariants}>
           <BlockTitle>Cài đặt & Đồng bộ</BlockTitle>
           <List strongIos outlineIos insetIos dividersIos>
           <ListItem title="Chế độ Tối (Dark Mode)">
@@ -308,8 +308,8 @@ function WalletTabContent({
             </div>
           </ListItem>
         </List>
-        </motion.div>
-      </motion.div>
+        </m.div>
+      </m.div>
     </>
   );
 }

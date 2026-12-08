@@ -239,6 +239,35 @@ export type GroceryPurchaseStatus = 'unpurchased' | 'partial' | 'purchased';
 
 export type PurchasedGroceryAmounts = Record<string, number>;
 
+export type IngredientOrigin = 'default' | 'custom';
+
+export type IngredientReferenceAmount = 100 | 1;
+
+export interface CatalogIngredient {
+  id: string;
+  name: string;
+  unit: IngredientUnit;
+  referenceAmount: IngredientReferenceAmount; // 100 cho g/ml, 1 cho piece
+  caloriesPerRef: number;
+  proteinPerRef: number;
+  carbsPerRef: number;
+  fatPerRef: number;
+  unitCategory: IngredientUnitCategory;
+  groceryCategory: GroceryCategory;
+  pricePerUnitVnd: number;
+  scalable: boolean;
+  imageUrl?: string;
+  origin: IngredientOrigin;
+}
+
+export interface ExtraGroceryItem {
+  id: string;
+  ingredientId: string;
+  amount: number;
+  batch: 1 | 2;
+  checked: boolean;
+}
+
 export interface BuildGroceryOptions {
   mode: GroceryMode;
   selectedDayIndices?: number[];
@@ -248,6 +277,8 @@ export interface BuildGroceryOptions {
 export interface BuildTrackedGroceryOptions extends BuildGroceryOptions {
   purchasedGroceryAmounts?: PurchasedGroceryAmounts;
   checkedGroceryKeys?: readonly string[];
+  ingredientCatalog?: readonly CatalogIngredient[];
+  extraGroceryItems?: readonly ExtraGroceryItem[];
 }
 
 export interface GroceryItem {
@@ -261,6 +292,7 @@ export interface GroceryItem {
   unitPriceVnd: number;
   estimatedCostVnd: number;
   checked: boolean;
+  imageUrl?: string;
   purchaseStatus?: GroceryPurchaseStatus;
   purchasedAmount?: number;
   missingAmount?: number;
@@ -276,6 +308,8 @@ export interface TrackedGroceryItem extends GroceryItem {
   missingFriendlyDisplay: string;
   completionRatio: number;
   isPartial: boolean;
+  extraAmount?: number;
+  extraItemIds?: string[];
   sources: GrocerySource[];
 }
 

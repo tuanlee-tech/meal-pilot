@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion } from 'motion/react';
+import {m} from 'motion/react';
 
 export interface SegmentedTabOption<T extends string = string> {
   id: T;
@@ -42,7 +42,7 @@ export function SegmentedTabs<T extends string>({
             onClick={() => onChange(opt.id)}
           >
             {active && (
-              <motion.span
+              <m.span
                 layoutId={layoutGroupId}
                 className="fm-seg-indicator"
                 transition={{ type: 'spring', stiffness: 420, damping: 34 }}

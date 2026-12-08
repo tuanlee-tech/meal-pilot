@@ -164,6 +164,38 @@ export function parseLocalMealMediaFoodId(imageUrl: string | undefined): string 
 }
 
 /**
+ * Tạo khóa lưu trữ cục bộ `media:ing:<ingredientId>` cho ảnh thumbnail nguyên liệu.
+ */
+export function buildLocalIngredientMediaKey(ingredientId: string): string {
+  return `${MEAL_IMAGE_CONSTANTS.INGREDIENT_MEDIA_PREFIX}${ingredientId.trim()}`;
+}
+
+/**
+ * Kiểm tra `imageUrl` có phải tham chiếu ảnh nguyên liệu `media:ing:<id>` hay không.
+ */
+export function isLocalIngredientMediaRef(imageUrl: string | undefined): imageUrl is string {
+  return Boolean(
+    imageUrl &&
+      imageUrl.startsWith(MEAL_IMAGE_CONSTANTS.INGREDIENT_MEDIA_PREFIX) &&
+      imageUrl.length > MEAL_IMAGE_CONSTANTS.INGREDIENT_MEDIA_PREFIX.length,
+  );
+}
+
+/**
+ * Tách `ingredientId` từ tham chiếu cục bộ `media:ing:<ingredientId>`; trả về `null` nếu là ref cloud hoặc không hợp lệ.
+ */
+export function parseLocalIngredientMediaId(imageUrl: string | undefined): string | null {
+  if (!isLocalIngredientMediaRef(imageUrl)) {
+    return null;
+  }
+  const raw = imageUrl.slice(MEAL_IMAGE_CONSTANTS.INGREDIENT_MEDIA_PREFIX.length).trim();
+  if (!raw || raw.includes('/')) {
+    return null;
+  }
+  return raw;
+}
+
+/**
  * Tính vùng cắt vuông `1:1` tại tâm ảnh và kích thước đích tối đa `maxDimensionPx` (không phóng to ảnh nhỏ).
  */
 export function computeSquareCenterCrop(

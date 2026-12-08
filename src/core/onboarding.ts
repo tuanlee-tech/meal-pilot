@@ -2,6 +2,7 @@ import { MEAL_STRUCTURE_CONSTANTS, NUTRITION_CONSTANTS } from '../config/constan
 import type {
   BaselineCheckpoint,
   BodyProfileInput,
+  CatalogIngredient,
   CookingStyleFilter,
   DayMealPlan,
   DefaultFoodOverrides,
@@ -24,6 +25,8 @@ export interface OnboardingStateProbe {
   days: readonly DayMealPlan[];
   customPrices: Readonly<Record<string, number>>;
   manualGroceryItems: readonly unknown[];
+  ingredientCatalog?: readonly CatalogIngredient[];
+  extraGroceryItems?: readonly unknown[];
 }
 
 export interface OnboardingCompletionInput {
@@ -83,6 +86,8 @@ export function hasExistingUserData(state: OnboardingStateProbe): boolean {
   if (state.mealStructure !== MEAL_STRUCTURE_CONSTANTS.DEFAULT_STRUCTURE) return true;
   if (Object.keys(state.customPrices).length > 0) return true;
   if (state.manualGroceryItems.length > 0) return true;
+  if (state.ingredientCatalog?.some((i) => i.origin === 'custom')) return true;
+  if ((state.extraGroceryItems?.length ?? 0) > 0) return true;
   return state.days.some((day) => day.meals.some((meal) => meal.eaten || meal.isManualPortion));
 }
 

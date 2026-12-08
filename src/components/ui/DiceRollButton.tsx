@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { m, useReducedMotion } from 'motion/react';
 import { UI_TIMING_CONSTANTS } from '../../config/constants';
 import { MOTION_EASE } from '../../config/motion';
 import { DiceSparkIcon } from './ModernIcons';
@@ -14,7 +14,7 @@ export function RollingDiceIcon({ rollCount, size = 14 }: RollingDiceIconProps) 
   const shouldReduceMotion = useReducedMotion();
 
   return (
-    <motion.span
+    <m.span
       key={rollCount}
       style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
       initial={rollCount > 0 && !shouldReduceMotion ? { rotate: 0, scale: 1 } : false}
@@ -29,7 +29,7 @@ export function RollingDiceIcon({ rollCount, size = 14 }: RollingDiceIconProps) 
       transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.48, ease: MOTION_EASE }}
     >
       <DiceSparkIcon size={size} />
-    </motion.span>
+    </m.span>
   );
 }
 
@@ -59,7 +59,7 @@ export function DiceRollButton({
   }, [rollCount]);
 
   return (
-    <motion.button
+    <m.button
       type="button"
       aria-label={ariaLabel}
       title={title}
@@ -73,6 +73,6 @@ export function DiceRollButton({
     >
       <RollingDiceIcon rollCount={rollCount} size={14} />
       <span>{label}</span>
-    </motion.button>
+    </m.button>
   );
 }

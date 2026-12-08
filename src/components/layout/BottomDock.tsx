@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion } from 'motion/react';
+import {m} from 'motion/react';
 import {
   BasketBagIcon,
   MenuPlateIcon,
@@ -44,7 +44,7 @@ export const BottomDock = React.memo(function BottomDock({ activeTab, onSelect }
             }}
           >
             {isActive && (
-              <motion.span
+              <m.span
                 layoutId="fm-dock-pill"
                 className="fm-dock-active-pill"
                 transition={{ type: 'spring', stiffness: 440, damping: 36 }}

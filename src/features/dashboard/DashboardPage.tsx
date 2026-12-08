@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useState } from 'react';
 import { f7 } from 'framework7-react';
-import { motion } from 'motion/react';
+import {m} from 'motion/react';
 import { IsolatedTabPage } from '../../components/layout/IsolatedTabPage';
 import {
   ArrowUpRightIcon,
@@ -126,7 +126,7 @@ function DashboardTabContent({
         </div>
 
         <div className="fm-top-actions">
-          <motion.button
+          <m.button
             type="button"
             aria-label="Cài đặt hồ sơ sinh học"
             className="fm-icon-btn"
@@ -134,8 +134,8 @@ function DashboardTabContent({
             onClick={navigateBodyProfile}
           >
             <TuneSlidersIcon />
-          </motion.button>
-          <motion.button
+          </m.button>
+          <m.button
             type="button"
             aria-label="Đổi giao diện Sáng hoặc Tối"
             className="fm-icon-btn"
@@ -143,18 +143,18 @@ function DashboardTabContent({
             onClick={() => setThemeMode(themeMode === 'dark' ? 'light' : 'dark')}
           >
             {themeMode === 'dark' ? <SunMinimalIcon /> : <MoonMinimalIcon />}
-          </motion.button>
+          </m.button>
         </div>
       </header>
 
-      <motion.div
+      <m.div
         className="fm-page-end"
         variants={widgetContainerVariants}
         initial="hidden"
         animate="visible"
       >
         {isSampleProfile && (
-          <motion.section className="fm-sample-banner" variants={widgetItemVariants}>
+          <m.section className="fm-sample-banner" variants={widgetItemVariants}>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div className="fm-sample-banner-title">Thông số mẫu tham khảo</div>
               <div className="fm-sample-banner-sub">
@@ -168,13 +168,13 @@ function DashboardTabContent({
             >
               Thiết lập
             </button>
-          </motion.section>
+          </m.section>
         )}
 
         {/* TẦNG 1: ASYMMETRIC BENTO 60 / 40 (HERO CALO TRÁI + 2 TILE PHẢI) */}
         <section className="fm-bento-hero-grid">
           {/* Card Calo cao 2 tầng bên trái — Minimal Ring Chart */}
-          <motion.div className="fm-hero-tall" variants={widgetItemVariants}>
+          <m.div className="fm-hero-tall" variants={widgetItemVariants}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div className="fm-hero-kicker">Còn lại</div>
               <span className="fm-hero-pct-chip tabular-nums">{calPct}%</span>
@@ -192,7 +192,7 @@ function DashboardTabContent({
                     strokeWidth="9"
                     strokeDasharray="2.5 5.5"
                   />
-                  <motion.circle
+                  <m.circle
                     cx="68"
                     cy="68"
                     r={ringRadius}
@@ -222,11 +222,11 @@ function DashboardTabContent({
               </span>
               <span className="tabular-nums">BMI {plan.bmi}</span>
             </div>
-          </motion.div>
+          </m.div>
 
           {/* 2 Mini-cards xếp dọc bên phải */}
           <div className="fm-side-stack">
-            <motion.button
+            <m.button
               type="button"
               className="fm-mini-tile is-weight"
               variants={widgetItemVariants}
@@ -248,9 +248,9 @@ function DashboardTabContent({
                   {weightDelta > 0 ? `+${weightDelta.toFixed(1)}` : weightDelta.toFixed(1)}kg so với mốc {checkpointWeightKg.toFixed(1)}kg
                 </div>
               </div>
-            </motion.button>
+            </m.button>
 
-            <motion.button
+            <m.button
               type="button"
               className="fm-mini-tile is-steps"
               variants={widgetItemVariants}
@@ -272,14 +272,14 @@ function DashboardTabContent({
                   TDEE {plan.tdee} / {latestMetric?.sleepHours ?? 7.5}h
                 </div>
               </div>
-            </motion.button>
+            </m.button>
           </div>
         </section>
 
         {/* TẦNG 2: ĐẢO CHIỀU BẤT ĐỐI XỨNG 44 / 56 (ĐẠM ƯU TIÊN TRÁI + CARB/FAT & TIẾN ĐỘ BỮA PHẢI) */}
         <section className="fm-bento-mid-grid">
           {/* Card Đạm ưu tiên bên trái */}
-          <motion.div className="fm-protein-tall" variants={widgetItemVariants}>
+          <m.div className="fm-protein-tall" variants={widgetItemVariants}>
             <div>
               <div className="fm-macro-tile-head">
                 <span className="fm-macro-dot" style={{ background: '#2e90fa' }} />
@@ -301,7 +301,7 @@ function DashboardTabContent({
                 </span>
               </div>
               <div className="fm-macro-track" style={{ height: '7px', marginTop: 0 }}>
-                <motion.div
+                <m.div
                   className="fm-macro-fill"
                   style={{ background: '#2e90fa', transform: `scaleX(${proRatio})` }}
                   initial={false}
@@ -310,11 +310,11 @@ function DashboardTabContent({
                 />
               </div>
             </div>
-          </motion.div>
+          </m.div>
 
           {/* Cột phải: Tinh bột & Chất béo + Tiến độ bữa ăn */}
           <div className="fm-side-stack">
-            <motion.div className="fm-dual-macro-card" variants={widgetItemVariants}>
+            <m.div className="fm-dual-macro-card" variants={widgetItemVariants}>
               <div className="fm-dual-macro-row">
                 <div className="fm-dual-macro-top">
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: 'var(--fm-text-muted)' }}>
@@ -327,7 +327,7 @@ function DashboardTabContent({
                   </span>
                 </div>
                 <div className="fm-macro-track" style={{ marginTop: 0 }}>
-                  <motion.div
+                  <m.div
                     className="fm-macro-fill"
                     style={{ background: '#12b76a', transform: `scaleX(${carbRatio})` }}
                     initial={false}
@@ -349,7 +349,7 @@ function DashboardTabContent({
                   </span>
                 </div>
                 <div className="fm-macro-track" style={{ marginTop: 0 }}>
-                  <motion.div
+                  <m.div
                     className="fm-macro-fill"
                     style={{ background: '#f79009', transform: `scaleX(${fatRatio})` }}
                     initial={false}
@@ -358,9 +358,9 @@ function DashboardTabContent({
                   />
                 </div>
               </div>
-            </motion.div>
+            </m.div>
 
-            <motion.button
+            <m.button
               type="button"
               className="fm-meal-progress-card"
               variants={widgetItemVariants}
@@ -381,13 +381,13 @@ function DashboardTabContent({
                   <span key={`${meal.slotType}-${idx}`} className={meal.eaten ? 'fm-slot-pip is-done' : 'fm-slot-pip'} />
                 ))}
               </div>
-            </motion.button>
+            </m.button>
           </div>
         </section>
 
         {/* TẦNG 3: SPOTLIGHT BỮA TIẾP THEO */}
         {nextMeal && activeDay ? (
-          <motion.div
+          <m.div
             className="fm-upnext-card"
             variants={widgetItemVariants}
             whileTap={WIDGET_TAP}
@@ -428,7 +428,7 @@ function DashboardTabContent({
               <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--fm-text-muted)' }}>
                 Chạm thẻ để xem thực đơn
               </span>
-              <motion.button
+              <m.button
                 type="button"
                 className="fm-cta-pill"
                 whileTap={{ scale: 0.94 }}
@@ -439,11 +439,11 @@ function DashboardTabContent({
               >
                 <CheckPopIcon size={13} />
                 <span>Ăn xong</span>
-              </motion.button>
+              </m.button>
             </div>
-          </motion.div>
+          </m.div>
         ) : (
-          <motion.div className="fm-upnext-card" variants={widgetItemVariants} onClick={onGoToMealPlan}>
+          <m.div className="fm-upnext-card" variants={widgetItemVariants} onClick={onGoToMealPlan}>
             <div>
               <div className="fm-eyebrow" style={{ color: 'var(--f7-theme-color)' }}>
                 Hoàn thành {eatenStats.eatenCount}/{eatenStats.totalMeals} bữa hôm nay
@@ -453,11 +453,11 @@ function DashboardTabContent({
               </div>
             </div>
             <span className="fm-cta-pill">Thực đơn</span>
-          </motion.div>
+          </m.div>
         )}
 
         {/* TẦNG 4: DARK CONTRAST ROADMAP 3 CỘT MỐC */}
-        <motion.section className="fm-dark-roadmap" variants={widgetItemVariants}>
+        <m.section className="fm-dark-roadmap" variants={widgetItemVariants}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ fontSize: '13.5px', fontWeight: 600 }}>3 Cột mốc cân nặng</div>
@@ -494,8 +494,8 @@ function DashboardTabContent({
               </div>
             ))}
           </div>
-        </motion.section>
-      </motion.div>
+        </m.section>
+      </m.div>
 
       {metricSheetMounted && (
         <Suspense fallback={null}>

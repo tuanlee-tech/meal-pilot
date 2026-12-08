@@ -2,21 +2,29 @@ import { describe, expect, it, vi } from 'vitest';
 import bucketMigrationSql from '../../../supabase/migrations/20261207_create_meal_images_bucket.sql?raw';
 import { createDefaultAppState } from '../../storage/app-storage';
 import {
+  buildCloudIngredientMediaRef,
   buildCloudMealMediaRef,
+  buildIngredientImageStoragePath,
   buildMealImageStoragePath,
   CLOUD_MEAL_MEDIA_CONSTANTS,
+  collectCloudIngredientMediaPaths,
   collectCloudMealMediaPaths,
+  collectLocalOnlyIngredientMediaIds,
   collectLocalOnlyMealMediaFoodIds,
   dequeueMediaDelete,
   dequeueMediaUpload,
   enqueueMediaDelete,
   enqueueMediaUpload,
+  isCloudIngredientMediaRef,
   isCloudMealMediaRef,
+  isLocalOnlyIngredientMediaRef,
   isLocalOnlyMealMediaRef,
   isStorageNotFoundError,
+  parseCloudIngredientMediaRef,
   parseCloudMealMediaRef,
   readPendingMealMediaQueue,
   resolveMediaQueueStorageKey,
+  rewriteStateIngredientMediaRefs,
   rewriteStateMealMediaRefs,
   writePendingMealMediaQueue,
 } from '../cloud-meal-media';
@@ -159,5 +167,72 @@ describe('cloud-meal-media (pure helpers & Storage RLS SQL)', () => {
     expect(bucketMigrationSql).toContain('meal_images_update_own');
     expect(bucketMigrationSql).toContain('meal_images_delete_own');
     expect(bucketMigrationSql).toContain('(storage.foldername(name))[1] = auth.uid()::text');
+  });
+
+  it('hỗ trợ khóa ảnh nguyên liệu media:ing:<id> và media:ing:<userId>/<id>.webp mà không lẫn với ảnh món ăn', () => {
+    expect(buildIngredientImageStoragePath('u-1', 'ing_bo_sap')).toBe('u-1/ing--ing_bo_sap.webp');
+    expect(buildCloudIngredientMediaRef('u-1', 'ing_bo_sap')).toBe(
+      'media:ing:u-1/ing_bo_sap.webp',
+    );
+    expect(parseCloudIngredientMediaRef('media:ing:u-1/ing_bo_sap.webp')).toEqual({
+      userId: 'u-1',
+      ingredientId: 'ing_bo_sap',
+      mediaId: 'ing--ing_bo_sap',
+      storagePath: 'u-1/ing--ing_bo_sap.webp',
+    });
+    expect(isCloudIngredientMediaRef('media:ing:u-1/ing_bo_sap.webp')).toBe(true);
+    expect(isLocalOnlyIngredientMediaRef('media:ing:ing_bo_sap')).toBe(true);
+    expect(isLocalOnlyIngredientMediaRef('media:ing:u-1/ing_bo_sap.webp')).toBe(false);
+
+    // Không bị nhầm sang ảnh món ăn
+    expect(parseCloudMealMediaRef('media:ing:u-1/ing_bo_sap.webp')).toBeNull();
+    expect(isLocalOnlyMealMediaRef('media:ing:ing_bo_sap')).toBe(false);
+
+    const state = createDefaultAppState(new Date('2026-12-08T00:00:00.000Z'));
+    state.ingredientCatalog = [
+      ...state.ingredientCatalog,
+      {
+        id: 'ing_bo_sap',
+        name: 'Bơ sáp',
+        unit: 'g',
+        referenceAmount: 100,
+        caloriesPerRef: 160,
+        proteinPerRef: 2,
+        carbsPerRef: 8.5,
+        fatPerRef: 14.7,
+        unitCategory: 'veggie',
+        groceryCategory: 'veggies_mushrooms',
+        pricePerUnitVnd: 60,
+        scalable: false,
+        imageUrl: 'media:ing:ing_bo_sap',
+        origin: 'custom',
+      },
+      {
+        id: 'ing_ca_hoi',
+        name: 'Cá hồi',
+        unit: 'g',
+        referenceAmount: 100,
+        caloriesPerRef: 208,
+        proteinPerRef: 20,
+        carbsPerRef: 0,
+        fatPerRef: 13,
+        unitCategory: 'protein_meat',
+        groceryCategory: 'meat_seafood',
+        pricePerUnitVnd: 450,
+        scalable: true,
+        imageUrl: 'media:ing:u-1/ing_ca_hoi.webp',
+        origin: 'custom',
+      },
+    ];
+
+    expect(collectLocalOnlyIngredientMediaIds(state)).toEqual(['ing_bo_sap']);
+    expect(collectCloudIngredientMediaPaths(state)).toEqual(['u-1/ing--ing_ca_hoi.webp']);
+
+    const rewritten = rewriteStateIngredientMediaRefs(state, {
+      'media:ing:ing_bo_sap': 'media:ing:u-1/ing_bo_sap.webp',
+    });
+    expect(rewritten.ingredientCatalog.find((i) => i.id === 'ing_bo_sap')?.imageUrl).toBe(
+      'media:ing:u-1/ing_bo_sap.webp',
+    );
   });
 });

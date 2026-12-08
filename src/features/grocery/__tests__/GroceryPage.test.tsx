@@ -11,6 +11,11 @@ import { useAppStore } from '../../../store/useAppStore';
 import { installF7JsdomStubs } from '../../../test/installF7JsdomStubs';
 import type { MealSlotType, TrackedGroceryItem } from '../../../types/domain';
 import { GroceryPage } from '../GroceryPage';
+import {
+  clearAllLocalMealImages,
+  createLocalMealMediaStore,
+  setActiveLocalMealMediaStore,
+} from '../../../storage/meal-media-storage';
 
 beforeAll(() => {
   installF7JsdomStubs();
@@ -38,8 +43,10 @@ describe('GroceryPage (Wave 4b — Truy vết chéo & Mua thiếu một phần)'
     });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     cleanup();
+    await clearAllLocalMealImages();
+    setActiveLocalMealMediaStore(undefined);
   });
 
   it('hiển thị tóm tắt số bữa dùng, mở rộng truy vết Ngày - Bữa - Tên món - Định lượng và gọi onJumpToMeal khi bấm dòng truy vết', () => {
@@ -146,5 +153,83 @@ describe('GroceryPage (Wave 4b — Truy vết chéo & Mua thiếu một phần)'
     ) as HTMLButtonElement;
     fireEvent.click(completedCheckBtn);
     expect(useAppStore.getState().purchasedGroceryAmounts[firstScopeKey]).toBeUndefined();
+  });
+
+  it('chuyển đổi 2 chế độ Cần mua / Kho nguyên liệu, thêm nguyên liệu mới kèm ảnh thumbnail và Cần mua ngay tuần này', async () => {
+    const mediaStore = createLocalMealMediaStore({
+      hasIndexedDb: false,
+      urlHost: {
+        createObjectURL: () => 'blob:mock-ing-thumb',
+        revokeObjectURL: vi.fn(),
+      },
+    });
+    setActiveLocalMealMediaStore(mediaStore);
+
+    const mockProcessImage = vi.fn(async () => ({
+      blob: new Blob([new Uint8Array([1, 2, 3])], { type: 'image/webp' }),
+      width: 320,
+      height: 320,
+      bytes: 1200,
+      mimeType: 'image/webp',
+    }));
+
+    const { container } = render(
+      <F7App theme="ios" name="MealPilotTest">
+        <View main>
+          <GroceryPage isActive processImageOverride={mockProcessImage} />
+        </View>
+      </F7App>,
+    );
+
+    // Chuyển sang chế độ Kho nguyên liệu
+    fireEvent.click(screen.getByRole('tab', { name: 'Kho nguyên liệu' }));
+    expect(await screen.findByText(/69 nguyên liệu trong kho/i)).toBeInTheDocument();
+
+    // Tìm kiếm không dấu
+    const searchInput = screen.getByLabelText('Tìm nguyên liệu');
+    fireEvent.change(searchInput, { target: { value: 'uc ga' } });
+    expect(screen.getByText(/Ức gà phi lê/i)).toBeInTheDocument();
+    fireEvent.change(searchInput, { target: { value: '' } });
+
+    // Bấm + Thêm nguyên liệu
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm nguyên liệu' }));
+    const nameInput = await screen.findByPlaceholderText(/Cá hồi Na Uy/i);
+    fireEvent.input(nameInput, { target: { value: 'Cá thu Nhật' } });
+
+    // Upload ảnh thumbnail
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File([new Uint8Array([9, 8, 7])], 'cathu.png', { type: 'image/png' });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+    await vi.waitFor(() => expect(mockProcessImage).toHaveBeenCalledTimes(1));
+
+    // Bật Cần mua ngay tuần này
+    const buyToggle = screen
+      .getByText('Cần mua ngay tuần này')
+      .closest('li')!
+      .querySelector('input[type="checkbox"]') as HTMLInputElement;
+    fireEvent.click(buyToggle);
+    fireEvent.change(buyToggle, { target: { checked: true } });
+
+    const saveBtn = await screen.findByRole('button', {
+      name: /Lưu nguyên liệu|Lưu & Thêm vào Cần mua/i,
+    });
+    fireEvent.click(saveBtn);
+
+    await vi.waitFor(() => {
+      const saved = useAppStore
+        .getState()
+        .ingredientCatalog.find((i) => i.name === 'Cá thu Nhật');
+      expect(saved).toBeDefined();
+      expect(saved?.imageUrl).toMatch(/^media:ing:/);
+    });
+
+    expect(screen.getByText('Cá thu Nhật')).toBeInTheDocument();
+    expect(container.querySelectorAll('button button')).toHaveLength(0);
+    expect(container.textContent ?? '').not.toMatch(/[•·→↗✓]/);
+
+    // Chuyển về Cần mua -> thấy Cá thu Nhật kèm nhãn Mua thêm ngoài thực đơn
+    fireEvent.click(screen.getByRole('tab', { name: 'Cần mua' }));
+    expect(screen.getByText('Cá thu Nhật')).toBeInTheDocument();
+    expect(screen.getByText('Mua thêm ngoài thực đơn')).toBeInTheDocument();
   });
 });

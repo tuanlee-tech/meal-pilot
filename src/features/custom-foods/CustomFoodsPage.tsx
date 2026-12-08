@@ -10,7 +10,7 @@ import {
   Sheet,
   Toggle,
 } from 'framework7-react';
-import { motion } from 'motion/react';
+import {m} from 'motion/react';
 import { processMealImageFile } from '../../adapters/web-meal-image-processor';
 import { SubpageHeader, type SubpageRouterLike } from '../../components/layout/LazySubpage';
 import {
@@ -432,13 +432,13 @@ export function CustomFoodsPage({
         </button>
       </SubpageHeader>
 
-      <motion.div
+      <m.div
         className="fm-page-end"
         variants={widgetContainerVariants}
         initial="hidden"
         animate="visible"
       >
-        <motion.div className="fm-catalog-toolbar" variants={widgetItemVariants}>
+        <m.div className="fm-catalog-toolbar" variants={widgetItemVariants}>
           <div className="fm-search-wrap">
             <div className="fm-search-box">
               <SearchGlassIcon size={16} />
@@ -522,10 +522,10 @@ export function CustomFoodsPage({
               </button>
             ))}
           </div>
-        </motion.div>
+        </m.div>
 
         {counts.hasDefaultModifications && (
-          <motion.div className="fm-catalog-restore-banner" variants={widgetItemVariants}>
+          <m.div className="fm-catalog-restore-banner" variants={widgetItemVariants}>
             <div className="fm-catalog-restore-info">
               Đã tùy chỉnh {counts.overriddenCount} món, xóa {counts.deletedDefaultCount} món mặc định.
             </div>
@@ -537,11 +537,11 @@ export function CustomFoodsPage({
               <RefreshIcon size={14} />
               <span>Khôi phục toàn bộ mặc định</span>
             </button>
-          </motion.div>
+          </m.div>
         )}
 
         {showEmptyCustomCallout && (
-          <motion.div variants={widgetItemVariants}>
+          <m.div variants={widgetItemVariants}>
             <div className="fm-catalog-custom-callout">
               <div
                 className="fm-bento-mini-icon"
@@ -568,10 +568,10 @@ export function CustomFoodsPage({
                 Thêm món mới
               </button>
             </div>
-          </motion.div>
+          </m.div>
         )}
 
-        <motion.div variants={widgetItemVariants}>
+        <m.div variants={widgetItemVariants}>
           {filteredEntries.length === 0 ? (
             !showEmptyCustomCallout && (
               <div
@@ -684,8 +684,8 @@ export function CustomFoodsPage({
               </Block>
             </>
           )}
-        </motion.div>
-      </motion.div>
+        </m.div>
+      </m.div>
 
       <SheetPortal>
         <Sheet

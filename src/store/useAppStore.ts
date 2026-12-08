@@ -1,6 +1,6 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
-import { AUTH_CONSTANTS, ERROR_CODES, NUTRITION_CONSTANTS } from '../config/constants';
+import { AUTH_CONSTANTS, ERROR_CODES, INGREDIENT_CATALOG_CONSTANTS, NUTRITION_CONSTANTS } from '../config/constants';
 import { isSupabaseConfigured } from '../config/env';
 import type {
   AuthAdapter,
@@ -27,6 +27,11 @@ import {
   computeNextGroceryPurchaseState,
   resetAllGroceryPurchases,
 } from '../core/grocery-tracker';
+import {
+  buildDefaultIngredientCatalog,
+  validateCatalogIngredientDraft,
+  type CatalogIngredientDraft,
+} from '../core/ingredient-catalog';
 import {
   applyMealPortionMultiplier,
   applyMealStructureToWeeklyPlan,
@@ -69,6 +74,7 @@ const loadCloudSyncRuntime = () => import('./cloud-sync-runtime');
 import type {
   BaselineCheckpoint,
   BodyProfileInput,
+  CatalogIngredient,
   CookingStyleFilter,
   FoodItem,
   GroceryCategory,
@@ -175,6 +181,28 @@ interface AppStore extends PersistedAppState {
   setCustomIngredientPrice: (ingredientId: string, priceVnd: number) => void;
   addManualGroceryItem: (name: string, category: GroceryCategory, costVnd: number) => void;
   toggleManualGroceryChecked: (id: string) => void;
+  addCatalogIngredient: (
+    draft: CatalogIngredientDraft,
+    options?: { buyThisWeek?: boolean; buyAmount?: number; buyBatch?: 1 | 2 },
+  ) => { ok: true; item: CatalogIngredient } | { ok: false; error: string };
+  updateCatalogIngredient: (
+    ingredientId: string,
+    draft: CatalogIngredientDraft,
+  ) => { ok: true; item: CatalogIngredient } | { ok: false; error: string };
+  deleteCatalogIngredient: (ingredientId: string) => void;
+  restoreDefaultIngredient: (ingredientId: string) => void;
+  setIngredientImage: (
+    ingredientId: string,
+    blob: Blob,
+    options?: { silent?: boolean },
+  ) => Promise<void>;
+  resetIngredientImage: (
+    ingredientId: string,
+    options?: { silent?: boolean },
+  ) => Promise<void>;
+  addExtraGroceryItem: (ingredientId: string, amount: number, batch?: 1 | 2) => void;
+  removeExtraGroceryItem: (extraId: string) => void;
+  removeExtraGroceryByIngredient: (ingredientId: string, batch?: 1 | 2) => void;
   watchAdForPoints: () => void;
   claimReferralBonus: () => void;
   unlockProWithPoints: () => void;
@@ -210,6 +238,8 @@ export function extractPersistedState(state: AppStore): PersistedAppState {
     purchasedGroceryAmounts: state.purchasedGroceryAmounts,
     customPrices: state.customPrices,
     manualGroceryItems: state.manualGroceryItems,
+    ingredientCatalog: state.ingredientCatalog,
+    extraGroceryItems: state.extraGroceryItems,
     wallet: state.wallet,
     earlyBirdFreeMode: state.earlyBirdFreeMode,
     gasUrl: state.gasUrl,
@@ -1296,9 +1326,18 @@ export const useAppStore = create<AppStore>((set, get) => ({
       state.purchasedGroceryAmounts,
       state.checkedGroceryKeys,
     );
+    const nextChecked = item.purchaseStatus === 'unpurchased' || item.purchaseStatus === 'partial';
+    const extraIdSet = item.extraItemIds ? new Set(item.extraItemIds) : null;
+    const nextExtraGroceryItems = extraIdSet
+      ? state.extraGroceryItems.map((ex) =>
+          extraIdSet.has(ex.id) ? { ...ex, checked: nextChecked } : ex,
+        )
+      : state.extraGroceryItems;
+
     persistAndSet(set, get, {
       purchasedGroceryAmounts: nextPurchase.purchasedGroceryAmounts,
       checkedGroceryKeys: nextPurchase.checkedGroceryKeys,
+      extraGroceryItems: nextExtraGroceryItems,
     });
   },
 
@@ -1307,36 +1346,44 @@ export const useAppStore = create<AppStore>((set, get) => ({
     persistAndSet(set, get, {
       ...resetAllGroceryPurchases(),
       manualGroceryItems: state.manualGroceryItems.map((m) => ({ ...m, checked: false })),
+      extraGroceryItems: state.extraGroceryItems.map((ex) => ({ ...ex, checked: false })),
     });
     get().showToast('Đã bỏ tích toàn bộ danh sách mua', 'info');
   },
 
   setCustomIngredientPrice: (ingredientId, priceVnd) => {
     const state = get();
+    const safePrice = Math.max(0, priceVnd);
     persistAndSet(set, get, {
-      customPrices: { ...state.customPrices, [ingredientId]: Math.max(0, priceVnd) },
+      customPrices: { ...state.customPrices, [ingredientId]: safePrice },
+      ingredientCatalog: state.ingredientCatalog.map((item) =>
+        item.id === ingredientId ? { ...item, pricePerUnitVnd: safePrice } : item,
+      ),
     });
     get().showToast('Đã cập nhật đơn giá mới!');
   },
 
   addManualGroceryItem: (name, category, costVnd) => {
-    const state = get();
     const trimmed = name.trim();
     if (!trimmed) return;
-    persistAndSet(set, get, {
-      manualGroceryItems: [
-        {
-          id: `manual_${Date.now()}`,
-          name: trimmed,
-          category,
-          costVnd: Math.max(0, costVnd),
-          batch: 1,
-          checked: false,
-        },
-        ...state.manualGroceryItems,
-      ],
-    });
-    get().showToast('Đã thêm món vào danh sách mua!');
+    const res = get().addCatalogIngredient(
+      {
+        name: trimmed,
+        unit: 'piece',
+        caloriesPerRef: 0,
+        proteinPerRef: 0,
+        carbsPerRef: 0,
+        fatPerRef: 0,
+        unitCategory: 'other',
+        groceryCategory: category,
+        pricePerUnitVnd: Math.max(0, costVnd),
+        scalable: false,
+      },
+      { buyThisWeek: true, buyAmount: 1, buyBatch: 1 },
+    );
+    if (!res.ok) {
+      get().showToast(res.error, 'error');
+    }
   },
 
   toggleManualGroceryChecked: (id) => {
@@ -1346,6 +1393,210 @@ export const useAppStore = create<AppStore>((set, get) => ({
         m.id === id ? { ...m, checked: !m.checked } : m,
       ),
     });
+  },
+
+  addCatalogIngredient: (draft, options) => {
+    const state = get();
+    const existingIds = state.ingredientCatalog.map((i) => i.id);
+    const validated = validateCatalogIngredientDraft(draft, { existingIds });
+    if (!validated.ok) {
+      return validated;
+    }
+
+    const nextCatalog = [validated.ingredient, ...state.ingredientCatalog];
+    let nextExtra = state.extraGroceryItems;
+    if (options?.buyThisWeek) {
+      const amount =
+        options.buyAmount && options.buyAmount > 0
+          ? options.buyAmount
+          : validated.ingredient.unit === 'piece'
+            ? INGREDIENT_CATALOG_CONSTANTS.DEFAULT_BUY_AMOUNT_PIECE
+            : validated.ingredient.unit === 'ml'
+              ? INGREDIENT_CATALOG_CONSTANTS.DEFAULT_BUY_AMOUNT_ML
+              : INGREDIENT_CATALOG_CONSTANTS.DEFAULT_BUY_AMOUNT_G;
+      nextExtra = [
+        {
+          id: `${INGREDIENT_CATALOG_CONSTANTS.EXTRA_ITEM_ID_PREFIX}${Date.now()}`,
+          ingredientId: validated.ingredient.id,
+          amount,
+          batch: options.buyBatch ?? 1,
+          checked: false,
+        },
+        ...state.extraGroceryItems,
+      ];
+    }
+
+    persistAndSet(set, get, {
+      ingredientCatalog: nextCatalog,
+      extraGroceryItems: nextExtra,
+    });
+    get().showToast(
+      options?.buyThisWeek
+        ? `Đã thêm "${validated.ingredient.name}" vào Kho nguyên liệu & Cần mua!`
+        : `Đã thêm "${validated.ingredient.name}" vào Kho nguyên liệu!`,
+    );
+    return { ok: true, item: validated.ingredient };
+  },
+
+  updateCatalogIngredient: (ingredientId, draft) => {
+    const state = get();
+    const existing = state.ingredientCatalog.find((i) => i.id === ingredientId);
+    if (!existing) {
+      return { ok: false, error: 'Không tìm thấy nguyên liệu cần cập nhật' };
+    }
+    const validated = validateCatalogIngredientDraft({
+      ...draft,
+      id: existing.id,
+      origin: existing.origin,
+      imageUrl:
+        draft.imageUrl === null || draft.imageUrl === ''
+          ? undefined
+          : typeof draft.imageUrl === 'string'
+            ? draft.imageUrl
+            : existing.imageUrl,
+    });
+    if (!validated.ok) {
+      return validated;
+    }
+    const nextCustomPrices = {
+      ...state.customPrices,
+      [ingredientId]: validated.ingredient.pricePerUnitVnd,
+    };
+    persistAndSet(set, get, {
+      ingredientCatalog: state.ingredientCatalog.map((i) =>
+        i.id === ingredientId ? validated.ingredient : i,
+      ),
+      customPrices: nextCustomPrices,
+    });
+    get().showToast(`Đã cập nhật "${validated.ingredient.name}"!`);
+    return { ok: true, item: validated.ingredient };
+  },
+
+  deleteCatalogIngredient: (ingredientId) => {
+    const state = get();
+    const target = state.ingredientCatalog.find((i) => i.id === ingredientId);
+    if (!target || target.origin === 'default') {
+      return;
+    }
+    const nextPrices = { ...state.customPrices };
+    delete nextPrices[ingredientId];
+    persistAndSet(set, get, {
+      ingredientCatalog: state.ingredientCatalog.filter((i) => i.id !== ingredientId),
+      extraGroceryItems: state.extraGroceryItems.filter((ex) => ex.ingredientId !== ingredientId),
+      customPrices: nextPrices,
+    });
+    if (target.imageUrl) {
+      void loadMealMedia().then((m) =>
+        m.cleanupRemovedIngredientImages({
+          ...get(),
+          ingredientIds: [ingredientId],
+          previousImageUrls: [target.imageUrl],
+          isOnline: isNetworkOnline,
+        }),
+      );
+    }
+    get().showToast(`Đã xóa "${target.name}" khỏi Kho nguyên liệu`, 'info');
+  },
+
+  restoreDefaultIngredient: (ingredientId) => {
+    const state = get();
+    const defaultItem = buildDefaultIngredientCatalog(DEFAULT_FOODS).find(
+      (i) => i.id === ingredientId,
+    );
+    if (!defaultItem) {
+      return;
+    }
+    const prevUrl = state.ingredientCatalog.find((i) => i.id === ingredientId)?.imageUrl;
+    const nextPrices = { ...state.customPrices };
+    delete nextPrices[ingredientId];
+    persistAndSet(set, get, {
+      ingredientCatalog: state.ingredientCatalog.map((i) =>
+        i.id === ingredientId ? defaultItem : i,
+      ),
+      customPrices: nextPrices,
+    });
+    if (prevUrl) {
+      void loadMealMedia().then((m) =>
+        m.cleanupRemovedIngredientImages({
+          ...get(),
+          ingredientIds: [ingredientId],
+          previousImageUrls: [prevUrl],
+          isOnline: isNetworkOnline,
+        }),
+      );
+    }
+    get().showToast(`Đã khôi phục mặc định cho "${defaultItem.name}"!`);
+  },
+
+  setIngredientImage: async (ingredientId, blob, options) => {
+    const { applyIngredientImageMutation } = await loadMealMedia();
+    await applyIngredientImageMutation({
+      ...get(),
+      ingredientId,
+      blob,
+      getState: get,
+      commit: (patch) => persistAndSet(set, get, patch),
+      silent: options?.silent,
+      isOnline: isNetworkOnline,
+    });
+  },
+
+  resetIngredientImage: async (ingredientId, options) => {
+    const { applyIngredientResetImageMutation } = await loadMealMedia();
+    await applyIngredientResetImageMutation({
+      ...get(),
+      ingredientId,
+      getState: get,
+      commit: (patch) => persistAndSet(set, get, patch),
+      silent: options?.silent,
+      isOnline: isNetworkOnline,
+    });
+  },
+
+  addExtraGroceryItem: (ingredientId, amount, batch = 1) => {
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    const state = get();
+    const ing = state.ingredientCatalog.find((i) => i.id === ingredientId);
+    if (!ing) return;
+
+    const existingIdx = state.extraGroceryItems.findIndex(
+      (ex) => ex.ingredientId === ingredientId && ex.batch === batch,
+    );
+    const nextExtra =
+      existingIdx !== -1
+        ? state.extraGroceryItems.map((ex, idx) =>
+            idx === existingIdx ? { ...ex, amount: ex.amount + amount, checked: false } : ex,
+          )
+        : [
+            {
+              id: `${INGREDIENT_CATALOG_CONSTANTS.EXTRA_ITEM_ID_PREFIX}${Date.now()}`,
+              ingredientId,
+              amount,
+              batch,
+              checked: false,
+            },
+            ...state.extraGroceryItems,
+          ];
+    persistAndSet(set, get, { extraGroceryItems: nextExtra });
+    get().showToast(`Đã thêm "${ing.name}" vào Cần mua!`);
+  },
+
+  removeExtraGroceryItem: (extraId) => {
+    const state = get();
+    persistAndSet(set, get, {
+      extraGroceryItems: state.extraGroceryItems.filter((ex) => ex.id !== extraId),
+    });
+  },
+
+  removeExtraGroceryByIngredient: (ingredientId, batch) => {
+    const state = get();
+    persistAndSet(set, get, {
+      extraGroceryItems: state.extraGroceryItems.filter(
+        (ex) =>
+          ex.ingredientId !== ingredientId || (batch !== undefined && ex.batch !== batch),
+      ),
+    });
+    get().showToast('Đã gỡ khỏi danh sách mua thêm', 'info');
   },
 
   watchAdForPoints: () => {

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { BlockTitle } from 'framework7-react';
-import { motion } from 'motion/react';
+import {m} from 'motion/react';
 import { SubpageHeader, type SubpageRouterLike } from '../../components/layout/LazySubpage';
 import { PlusTinyIcon, TrashIcon } from '../../components/ui';
 import { LAYOUT_PERF_CONSTANTS } from '../../config/constants';
@@ -46,20 +46,20 @@ export function MetricsHistoryPage({ f7router }: MetricsHistoryPageProps) {
         </div>
       </SubpageHeader>
 
-      <motion.div
+      <m.div
         className="fm-page-end"
         variants={widgetContainerVariants}
         initial="hidden"
         animate="visible"
       >
-        <motion.div variants={widgetItemVariants}>
+        <m.div variants={widgetItemVariants}>
           <BlockTitle>Biểu đồ cân nặng (Mục tiêu {targetWeightKg}kg)</BlockTitle>
           <div className="fm-bento-card">
             <WeightTrendChart metrics={chartData} targetWeightKg={targetWeightKg} />
           </div>
-        </motion.div>
+        </m.div>
 
-        <motion.div variants={widgetItemVariants}>
+        <m.div variants={widgetItemVariants}>
           <BlockTitle>Các lần đo gần đây</BlockTitle>
           <div className="fm-grocery-card">
             {[...metrics].reverse().map((m, rowIdx) => (
@@ -96,8 +96,8 @@ export function MetricsHistoryPage({ f7router }: MetricsHistoryPageProps) {
               </div>
             ))}
           </div>
-        </motion.div>
-      </motion.div>
+        </m.div>
+      </m.div>
 
       <MetricSheetModal
         opened={logSheetOpen}

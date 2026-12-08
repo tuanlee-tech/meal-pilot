@@ -11,6 +11,10 @@ import {
 import { ENV } from '../config/env';
 import { resolveScopedStorageKey, type AuthScope } from '../core/auth-scope';
 import { calculateNutritionPlan } from '../core/calculator';
+import {
+  buildDefaultIngredientCatalog,
+  migrateLegacyIngredientData,
+} from '../core/ingredient-catalog';
 import { resolvePersistedMealImageUrl } from '../core/meal-image';
 import { generateWeeklyPlan } from '../core/meal-matcher';
 import {
@@ -23,9 +27,11 @@ import defaultFoodDb from '../data/food-database.json';
 import type {
   BaselineCheckpoint,
   BodyProfileInput,
+  CatalogIngredient,
   CookingStyleFilter,
   DayMealPlan,
   DefaultFoodOverrides,
+  ExtraGroceryItem,
   FoodItem,
   GroceryCategory,
   GroceryMode,
@@ -103,12 +109,45 @@ export interface PersistedAppState {
   purchasedGroceryAmounts: PurchasedGroceryAmounts;
   customPrices: Record<string, number>;
   manualGroceryItems: ManualGroceryItem[];
+  ingredientCatalog: CatalogIngredient[];
+  extraGroceryItems: ExtraGroceryItem[];
   wallet: WalletState;
   earlyBirdFreeMode: boolean;
   gasUrl: string;
   themeMode: 'dark' | 'light';
   osTheme: 'ios' | 'material';
 }
+
+const CatalogIngredientSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(CUSTOM_FOOD_CONSTANTS.MAX_INGREDIENT_NAME_LENGTH),
+  unit: z.enum(['g', 'ml', 'piece']),
+  referenceAmount: z.union([z.literal(100), z.literal(1)]),
+  caloriesPerRef: z.number().nonnegative(),
+  proteinPerRef: z.number().nonnegative(),
+  carbsPerRef: z.number().nonnegative(),
+  fatPerRef: z.number().nonnegative(),
+  unitCategory: z.enum(['protein_meat', 'carb_rice', 'egg', 'fat_oil', 'veggie', 'other']),
+  groceryCategory: z.enum([
+    'meat_seafood',
+    'eggs_dairy_tofu',
+    'veggies_mushrooms',
+    'carbs_snacks',
+    'sauces_spices',
+  ]),
+  pricePerUnitVnd: z.number().nonnegative(),
+  scalable: z.boolean(),
+  imageUrl: z.string().optional(),
+  origin: z.enum(['default', 'custom']),
+});
+
+const ExtraGroceryItemSchema = z.object({
+  id: z.string().min(1),
+  ingredientId: z.string().min(1),
+  amount: z.number().positive(),
+  batch: z.union([z.literal(1), z.literal(2)]),
+  checked: z.boolean(),
+});
 
 const FoodIngredientSchema = z.object({
   ingredientId: z.string(),
@@ -284,22 +323,27 @@ export const AppStateSchema = z.object({
     .default({})
     .transform((amounts) => amounts),
   customPrices: z.record(z.string(), z.number().nonnegative()),
-  manualGroceryItems: z.array(
-    z.object({
-      id: z.string(),
-      name: z.string(),
-      category: z.enum([
-        'meat_seafood',
-        'eggs_dairy_tofu',
-        'veggies_mushrooms',
-        'carbs_snacks',
-        'sauces_spices',
-      ]),
-      costVnd: z.number().nonnegative(),
-      batch: z.union([z.literal(1), z.literal(2)]),
-      checked: z.boolean(),
-    }),
-  ),
+  manualGroceryItems: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        category: z.enum([
+          'meat_seafood',
+          'eggs_dairy_tofu',
+          'veggies_mushrooms',
+          'carbs_snacks',
+          'sauces_spices',
+        ]),
+        costVnd: z.number().nonnegative(),
+        batch: z.union([z.literal(1), z.literal(2)]),
+        checked: z.boolean(),
+      }),
+    )
+    .optional()
+    .default([]),
+  ingredientCatalog: z.array(CatalogIngredientSchema).optional().default([]),
+  extraGroceryItems: z.array(ExtraGroceryItemSchema).optional().default([]),
   wallet: z.object({
     pointsBalance: z.number().nonnegative(),
     trialStartedAt: z.string(),
@@ -398,6 +442,8 @@ export function createDefaultAppState(now: Date = new Date()): PersistedAppState
     purchasedGroceryAmounts: {},
     customPrices: {},
     manualGroceryItems: [],
+    ingredientCatalog: buildDefaultIngredientCatalog(defaultFoodDb as FoodItem[]),
+    extraGroceryItems: [],
     wallet: {
       pointsBalance: 0,
       trialStartedAt: nowIso,
@@ -489,6 +535,18 @@ export function hydratePersistedAppState(rawInput: unknown): PersistedAppState |
     hydratedOverrides[foodId] = resolvedImage ? { ...item, imageUrl: resolvedImage } : { ...item };
   }
 
+  const omittedIngredientCatalog =
+    rawObject !== null && rawObject.ingredientCatalog === undefined;
+  const migratedIngredients = migrateLegacyIngredientData({
+    defaultFoods: defaultFoodDb as FoodItem[],
+    existingCatalog: omittedIngredientCatalog ? undefined : result.data.ingredientCatalog,
+    customPrices: result.data.customPrices,
+    customFoods: result.data.customFoods,
+    defaultFoodOverrides: hydratedOverrides,
+    manualGroceryItems: result.data.manualGroceryItems,
+    existingExtraItems: result.data.extraGroceryItems,
+  });
+
   const omittedOnboardingCompleted =
     rawObject !== null && rawObject.onboardingCompleted === undefined;
   const onboardingCompleted =
@@ -503,6 +561,9 @@ export function hydratePersistedAppState(rawInput: unknown): PersistedAppState |
     profile,
     metabolicAdjustment,
     defaultFoodOverrides: hydratedOverrides,
+    ingredientCatalog: migratedIngredients.ingredientCatalog,
+    extraGroceryItems: migratedIngredients.extraGroceryItems,
+    manualGroceryItems: [],
     days: result.data.days.map((day) => ({
       ...day,
       meals: day.meals.map((meal) => ({

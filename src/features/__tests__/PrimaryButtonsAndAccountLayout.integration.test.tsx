@@ -202,12 +202,14 @@ describe('PrimaryButtonsAndAccountLayout — TDD Slice 2 (Unified Primary Button
     expect(metricSaveBtn).toHaveClass('fm-btn-primary');
     fireEvent.click(screen.getByRole('button', { name: /Đóng ghi cân/i }));
 
-    // Grocery: AddGrocerySheetModal
+    // Grocery: IngredientFormSheetModal
     fireEvent.click(container.querySelector('a[data-tab="#view-grocery"]')!);
-    fireEvent.click(await screen.findByRole('button', { name: /Thêm món/i }));
-    const addGroceryBtn = await screen.findByRole('button', { name: /Thêm vào danh sách mua/i });
+    fireEvent.click(await screen.findByRole('button', { name: /Thêm nguyên liệu/i }));
+    const addGroceryBtn = await screen.findByRole('button', {
+      name: /Lưu nguyên liệu|Lưu & Thêm vào Cần mua/i,
+    });
     expect(addGroceryBtn).toHaveClass('fm-btn-primary');
-    fireEvent.click(screen.getByRole('button', { name: /Đóng thêm món/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Đóng thêm nguyên liệu/i }));
 
     // MealDetailPage
     fireEvent.click(container.querySelector('a[data-tab="#view-mealplan"]')!);

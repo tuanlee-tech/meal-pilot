@@ -1,7 +1,12 @@
 import { MEAL_IMAGE_CONSTANTS } from '../config/constants';
 import type { PersistedAppState } from '../storage/app-storage';
 import type { AuthScope } from './auth-scope';
-import { isLocalMealMediaRef, parseLocalMealMediaFoodId } from './meal-image';
+import {
+  isLocalIngredientMediaRef,
+  isLocalMealMediaRef,
+  parseLocalIngredientMediaId,
+  parseLocalMealMediaFoodId,
+} from './meal-image';
 
 export const CLOUD_MEAL_MEDIA_CONSTANTS = {
   BUCKET_NAME: 'meal-images',
@@ -76,10 +81,10 @@ export function buildCloudMealMediaRef(userId: string, foodId: string): string {
  * Phân tích tham chiếu `media:<userId>/<foodId>.webp`; trả về `null` nếu là ref cục bộ `media:<foodId>` hoặc không hợp lệ.
  */
 export function parseCloudMealMediaRef(imageUrl: string | undefined): ParsedCloudMealMediaRef | null {
-  if (!isLocalMealMediaRef(imageUrl)) {
+  if (!imageUrl || !isLocalMealMediaRef(imageUrl) || isLocalIngredientMediaRef(imageUrl)) {
     return null;
   }
-  const rawPath = imageUrl.slice(MEAL_IMAGE_CONSTANTS.LOCAL_MEDIA_PREFIX.length).trim();
+  const rawPath = (imageUrl as string).slice(MEAL_IMAGE_CONSTANTS.LOCAL_MEDIA_PREFIX.length).trim();
   const parts = rawPath.split('/');
   if (parts.length !== 2) {
     return null;
@@ -105,7 +110,110 @@ export function isCloudMealMediaRef(imageUrl: string | undefined): boolean {
 }
 
 export function isLocalOnlyMealMediaRef(imageUrl: string | undefined): boolean {
-  return isLocalMealMediaRef(imageUrl) && !isCloudMealMediaRef(imageUrl);
+  return isLocalMealMediaRef(imageUrl) && !isLocalIngredientMediaRef(imageUrl) && !isCloudMealMediaRef(imageUrl);
+}
+
+export interface ParsedCloudIngredientMediaRef {
+  userId: string;
+  ingredientId: string;
+  mediaId: string;
+  storagePath: string;
+}
+
+export function buildIngredientImageStoragePath(userId: string, ingredientId: string): string {
+  const cleanId = ingredientId.trim();
+  if (!isSafePathSegment(cleanId)) {
+    throw new Error('Định danh ingredientId không hợp lệ cho đường dẫn Storage.');
+  }
+  return buildMealImageStoragePath(
+    userId,
+    `${MEAL_IMAGE_CONSTANTS.INGREDIENT_STORAGE_KEY_PREFIX}${cleanId}`,
+  );
+}
+
+export function buildCloudIngredientMediaRef(userId: string, ingredientId: string): string {
+  const cleanUserId = userId.trim();
+  const cleanId = ingredientId.trim();
+  if (!isSafePathSegment(cleanUserId) || !isSafePathSegment(cleanId)) {
+    throw new Error('Định danh userId hoặc ingredientId không hợp lệ.');
+  }
+  return `${MEAL_IMAGE_CONSTANTS.INGREDIENT_MEDIA_PREFIX}${cleanUserId}/${cleanId}${MEAL_IMAGE_CONSTANTS.FORMAT_EXTENSION}`;
+}
+
+export function parseCloudIngredientMediaRef(
+  imageUrl: string | undefined,
+): ParsedCloudIngredientMediaRef | null {
+  if (!isLocalIngredientMediaRef(imageUrl)) {
+    return null;
+  }
+  const rawPath = imageUrl.slice(MEAL_IMAGE_CONSTANTS.INGREDIENT_MEDIA_PREFIX.length).trim();
+  const parts = rawPath.split('/');
+  if (parts.length !== 2) {
+    return null;
+  }
+  const [userId, fileName] = parts;
+  const ext = MEAL_IMAGE_CONSTANTS.FORMAT_EXTENSION;
+  if (!isSafePathSegment(userId) || !fileName.endsWith(ext)) {
+    return null;
+  }
+  const ingredientId = fileName.slice(0, fileName.length - ext.length);
+  if (!isSafePathSegment(ingredientId)) {
+    return null;
+  }
+  const mediaId = `${MEAL_IMAGE_CONSTANTS.INGREDIENT_STORAGE_KEY_PREFIX}${ingredientId}`;
+  return {
+    userId,
+    ingredientId,
+    mediaId,
+    storagePath: `${userId}/${mediaId}${ext}`,
+  };
+}
+
+export function isCloudIngredientMediaRef(imageUrl: string | undefined): boolean {
+  return parseCloudIngredientMediaRef(imageUrl) !== null;
+}
+
+export function isLocalOnlyIngredientMediaRef(imageUrl: string | undefined): boolean {
+  return isLocalIngredientMediaRef(imageUrl) && !isCloudIngredientMediaRef(imageUrl);
+}
+
+export function collectLocalOnlyIngredientMediaIds(
+  state: Pick<PersistedAppState, 'ingredientCatalog'>,
+): string[] {
+  const seen = new Set<string>();
+  for (const ing of state.ingredientCatalog) {
+    if (!isLocalOnlyIngredientMediaRef(ing.imageUrl)) continue;
+    const id = parseLocalIngredientMediaId(ing.imageUrl);
+    if (id) seen.add(id);
+  }
+  return Array.from(seen);
+}
+
+export function collectCloudIngredientMediaPaths(
+  state: Pick<PersistedAppState, 'ingredientCatalog'>,
+): string[] {
+  const seen = new Set<string>();
+  for (const ing of state.ingredientCatalog) {
+    const parsed = parseCloudIngredientMediaRef(ing.imageUrl);
+    if (parsed) seen.add(parsed.storagePath);
+  }
+  return Array.from(seen);
+}
+
+export function rewriteStateIngredientMediaRefs<
+  T extends Pick<PersistedAppState, 'ingredientCatalog'>,
+>(state: T, replacements: Record<string, string>): T {
+  if (Object.keys(replacements).length === 0) {
+    return state;
+  }
+  let changed = false;
+  const nextCatalog = state.ingredientCatalog.map((ing) => {
+    const nextUrl = ing.imageUrl ? replacements[ing.imageUrl] : undefined;
+    if (!nextUrl || nextUrl === ing.imageUrl) return ing;
+    changed = true;
+    return { ...ing, imageUrl: nextUrl };
+  });
+  return changed ? { ...state, ingredientCatalog: nextCatalog } : state;
 }
 
 /**

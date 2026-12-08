@@ -35,14 +35,11 @@ Thao tác chủ động trong **Hồ sơ cơ thể** sau tối thiểu 1 tuần 
 ### Thực đơn
 
 **Món ăn (Food Item)**:
-Công thức gốc theo 1 khẩu phần chuẩn kèm định lượng tham chiếu, cách chế biến, **Liên kết công thức** (nếu có) và danh sách **Nguyên liệu**.
+Công thức gốc theo 1 khẩu phần chuẩn cấu thành từ ít nhất một **Nguyên liệu** trong **Kho nguyên liệu**, với tổng năng lượng và đạm/tinh bột/chất béo được cộng trực tiếp 100% từ các **Nguyên liệu** thành phần, kèm cách chế biến, **Ảnh món ăn tùy chỉnh** và **Liên kết công thức** (nếu có).
 _Avoid_: recipe, dish
 
-**Phong cách nấu (Cooking Style)**:
-Bộ lọc sở thích chế biến gồm Tất cả, Nhanh 10p, Món Việt, hoặc Siêu thị.
-
 **Kho món (Food Pool)**:
-Danh mục cá nhân hóa gồm các **Món ăn** khởi tạo từ bộ mặc định (cho phép sửa, xóa ghi đè trên thiết bị hoặc khôi phục gốc) và **Món của tôi**, sau khi lọc theo **Phong cách nấu** và danh sách ẩn; mọi chỉnh sửa hoặc xóa tại đây đồng bộ ngay sang các **Bữa đã lên** chưa ăn trong tuần.
+Danh mục món ăn cá nhân hóa không phân loại theo buổi ăn hay phong cách chế biến, gồm các **Món ăn** khởi tạo từ bộ mặc định (cho phép sửa, xóa ghi đè trên thiết bị hoặc khôi phục gốc) và **Món của tôi**, sau khi trừ danh sách món bị ẩn; liên kết hai chiều với **Kho nguyên liệu** và đồng bộ mọi chỉnh sửa hoặc xóa ngay sang các **Bữa đã lên** chưa ăn trong tuần.
 
 **Bữa (Meal Slot)**:
 Một trong 4 khung giờ ăn chuẩn trong ngày gồm Bữa Sáng, Bữa Trưa, Bữa Xế, và Bữa Tối.
@@ -53,7 +50,7 @@ Lựa chọn số bữa ăn trong ngày áp dụng cho cả tuần theo một tr
 _Avoid_: chế độ ăn, lịch ăn
 
 **Bữa đã lên (Planned Meal)**:
-Một **Món ăn** duy nhất được gán vào một **Bữa** của **Ngày thực đơn** (hoặc bỏ trống khi ăn ngoài), áp dụng **Co giãn có chọn lọc** không giới hạn trần để tổng các bữa có món khớp định mức **Kế hoạch dinh dưỡng** của những bữa đó.
+Tập hợp không, một hoặc nhiều **Món ăn** được người dùng thêm (hoặc hệ thống điền tự động) vào một **Bữa** của **Ngày thực đơn** (hoặc để trống khi ăn ngoài), áp dụng **Co giãn có chọn lọc** để tổng các bữa có món khớp định mức **Kế hoạch dinh dưỡng** và cho phép người dùng chỉnh trực tiếp khối lượng từng **Nguyên liệu**.
 _Avoid_: meal item
 
 **Co giãn có chọn lọc (Selective Scaling)**:
@@ -66,7 +63,7 @@ Danh sách các **Bữa đã lên** của một ngày trong tuần theo **Cấu 
 Danh sách 7 **Ngày thực đơn** từ Thứ 2 đến Chủ Nhật.
 
 **Đổi món (Reroll)**:
-Thao tác thay thế **Món ăn** của một **Bữa đã lên** bằng một món khác hợp lệ trong **Kho món** và tự động tính lại định lượng theo ngân sách bữa.
+Thao tác thay thế một **Món ăn** trong **Bữa đã lên** bằng một món khác hợp lệ từ **Kho món** chung và tự động tính lại định lượng theo ngân sách bữa.
 _Avoid_: shuffle, random
 
 **Đổi buổi (Meal Swap)**:
@@ -82,8 +79,12 @@ _Avoid_: ảnh tạm, upload rời rạc
 
 ### Đi chợ
 
+**Kho nguyên liệu (Ingredient Catalog)**:
+Danh mục nguyên liệu dùng chung giữa màn hình Mua sắm và **Kho món**, khởi tạo từ bộ nguyên liệu chuẩn kèm các **Nguyên liệu** do người dùng tự thêm hoặc chỉnh sửa; là nguồn sự thật duy nhất về dinh dưỡng, đơn giá và ảnh thu nhỏ của từng **Nguyên liệu**.
+_Avoid_: danh sách mua lẻ, kho thực phẩm tạm
+
 **Nguyên liệu (Ingredient)**:
-Thành phần cấu tạo nên **Món ăn** gồm ước lượng khẩu phần đời thường, khối lượng gốc, calo và đạm/tinh bột/chất béo riêng cùng đơn giá VNĐ.
+Thành phần cơ sở trong **Kho nguyên liệu** dùng để đi chợ và cấu thành **Món ăn**, gồm đơn vị đo, năng lượng và đạm/tinh bột/chất béo trên một mốc định lượng chuẩn (100g, 100ml hoặc 1 đơn vị), đơn giá VNĐ, nhóm đi chợ, khả năng co giãn và ảnh thu nhỏ đại diện.
 
 **Đơn vị thân thuộc (Friendly Unit)**:
 Cách hiển thị định lượng nguyên liệu đời thường (chén cơm, quả trứng, lòng bàn tay, thìa cà phê) thay cho con số định lượng thô.
@@ -96,7 +97,7 @@ Cách gom danh sách mua sắm gồm Cả tuần, Nửa tuần, hoặc Theo ngà
 Nhóm 1 hoặc 2 dùng khi bật **Chế độ đi chợ** Nửa tuần để chia 7 **Ngày thực đơn** thành hai đợt mua sắm.
 
 **Mục đi chợ (Grocery Item)**:
-Tổng lượng một **Nguyên liệu** được cộng dồn từ các **Bữa đã lên** trong phạm vi **Chế độ đi chợ**, kèm truy vết ngược về từng ngày/bữa sử dụng, khối lượng thực tế đã chốt mua, đơn giá và chi phí ước tính.
+Tổng lượng cần mua của một **Nguyên liệu** từ **Kho nguyên liệu** được cộng dồn từ các **Bữa đã lên** trong phạm vi **Chế độ đi chợ** cùng lượng người dùng đánh dấu cần mua thêm ngoài thực đơn, kèm ảnh thu nhỏ, truy vết ngược về từng ngày/bữa sử dụng, khối lượng thực tế đã chốt mua, đơn giá và chi phí ước tính.
 
 ### Dữ liệu cá nhân
 
@@ -131,7 +132,7 @@ Cơ chế đẩy dữ liệu sang Google Sheet qua Web App Apps Script do ngư�
 ### Tài khoản & Khởi tạo
 
 **Tài khoản người dùng (User Account)**:
-Danh tính xác thực qua Google hoặc Email, sở hữu một không gian dữ liệu riêng biệt (gồm **Hồ sơ cơ thể**, **Mốc khởi điểm**, **Chỉ số cơ thể**, **Thực đơn tuần**, **Kho món**, **Danh sách đi chợ** và **Ảnh món ăn tùy chỉnh**) tách bạch hoàn toàn giữa các người dùng và đồng bộ giữa các thiết bị.
+Danh tính xác thực qua Google hoặc Email, sở hữu một không gian dữ liệu riêng biệt (gồm **Hồ sơ cơ thể**, **Mốc khởi điểm**, **Chỉ số cơ thể**, **Thực đơn tuần**, **Kho món**, **Kho nguyên liệu**, **Danh sách đi chợ** và **Ảnh món ăn tùy chỉnh**) tách bạch hoàn toàn giữa các người dùng và đồng bộ giữa các thiết bị.
 _Avoid_: hồ sơ cá nhân, user profile
 
 **Chế độ Khách (Guest Mode)**:
@@ -139,5 +140,5 @@ Trạng thái sử dụng ứng dụng ngay lập tức trên thiết bị hiệ
 _Avoid_: tài khoản ẩn danh, dùng thử không lưu
 
 **Luồng khởi tạo ban đầu (Onboarding Flow)**:
-Trải nghiệm hướng dẫn một lần duy nhất cho người dùng mới chưa có **Mốc khởi điểm** (chọn đăng nhập hoặc dùng **Chế độ Khách**, thiết lập **Hồ sơ cơ thể** để chốt **Mốc khởi điểm**, chọn **Cấu trúc bữa ăn** và **Phong cách nấu** trước khi vào màn hình chính).
+Trải nghiệm hướng dẫn một lần duy nhất cho người dùng mới chưa có **Mốc khởi điểm** (chọn đăng nhập hoặc dùng **Chế độ Khách**, thiết lập **Hồ sơ cơ thể** để chốt **Mốc khởi điểm**, và chọn **Cấu trúc bữa ăn** trước khi vào màn hình chính).
 _Avoid_: tutorial, màn hình giới thiệu chung

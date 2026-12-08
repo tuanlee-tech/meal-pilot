@@ -1,5 +1,6 @@
 import type {
   BuildTrackedGroceryOptions,
+  CatalogIngredient,
   DayMealPlan,
   GroceryCategory,
   GroceryMode,
@@ -123,6 +124,10 @@ interface GroupedTrackedEntry {
   unitCategory: IngredientUnitCategory;
   groceryCategory: GroceryCategory;
   defaultPrice: number;
+  imageUrl?: string;
+  extraAmount: number;
+  extraItemIds: string[];
+  extraCheckedAmount: number;
   sources: GrocerySource[];
 }
 
@@ -139,6 +144,11 @@ export function buildTrackedGroceryList(
       ? days.filter((day) => normalizedCustomDays.includes(day.dayIndex))
       : days;
 
+  const catalogById = new Map<string, CatalogIngredient>();
+  for (const catIng of options.ingredientCatalog ?? []) {
+    catalogById.set(catIng.id, catIng);
+  }
+
   const grouped = new Map<string, GroupedTrackedEntry>();
 
   for (const day of targetDays) {
@@ -153,6 +163,7 @@ export function buildTrackedGroceryList(
         if (ing.scaledAmount <= 0) {
           continue;
         }
+        const catIng = catalogById.get(ing.ingredientId);
         const scopeKey = getGroceryScopeKey(ing.ingredientId, options.mode, batch);
         const source: GrocerySource = {
           dayIndex: day.dayIndex,
@@ -174,17 +185,55 @@ export function buildTrackedGroceryList(
           grouped.set(scopeKey, {
             scopeKey,
             ingredientId: ing.ingredientId,
-            name: ing.name,
+            name: catIng?.name ?? ing.name,
             batch,
             totalAmount: roundMacroToTenth(ing.scaledAmount),
             unit: ing.unit,
-            unitCategory: ing.unitCategory,
-            groceryCategory: ing.groceryCategory,
-            defaultPrice: ing.pricePerUnitVnd,
+            unitCategory: catIng?.unitCategory ?? ing.unitCategory,
+            groceryCategory: catIng?.groceryCategory ?? ing.groceryCategory,
+            defaultPrice: catIng?.pricePerUnitVnd ?? ing.pricePerUnitVnd,
+            ...(catIng?.imageUrl ? { imageUrl: catIng.imageUrl } : {}),
+            extraAmount: 0,
+            extraItemIds: [],
+            extraCheckedAmount: 0,
             sources: [source],
           });
         }
       }
+    }
+  }
+
+  for (const extra of options.extraGroceryItems ?? []) {
+    if (extra.amount <= 0) continue;
+    const catIng = catalogById.get(extra.ingredientId);
+    if (!catIng) continue;
+    const batch: 1 | 2 = options.mode === 'split_2' ? extra.batch : 1;
+    const scopeKey = getGroceryScopeKey(extra.ingredientId, options.mode, batch);
+    const existing = grouped.get(scopeKey);
+    if (existing) {
+      existing.totalAmount = roundMacroToTenth(existing.totalAmount + extra.amount);
+      existing.extraAmount = roundMacroToTenth(existing.extraAmount + extra.amount);
+      existing.extraItemIds.push(extra.id);
+      if (extra.checked) {
+        existing.extraCheckedAmount = roundMacroToTenth(existing.extraCheckedAmount + extra.amount);
+      }
+    } else {
+      grouped.set(scopeKey, {
+        scopeKey,
+        ingredientId: catIng.id,
+        name: catIng.name,
+        batch,
+        totalAmount: roundMacroToTenth(extra.amount),
+        unit: catIng.unit,
+        unitCategory: catIng.unitCategory,
+        groceryCategory: catIng.groceryCategory,
+        defaultPrice: catIng.pricePerUnitVnd,
+        ...(catIng.imageUrl ? { imageUrl: catIng.imageUrl } : {}),
+        extraAmount: roundMacroToTenth(extra.amount),
+        extraItemIds: [extra.id],
+        extraCheckedAmount: extra.checked ? roundMacroToTenth(extra.amount) : 0,
+        sources: [],
+      });
     }
   }
 
@@ -212,7 +261,7 @@ export function buildTrackedGroceryList(
               ? sum + src.amount
               : sum,
           0,
-        );
+        ) + entry.extraCheckedAmount;
 
     const purchasedAmount =
       rawPurchased <= PURCHASE_EPSILON ? 0 : roundMacroToTenth(rawPurchased);
@@ -274,6 +323,7 @@ export function buildTrackedGroceryList(
       unitPriceVnd,
       estimatedCostVnd: Math.round(entry.totalAmount * unitPriceVnd),
       checked,
+      ...(entry.imageUrl ? { imageUrl: entry.imageUrl } : {}),
       scopeKey: entry.scopeKey,
       scopeDayIndices,
       purchaseStatus,
@@ -282,6 +332,8 @@ export function buildTrackedGroceryList(
       missingFriendlyDisplay,
       completionRatio,
       isPartial,
+      ...(entry.extraAmount > 0 ? { extraAmount: entry.extraAmount } : {}),
+      ...(entry.extraItemIds.length > 0 ? { extraItemIds: entry.extraItemIds } : {}),
       sources: entry.sources,
     };
   });

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Block, BlockTitle, f7 } from 'framework7-react';
-import { motion } from 'motion/react';
+import {m} from 'motion/react';
 import { SubpageHeader, type SubpageRouterLike } from '../../components/layout/LazySubpage';
 import { DownloadFileIcon, UploadFileIcon } from '../../components/ui';
 import { BACKUP_CONSTANTS } from '../../config/constants';
@@ -124,13 +124,13 @@ export function BackupRestorePage({ f7router }: BackupRestorePageProps) {
     <>
       <SubpageHeader title="Sao lưu & Khôi phục" f7router={f7router} />
 
-      <motion.div
+      <m.div
         className="fm-page-end"
         variants={widgetContainerVariants}
         initial="hidden"
         animate="visible"
       >
-        <motion.div variants={widgetItemVariants}>
+        <m.div variants={widgetItemVariants}>
           <BlockTitle>Bản sao lưu dữ liệu cục bộ</BlockTitle>
           <div className="fm-bento-card">
             <div className="fm-sync-steps">
@@ -151,9 +151,9 @@ export function BackupRestorePage({ f7router }: BackupRestorePageProps) {
               </div>
             </div>
           </div>
-        </motion.div>
+        </m.div>
 
-        <motion.div variants={widgetItemVariants}>
+        <m.div variants={widgetItemVariants}>
           <Block style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' }}>
             <button
               type="button"
@@ -187,8 +187,8 @@ export function BackupRestorePage({ f7router }: BackupRestorePageProps) {
               </span>
             </button>
           </Block>
-        </motion.div>
-      </motion.div>
+        </m.div>
+      </m.div>
     </>
   );
 }

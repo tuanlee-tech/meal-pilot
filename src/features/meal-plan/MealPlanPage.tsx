@@ -6,7 +6,7 @@ import {
   List,
   ListItem,
 } from 'framework7-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { IsolatedTabPage } from '../../components/layout/IsolatedTabPage';
 import {
   AlertCircleIcon,
@@ -177,7 +177,7 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
         </div>
 
         <div className="fm-top-actions">
-          <motion.button
+          <m.button
             type="button"
             aria-label="Mở Kho món"
             className="fm-icon-btn"
@@ -186,8 +186,8 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
             title="Kho món"
           >
             <MenuPlateIcon size={18} />
-          </motion.button>
-          <motion.button
+          </m.button>
+          <m.button
             type="button"
             aria-label={searchOpen ? 'Đóng tìm kiếm' : 'Tìm kiếm món ăn'}
             className="fm-icon-btn"
@@ -208,8 +208,8 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
             title="Tìm món ăn"
           >
             <SearchGlassIcon />
-          </motion.button>
-          <motion.button
+          </m.button>
+          <m.button
             type="button"
             aria-label={sortableEnabled ? 'Lưu thứ tự bữa ăn' : 'Sắp xếp thứ tự bữa ăn'}
             className="fm-icon-btn"
@@ -232,8 +232,8 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
             title={sortableEnabled ? 'Xong' : 'Kéo đổi thứ tự'}
           >
             <SortOrderIcon />
-          </motion.button>
-          <motion.button
+          </m.button>
+          <m.button
             type="button"
             aria-label="Xếp lại thực đơn 7 ngày"
             className="fm-cta-pill"
@@ -242,7 +242,7 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
           >
             <RefreshIcon size={14} />
             <span>Đổi mới</span>
-          </motion.button>
+          </m.button>
         </div>
       </header>
 
@@ -278,7 +278,7 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
 
       <AnimatePresence initial={false}>
         {searchOpen && (
-          <motion.div
+          <m.div
             className="fm-search-wrap"
             variants={drawerRevealVariants}
             initial="hidden"
@@ -307,11 +307,11 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                 </button>
               )}
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
-      <motion.div
+      <m.div
         className="fm-page-end"
         variants={widgetContainerVariants}
         initial="hidden"
@@ -335,7 +335,7 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
         ) : (
           <>
             {/* Menu chọn ngày T2..CN dạng thu gọn / mở rộng full viewport */}
-            <motion.div className="fm-day-picker-wrap" variants={widgetItemVariants}>
+            <m.div className="fm-day-picker-wrap" variants={widgetItemVariants}>
               <button
                 type="button"
                 className="fm-day-picker-bar"
@@ -357,19 +357,19 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
 
                 <div className="fm-day-picker-right">
                   <span>{dayPickerOpen ? 'Thu gọn' : '7 ngày'}</span>
-                  <motion.span
+                  <m.span
                     style={{ display: 'inline-flex' }}
                     animate={{ rotate: dayPickerOpen ? 180 : 0 }}
                     transition={{ duration: 0.2, ease: MOTION_EASE }}
                   >
                     <ChevronDownIcon size={16} />
-                  </motion.span>
+                  </m.span>
                 </div>
               </button>
 
               <AnimatePresence initial={false}>
                 {dayPickerOpen && (
-                  <motion.div
+                  <m.div
                     className="fm-day-grid-drawer"
                     variants={drawerRevealVariants}
                     initial="hidden"
@@ -403,14 +403,14 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                         );
                       })}
                     </div>
-                  </motion.div>
+                  </m.div>
                 )}
               </AnimatePresence>
-            </motion.div>
+            </m.div>
 
             {activeDay && (
               <>
-                <motion.div className="fm-summary-bar" variants={widgetItemVariants}>
+                <m.div className="fm-summary-bar" variants={widgetItemVariants}>
                   <div>
                     <div className="fm-summary-val">{dayTotals.calories}</div>
                     <div className="fm-summary-lbl">Kcal</div>
@@ -433,7 +433,7 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                     </div>
                     <div className="fm-summary-lbl">Chất béo</div>
                   </div>
-                </motion.div>
+                </m.div>
 
                 {dayTotals.reservedEmptyCalories > 0 && (
                   <div className="fm-empty-budget-banner tabular-nums">
@@ -513,7 +513,7 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                           mealCardRefs.current[meal.slotType] = node;
                         };
                         const cardNode = empty ? (
-                          <motion.div
+                          <m.div
                             ref={bindCardRef}
                             key={`${activeDay.dayIndex}-${meal.slotType}-empty-${idx}`}
                             data-meal-slot={meal.slotType}
@@ -564,9 +564,9 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                                 <span>Đổi buổi</span>
                               </button>
                             </div>
-                          </motion.div>
+                          </m.div>
                         ) : (
-                          <motion.div
+                          <m.div
                             ref={bindCardRef}
                             key={`${activeDay.dayIndex}-${meal.slotType}-${meal.foodId}-${idx}`}
                             data-meal-slot={meal.slotType}
@@ -591,7 +591,7 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                                     {meal.calories} kcal
                                   </span>
                                 </div>
-                                <motion.h4
+                                <m.h4
                                   key={meal.foodId}
                                   className="fm-meal-title"
                                   initial={{ opacity: 0, y: 4 }}
@@ -599,7 +599,7 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                                   transition={{ duration: 0.2 }}
                                 >
                                   {meal.name}
-                                </motion.h4>
+                                </m.h4>
                                 <div className="fm-ing-chips">
                                   {chips.map((ing) => (
                                     <span key={ing.ingredientId} className="fm-ing-chip">
@@ -609,7 +609,7 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                                 </div>
                               </div>
 
-                              <motion.button
+                              <m.button
                                 type="button"
                                 aria-label={meal.eaten ? `Đã ăn ${meal.name}` : `Đánh dấu đã ăn ${meal.name}`}
                                 className={`fm-circle-check ${meal.eaten ? 'is-done' : ''}`}
@@ -620,7 +620,7 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                                 }}
                               >
                                 <CheckPopIcon size={15} />
-                              </motion.button>
+                              </m.button>
                             </div>
 
                             <div className="fm-meal-footer-actions">
@@ -670,7 +670,7 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                                 onRoll={() => rerollMeal(activeDay.dayIndex, idx)}
                               />
                             </div>
-                          </motion.div>
+                          </m.div>
                         );
 
                         if (renderIdx >= LAYOUT_PERF_CONSTANTS.MEAL_PLAN_DEFERRED_CARD_START_INDEX) {
@@ -693,7 +693,7 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
             )}
           </>
         )}
-      </motion.div>
+      </m.div>
       {sheetsMounted && (
         <Suspense fallback={null}>
           <LazyMealPlanSheets

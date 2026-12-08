@@ -459,4 +459,71 @@ describe('grocery-tracker (Wave 4b — Truy vết chéo & Khối lượng thực
       expect(partialMl.missingFriendlyDisplay).toContain('ml');
     }
   });
+
+  it('gộp extraGroceryItems từ Kho nguyên liệu vào buildTrackedGroceryList kèm imageUrl và đồng bộ checked', () => {
+    const days = createSampleWeek(5, 2000);
+    const catalog = [
+      {
+        id: 'ing_chicken_breast',
+        name: 'Ức gà phi lê (sống)',
+        unit: 'g' as const,
+        referenceAmount: 100 as const,
+        caloriesPerRef: 115,
+        proteinPerRef: 23,
+        carbsPerRef: 0,
+        fatPerRef: 1.5,
+        unitCategory: 'protein_meat' as const,
+        groceryCategory: 'meat_seafood' as const,
+        pricePerUnitVnd: 130,
+        scalable: true,
+        imageUrl: 'media:ing:ing_chicken_breast',
+        origin: 'default' as const,
+      },
+      {
+        id: 'ing_custom_bo_sap',
+        name: 'Bơ sáp',
+        unit: 'g' as const,
+        referenceAmount: 100 as const,
+        caloriesPerRef: 160,
+        proteinPerRef: 2,
+        carbsPerRef: 8.5,
+        fatPerRef: 14.7,
+        unitCategory: 'veggie' as const,
+        groceryCategory: 'veggies_mushrooms' as const,
+        pricePerUnitVnd: 60,
+        scalable: false,
+        imageUrl: 'media:ing:ing_custom_bo_sap',
+        origin: 'custom' as const,
+      },
+    ];
+
+    const list = buildTrackedGroceryList(days, {
+      mode: 'weekly_1',
+      ingredientCatalog: catalog,
+      extraGroceryItems: [
+        {
+          id: 'extra_1',
+          ingredientId: 'ing_custom_bo_sap',
+          amount: 500,
+          batch: 1,
+          checked: false,
+        },
+      ],
+    });
+
+    const avocado = list.find((i) => i.ingredientId === 'ing_custom_bo_sap')!;
+    expect(avocado).toBeDefined();
+    expect(avocado.totalAmount).toBe(500);
+    expect(avocado.extraAmount).toBe(500);
+    expect(avocado.extraItemIds).toEqual(['extra_1']);
+    expect(avocado.imageUrl).toBe('media:ing:ing_custom_bo_sap');
+    expect(avocado.estimatedCostVnd).toBe(30000);
+    expect(avocado.sources).toEqual([]);
+
+    const chicken = list.find((i) => i.ingredientId === 'ing_chicken_breast');
+    if (chicken) {
+      expect(chicken.imageUrl).toBe('media:ing:ing_chicken_breast');
+      expect(chicken.unitPriceVnd).toBe(130);
+    }
+  });
 });

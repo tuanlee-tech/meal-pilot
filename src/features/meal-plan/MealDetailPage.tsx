@@ -6,7 +6,7 @@ import {
   CardContent,
   PieChart,
 } from 'framework7-react';
-import { motion } from 'motion/react';
+import {m} from 'motion/react';
 import { navigateSubpageBack, SubpageHeader, type SubpageRouterLike } from '../../components/layout/LazySubpage';
 import {
   BanCircleIcon,
@@ -72,19 +72,19 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
     <>
       <SubpageHeader title="Chi tiết món ăn" f7router={f7router} />
 
-      <motion.div
+      <m.div
         className="fm-page-end"
         variants={widgetContainerVariants}
         initial="hidden"
         animate="visible"
       >
-        <motion.div variants={widgetItemVariants}>
+        <m.div variants={widgetItemVariants}>
           <Card outlineIos>
           <CardContent>
             <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--f7-theme-color)', marginBottom: '4px' }}>
               {day.dayLabel} — {SLOT_NAMES[meal.slotType]}
             </div>
-            <motion.h2
+            <m.h2
               key={meal.foodId}
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
@@ -92,7 +92,7 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
               style={{ margin: '0 0 12px', fontSize: '19px', fontWeight: 700, lineHeight: 1.28 }}
             >
               {meal.name}
-            </motion.h2>
+            </m.h2>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
               <PieChart
@@ -133,9 +133,9 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
             </div>
           </CardContent>
         </Card>
-        </motion.div>
+        </m.div>
 
-        <motion.div variants={widgetItemVariants}>
+        <m.div variants={widgetItemVariants}>
           <BlockTitle>Chỉnh khẩu phần riêng bữa này</BlockTitle>
           <div className="fm-portion-card">
             <div className="fm-portion-bar" role="group" aria-label="Hệ số khẩu phần nhanh">
@@ -163,9 +163,9 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
                 : 'Đang tự động cân bằng theo mục tiêu ngày.'}
             </div>
           </div>
-        </motion.div>
+        </m.div>
 
-        <motion.div variants={widgetItemVariants}>
+        <m.div variants={widgetItemVariants}>
           <BlockTitle>Định lượng &amp; Macro nguyên liệu</BlockTitle>
           {meal.ingredients.length === 0 ? (
             <Card outlineIos>
@@ -241,9 +241,9 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
               })}
             </div>
           )}
-        </motion.div>
+        </m.div>
 
-        <motion.div variants={widgetItemVariants}>
+        <m.div variants={widgetItemVariants}>
           <BlockTitle>Cách chế biến nhanh</BlockTitle>
           {prepGuide.steps.length > 0 || prepGuide.tip ? (
             <div className="fm-prep-card">
@@ -276,10 +276,10 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
               )}
             </div>
           ) : null}
-        </motion.div>
+        </m.div>
 
         {bookmarkUrl && (
-          <motion.div variants={widgetItemVariants}>
+          <m.div variants={widgetItemVariants}>
             <BlockTitle>Liên kết công thức</BlockTitle>
             <Card outlineIos>
               <CardContent>
@@ -295,12 +295,12 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
                 </a>
               </CardContent>
             </Card>
-          </motion.div>
+          </m.div>
         )}
 
-        <motion.div variants={widgetItemVariants}>
+        <m.div variants={widgetItemVariants}>
           <Block style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' }}>
-          <motion.button
+          <m.button
             type="button"
             whileTap={{ scale: 0.98 }}
             className={meal.eaten ? 'fm-btn-primary is-done' : 'fm-btn-primary'}
@@ -308,9 +308,9 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
           >
             <CheckPopIcon size={16} />
             <span>{meal.eaten ? 'Đã ăn xong bữa này' : 'Đánh dấu Đã ăn xong'}</span>
-          </motion.button>
+          </m.button>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-            <motion.button
+            <m.button
               type="button"
               whileTap={{ scale: 0.97 }}
               className="fm-btn-soft"
@@ -321,8 +321,8 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
             >
               <RollingDiceIcon rollCount={rollCount} size={15} />
               <span>Đổi món khác</span>
-            </motion.button>
-            <motion.button
+            </m.button>
+            <m.button
               type="button"
               whileTap={{ scale: 0.97 }}
               className="fm-btn-danger-soft"
@@ -333,9 +333,9 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
             >
               <BanCircleIcon size={15} />
               <span>Ăn ngoài (trống)</span>
-            </motion.button>
+            </m.button>
           </div>
-          <motion.button
+          <m.button
             type="button"
             whileTap={{ scale: 0.97 }}
             className="fm-btn-soft"
@@ -346,10 +346,10 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
           >
             <BanCircleIcon size={15} />
             <span>Ẩn món khỏi vòng quay</span>
-          </motion.button>
+          </m.button>
         </Block>
-        </motion.div>
-      </motion.div>
+        </m.div>
+      </m.div>
     </>
   );
 }
