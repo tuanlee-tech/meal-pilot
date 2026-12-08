@@ -158,6 +158,168 @@ function foodIngredientToCatalogIngredient(
   };
 }
 
+export function resolveFoodIngredientFromCatalog(
+  ref: {
+    ingredientId: string;
+    baseAmount: number;
+    scalable?: boolean;
+    portionNote?: string;
+  },
+  catalogItem: CatalogIngredient,
+): FoodIngredient {
+  const nutrition = computeIngredientNutritionForAmount(catalogItem, ref.baseAmount);
+  return {
+    ingredientId: catalogItem.id,
+    name: catalogItem.name,
+    baseAmount: roundMacroToTenth(ref.baseAmount),
+    unit: catalogItem.unit,
+    unitCategory: catalogItem.unitCategory,
+    groceryCategory: catalogItem.groceryCategory,
+    pricePerUnitVnd: catalogItem.pricePerUnitVnd,
+    ...(ref.portionNote ? { portionNote: ref.portionNote } : {}),
+    calories: nutrition.calories,
+    proteinGrams: nutrition.proteinGrams,
+    carbsGrams: nutrition.carbsGrams,
+    fatGrams: nutrition.fatGrams,
+    scalable: typeof ref.scalable === 'boolean' ? ref.scalable : catalogItem.scalable,
+    ...(catalogItem.imageUrl ? { imageUrl: catalogItem.imageUrl } : {}),
+  };
+}
+
+export function computeFoodNutritionTotals(ingredients: readonly FoodIngredient[]): {
+  baseCalories: number;
+  baseProtein: number;
+  baseCarbs: number;
+  baseFat: number;
+} {
+  return {
+    baseCalories: Math.round(
+      ingredients.reduce((sum, ing) => sum + (ing.calories ?? 0), 0),
+    ),
+    baseProtein: roundMacroToTenth(
+      ingredients.reduce((sum, ing) => sum + (ing.proteinGrams ?? 0), 0),
+    ),
+    baseCarbs: roundMacroToTenth(
+      ingredients.reduce((sum, ing) => sum + (ing.carbsGrams ?? 0), 0),
+    ),
+    baseFat: roundMacroToTenth(
+      ingredients.reduce((sum, ing) => sum + (ing.fatGrams ?? 0), 0),
+    ),
+  };
+}
+
+function isCatalogIngredientEqual(a: CatalogIngredient, b: CatalogIngredient): boolean {
+  return (
+    a.name === b.name &&
+    a.unit === b.unit &&
+    a.referenceAmount === b.referenceAmount &&
+    a.caloriesPerRef === b.caloriesPerRef &&
+    a.proteinPerRef === b.proteinPerRef &&
+    a.carbsPerRef === b.carbsPerRef &&
+    a.fatPerRef === b.fatPerRef &&
+    a.unitCategory === b.unitCategory &&
+    a.groceryCategory === b.groceryCategory &&
+    a.pricePerUnitVnd === b.pricePerUnitVnd &&
+    a.scalable === b.scalable &&
+    a.imageUrl === b.imageUrl
+  );
+}
+
+export function projectFoodWithCatalog(
+  food: FoodItem,
+  ingredientCatalog: readonly CatalogIngredient[],
+  options?: {
+    defaultCatalogById?: ReadonlyMap<string, CatalogIngredient>;
+    forceRecompute?: boolean;
+  },
+): FoodItem {
+  if (ingredientCatalog.length === 0 || food.ingredients.length === 0) {
+    return food;
+  }
+
+  const catalogById = new Map<string, CatalogIngredient>();
+  for (const item of ingredientCatalog) {
+    catalogById.set(item.id, item);
+  }
+
+  let anyProjected = false;
+  const nextIngredients = food.ingredients.map((ing) => {
+    const cat = catalogById.get(ing.ingredientId);
+    if (!cat) return ing;
+    const defaultCat = options?.defaultCatalogById?.get(ing.ingredientId);
+    if (!options?.forceRecompute && defaultCat && isCatalogIngredientEqual(cat, defaultCat)) {
+      if (ing.imageUrl === cat.imageUrl) {
+        return ing;
+      }
+      anyProjected = true;
+      const copy: FoodIngredient = { ...ing };
+      if (cat.imageUrl) copy.imageUrl = cat.imageUrl;
+      else delete copy.imageUrl;
+      return copy;
+    }
+    anyProjected = true;
+    return resolveFoodIngredientFromCatalog(
+      {
+        ingredientId: ing.ingredientId,
+        baseAmount: ing.baseAmount,
+        scalable: ing.scalable,
+        portionNote: ing.portionNote,
+      },
+      cat,
+    );
+  });
+
+  if (!anyProjected) {
+    return food;
+  }
+
+  const totals = computeFoodNutritionTotals(nextIngredients);
+  return {
+    ...food,
+    ...totals,
+    ingredients: nextIngredients,
+  };
+}
+
+export function syncCatalogIngredientChangeToFood(
+  food: FoodItem,
+  nextCatalogIng: CatalogIngredient,
+  prevCatalogIng?: CatalogIngredient,
+): { food: FoodItem; changed: boolean } {
+  let changed = false;
+  const nextIngredients = food.ingredients.map((ing) => {
+    if (ing.ingredientId !== nextCatalogIng.id) {
+      return ing;
+    }
+    changed = true;
+    const shouldAdoptCatalogScalable =
+      ing.scalable === undefined ||
+      (prevCatalogIng !== undefined && prevCatalogIng.scalable !== nextCatalogIng.scalable);
+    return resolveFoodIngredientFromCatalog(
+      {
+        ingredientId: ing.ingredientId,
+        baseAmount: ing.baseAmount,
+        scalable: shouldAdoptCatalogScalable ? nextCatalogIng.scalable : ing.scalable,
+        portionNote: ing.portionNote,
+      },
+      nextCatalogIng,
+    );
+  });
+
+  if (!changed) {
+    return { food, changed: false };
+  }
+
+  const totals = computeFoodNutritionTotals(nextIngredients);
+  return {
+    food: {
+      ...food,
+      ...totals,
+      ingredients: nextIngredients,
+    },
+    changed: true,
+  };
+}
 export function buildDefaultIngredientCatalog(
   defaultFoods: readonly FoodItem[],
 ): CatalogIngredient[] {
@@ -273,6 +435,106 @@ export function validateCatalogIngredientDraft(
   };
 }
 
+function migrateFoodListWithCatalog(
+  foods: readonly FoodItem[],
+  byId: Map<string, CatalogIngredient>,
+  customPrices: Readonly<Record<string, number>>,
+): FoodItem[] {
+  return foods.map((food) => {
+    if (food.ingredients.length === 0) {
+      const legacyIngId = `ing_legacy_${food.id}`;
+      if (!byId.has(legacyIngId)) {
+        byId.set(legacyIngId, {
+          id: legacyIngId,
+          name: food.name.trim() || 'Nguyên liệu tổng hợp',
+          unit: 'piece',
+          referenceAmount: 1,
+          caloriesPerRef: Math.max(0, Math.round(food.baseCalories)),
+          proteinPerRef: Math.max(0, roundMacroToTenth(food.baseProtein)),
+          carbsPerRef: Math.max(0, roundMacroToTenth(food.baseCarbs)),
+          fatPerRef: Math.max(0, roundMacroToTenth(food.baseFat)),
+          unitCategory: 'other',
+          groceryCategory: 'carbs_snacks',
+          pricePerUnitVnd: Math.max(0, Math.round(customPrices[legacyIngId] ?? 0)),
+          scalable: false,
+          origin: 'custom',
+        });
+      }
+      const syntheticCat = byId.get(legacyIngId)!;
+      const syntheticFoodIng = resolveFoodIngredientFromCatalog(
+        { ingredientId: legacyIngId, baseAmount: 1, scalable: false },
+        syntheticCat,
+      );
+      return {
+        ...food,
+        ingredients: [syntheticFoodIng],
+      };
+    }
+
+    const missingMacroIndices: number[] = [];
+    const hydratedIngredients = food.ingredients.map((ing, idx) => {
+      const existingCat = byId.get(ing.ingredientId);
+      if (ing.calories !== undefined) {
+        if (!existingCat) {
+          byId.set(
+            ing.ingredientId,
+            foodIngredientToCatalogIngredient(ing, 'custom', customPrices[ing.ingredientId]),
+          );
+        }
+        return ing;
+      }
+      if (existingCat && existingCat.caloriesPerRef > 0) {
+        return resolveFoodIngredientFromCatalog(
+          {
+            ingredientId: ing.ingredientId,
+            baseAmount: ing.baseAmount,
+            scalable: ing.scalable,
+            portionNote: ing.portionNote,
+          },
+          existingCat,
+        );
+      }
+      missingMacroIndices.push(idx);
+      return ing;
+    });
+
+    if (missingMacroIndices.length > 0) {
+      const knownCal = hydratedIngredients.reduce((s, i) => s + (i.calories ?? 0), 0);
+      const knownP = hydratedIngredients.reduce((s, i) => s + (i.proteinGrams ?? 0), 0);
+      const knownC = hydratedIngredients.reduce((s, i) => s + (i.carbsGrams ?? 0), 0);
+      const knownF = hydratedIngredients.reduce((s, i) => s + (i.fatGrams ?? 0), 0);
+      const count = missingMacroIndices.length;
+      const shareCal = Math.round(Math.max(0, food.baseCalories - knownCal) / count);
+      const shareP = roundMacroToTenth(Math.max(0, food.baseProtein - knownP) / count);
+      const shareC = roundMacroToTenth(Math.max(0, food.baseCarbs - knownC) / count);
+      const shareF = roundMacroToTenth(Math.max(0, food.baseFat - knownF) / count);
+
+      for (const idx of missingMacroIndices) {
+        const ing = hydratedIngredients[idx];
+        const enriched: FoodIngredient = {
+          ...ing,
+          calories: shareCal,
+          proteinGrams: shareP,
+          carbsGrams: shareC,
+          fatGrams: shareF,
+        };
+        hydratedIngredients[idx] = enriched;
+        if (!byId.has(ing.ingredientId)) {
+          byId.set(
+            ing.ingredientId,
+            foodIngredientToCatalogIngredient(enriched, 'custom', customPrices[ing.ingredientId]),
+          );
+        }
+      }
+    }
+
+    return {
+      ...food,
+      ingredients: hydratedIngredients,
+    };
+  });
+}
+
 export function migrateLegacyIngredientData(params: {
   defaultFoods: readonly FoodItem[];
   existingCatalog?: readonly CatalogIngredient[];
@@ -285,6 +547,8 @@ export function migrateLegacyIngredientData(params: {
   ingredientCatalog: CatalogIngredient[];
   extraGroceryItems: ExtraGroceryItem[];
   manualGroceryItems: LegacyManualGroceryItemLike[];
+  customFoods: FoodItem[];
+  defaultFoodOverrides: DefaultFoodOverrides;
 } {
   const customPrices = params.customPrices ?? {};
   const isFirstCatalogSeed = !params.existingCatalog || params.existingCatalog.length === 0;
@@ -307,20 +571,22 @@ export function migrateLegacyIngredientData(params: {
     }
   }
 
-  const foodSources: FoodItem[] = [
-    ...(params.customFoods ?? []),
-    ...Object.values(params.defaultFoodOverrides ?? {}),
-  ];
-  for (const food of foodSources) {
-    for (const ing of food.ingredients) {
-      if (!byId.has(ing.ingredientId)) {
-        byId.set(
-          ing.ingredientId,
-          foodIngredientToCatalogIngredient(ing, 'custom', customPrices[ing.ingredientId]),
-        );
-      }
-    }
-  }
+  const migratedCustomFoods = migrateFoodListWithCatalog(
+    params.customFoods ?? [],
+    byId,
+    customPrices,
+  );
+
+  const overrideEntries = Object.entries(params.defaultFoodOverrides ?? {});
+  const migratedOverrideList = migrateFoodListWithCatalog(
+    overrideEntries.map(([, food]) => food),
+    byId,
+    customPrices,
+  );
+  const migratedOverrides: DefaultFoodOverrides = {};
+  overrideEntries.forEach(([foodId], idx) => {
+    migratedOverrides[foodId] = migratedOverrideList[idx];
+  });
 
   const extraById = new Map<string, ExtraGroceryItem>();
   for (const extra of params.existingExtraItems ?? []) {
@@ -366,6 +632,8 @@ export function migrateLegacyIngredientData(params: {
     ingredientCatalog: Array.from(byId.values()),
     extraGroceryItems: Array.from(extraById.values()),
     manualGroceryItems: [],
+    customFoods: migratedCustomFoods,
+    defaultFoodOverrides: migratedOverrides,
   };
 }
 

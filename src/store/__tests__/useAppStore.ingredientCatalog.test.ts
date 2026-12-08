@@ -85,4 +85,71 @@ describe('useAppStore — Kho nguyên liệu & Ảnh thumbnail', () => {
     const chicken = state.ingredientCatalog.find((i) => i.id === 'ing_chicken_breast')!;
     expect(chicken.pricePerUnitVnd).toBe(155);
   });
+
+  it('sửa dinh dưỡng, đơn giá hoặc ảnh của Nguyên liệu trong Kho nguyên liệu tự động đồng bộ sang Món ăn và bữa chưa ăn (giữ nguyên bữa đã ăn)', async () => {
+    const customRes = useAppStore.getState().addCustomFood({
+      name: 'Ức gà áp chảo',
+      ingredients: [{ ingredientId: 'ing_chicken_breast', baseAmount: 200 }],
+    });
+    expect(customRes.ok).toBe(true);
+    if (!customRes.ok) return;
+
+    // 200g ức gà * (115 kcal / 100g) = 230 kcal
+    expect(customRes.item.baseCalories).toBe(230);
+
+    // Gán vào ngày 0 (chưa ăn) và ngày 1 (đã ăn)
+    useAppStore.getState().assignMealSlotFood(0, 0, customRes.item.id);
+    useAppStore.getState().assignMealSlotFood(1, 0, customRes.item.id);
+    useAppStore.getState().toggleMealEaten(1, 0);
+    const eatenSnapshot = useAppStore.getState().days[1].meals[0];
+
+    // Sửa dinh dưỡng & giá của ing_chicken_breast trong Kho nguyên liệu -> 200 kcal / 100g
+    const chicken = useAppStore
+      .getState()
+      .ingredientCatalog.find((i) => i.id === 'ing_chicken_breast')!;
+    const updRes = useAppStore.getState().updateCatalogIngredient('ing_chicken_breast', {
+      name: chicken.name,
+      unit: chicken.unit,
+      caloriesPerRef: 200,
+      proteinPerRef: 30,
+      carbsPerRef: 0,
+      fatPerRef: 8,
+      unitCategory: chicken.unitCategory,
+      groceryCategory: chicken.groceryCategory,
+      pricePerUnitVnd: 180,
+      scalable: chicken.scalable,
+    });
+    expect(updRes.ok).toBe(true);
+
+    // Món ăn trong Kho món tự cộng lại: 200g * 200 kcal/100g = 400 kcal
+    const syncedCustom = useAppStore
+      .getState()
+      .customFoods.find((f) => f.id === customRes.item.id)!;
+    expect(syncedCustom.baseCalories).toBe(400);
+    expect(syncedCustom.baseProtein).toBe(60);
+    expect(syncedCustom.ingredients[0].pricePerUnitVnd).toBe(180);
+
+    // Cập nhật ảnh nguyên liệu -> đồng bộ sang Món ăn và bữa chưa ăn
+    const blob = new Blob([new Uint8Array([4, 5, 6])], { type: 'image/webp' });
+    await useAppStore.getState().setIngredientImage('ing_chicken_breast', blob);
+
+    const afterImgCustom = useAppStore
+      .getState()
+      .customFoods.find((f) => f.id === customRes.item.id)!;
+    expect(afterImgCustom.ingredients[0].imageUrl).toBe('media:ing:ing_chicken_breast');
+    expect(useAppStore.getState().days[0].meals[0].ingredients[0].imageUrl).toBe(
+      'media:ing:ing_chicken_breast',
+    );
+    // Bữa đã ăn giữ nguyên bản chụp cũ
+    expect(useAppStore.getState().days[1].meals[0]).toEqual(eatenSnapshot);
+
+    // Khôi phục mặc định nguyên liệu -> đồng bộ ngược lại về Món ăn và bữa chưa ăn
+    useAppStore.getState().restoreDefaultIngredient('ing_chicken_breast');
+    const restoredCustom = useAppStore
+      .getState()
+      .customFoods.find((f) => f.id === customRes.item.id)!;
+    expect(restoredCustom.baseCalories).toBe(230);
+    expect(restoredCustom.ingredients[0].pricePerUnitVnd).toBe(110);
+    expect(useAppStore.getState().days[1].meals[0]).toEqual(eatenSnapshot);
+  });
 });

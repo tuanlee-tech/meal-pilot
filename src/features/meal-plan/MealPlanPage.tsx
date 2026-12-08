@@ -36,7 +36,6 @@ import {
 import { getSlotCalorieBudget, isEmptyMeal } from '../../core/meal-matcher';
 import type { MealSlotType, MealStructure } from '../../types/domain';
 import {
-  COOKING_FILTERS,
   compactFriendlyChip,
   MEAL_STRUCTURE_OPTIONS,
   SLOT_META,
@@ -69,7 +68,6 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
     dayTotals,
     targetCalories,
     mealStructure,
-    cookingStyle,
     excludedCount,
     emptyPoolMissingMeal,
     swapSource,
@@ -81,15 +79,10 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
     setPickerTarget,
     pickerQuery,
     setPickerQuery,
-    pickerSlotFilter,
-    setPickerSlotFilter,
-    pickerStyleFilter,
-    setPickerStyleFilter,
     pickerFoods,
     openPickerForSlot,
     setActiveDayIndex,
     setMealStructure,
-    setCookingStyle,
     regenerateMealPlan,
     rerollMeal,
     assignMealSlotFood,
@@ -246,16 +239,6 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
         </div>
       </header>
 
-      <div className="fm-seg-wrap">
-        <SegmentedTabs
-          options={COOKING_FILTERS}
-          value={cookingStyle}
-          onChange={setCookingStyle}
-          layoutGroupId="mealplan-style-tabs"
-          ariaLabel="Bộ lọc phong cách nấu"
-        />
-      </div>
-
       <div className="fm-structure-strip">
         <div className="fm-structure-info">
           <div className="fm-structure-title">Số bữa ăn</div>
@@ -323,7 +306,7 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
               <AlertCircleIcon size={34} />
             </div>
             <h3 style={{ margin: '10px 0 6px', fontSize: '16px', fontWeight: 700 }}>
-              Kho món cho {SLOT_META[emptyPoolMissingMeal].short} đang trống
+              Kho món đang trống
             </h3>
             <p style={{ margin: '0 0 16px', fontSize: '13px', opacity: 0.72 }}>
               Bộ lọc hiện tại hoặc danh sách món đã ẩn không còn lựa chọn nào phù hợp.
@@ -486,7 +469,7 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                             Không tìm thấy món phù hợp
                           </div>
                           <div style={{ marginTop: '6px', fontSize: '13px', color: 'var(--fm-text-muted)' }}>
-                            Thử từ khóa khác hoặc đổi bộ lọc phong cách nấu ở trên.
+                            Thử từ khóa khác hoặc kiểm tra lại Kho món.
                           </div>
                           {searchQuery.trim().length > 0 && (
                             <button
@@ -708,10 +691,6 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
             pickerTarget={pickerTarget}
             pickerQuery={pickerQuery}
             onChangePickerQuery={setPickerQuery}
-            pickerSlotFilter={pickerSlotFilter}
-            onChangePickerSlot={setPickerSlotFilter}
-            pickerStyleFilter={pickerStyleFilter}
-            onChangePickerStyle={setPickerStyleFilter}
             pickerFoods={pickerFoods}
             onClosePicker={() => setPickerTarget(null)}
             onSelectPickerFood={assignMealSlotFood}

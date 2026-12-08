@@ -58,11 +58,7 @@ describe('useAppStore mealImages (single source of truth & GC)', () => {
   it('setFoodCustomImage cho Món của tôi lưu media:<foodId>, đồng bộ cả bữa chưa ăn & đã ăn, và giữ Bản sao lưu gọn nhẹ', async () => {
     const created = useAppStore.getState().addCustomFood({
       name: 'Cơm gà xé',
-      mealTypes: ['lunch'],
-      baseCalories: 480,
-      baseProtein: 38,
-      baseCarbs: 55,
-      baseFat: 10,
+      ingredients: [{ ingredientId: 'ing_chicken_breast', baseAmount: 180 }],
     });
     expect(created.ok).toBe(true);
     if (!created.ok) return;

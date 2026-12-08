@@ -23,11 +23,10 @@ import {
 const FOOD_DATABASE = rawFoodDatabase as FoodItem[];
 
 describe('meal-matcher (TC-10 .. TC-13)', () => {
-  it('TC-10: sinh thực đơn 7 ngày lọc theo sở thích, loại bỏ món bị ẩn, ưu tiên món khô bữa trưa và không lặp 3 ngày liền', () => {
+  it('TC-10: sinh thực đơn 7 ngày từ Kho món chung phi phân loại, loại bỏ món bị ẩn và không lặp trong ngày / 2 ngày liên tiếp', () => {
     const excludedId = 'food_ln_suon_cot_let';
     const result = generateWeeklyPlan({
       targetCalories: NUTRITION_CONSTANTS.REFERENCE_BASE_CALORIES,
-      cookingStyle: 'quick_10m',
       excludedFoodIds: [excludedId],
       foodDatabase: FOOD_DATABASE,
       seed: 42,
@@ -39,35 +38,30 @@ describe('meal-matcher (TC-10 .. TC-13)', () => {
     expect(result.days).toHaveLength(7);
     for (const day of result.days) {
       expect(day.meals).toHaveLength(4);
-      const lunch = day.meals.find((m) => m.slotType === 'lunch');
-      expect(lunch).toBeDefined();
-      expect(lunch?.isDryForLunch).toBe(true);
+      const dayFoodIds = day.meals.map((m) => m.foodId);
+      expect(new Set(dayFoodIds).size).toBe(4);
       for (const meal of day.meals) {
         expect(meal.foodId).not.toBe(excludedId);
-        const srcFood = FOOD_DATABASE.find((f) => f.id === meal.foodId);
-        expect(srcFood?.cookingStyles).toContain('quick_10m');
       }
     }
 
-    // Kiểm tra không lặp món cùng buổi trong cửa sổ 3 ngày liên tiếp
+    // Kiểm tra không lặp món giữa ngày i và 2 ngày liền trước (i-1, i-2)
     for (let i = 2; i < result.days.length; i += 1) {
-      const lunchToday = result.days[i].meals.find((m) => m.slotType === 'lunch')?.foodId;
-      const lunchPrev1 = result.days[i - 1].meals.find((m) => m.slotType === 'lunch')?.foodId;
-      const lunchPrev2 = result.days[i - 2].meals.find((m) => m.slotType === 'lunch')?.foodId;
-      expect(lunchToday).not.toBe(lunchPrev1);
-      expect(lunchToday).not.toBe(lunchPrev2);
+      const todayIds = new Set(result.days[i].meals.map((m) => m.foodId));
+      const prev1Ids = result.days[i - 1].meals.map((m) => m.foodId);
+      const prev2Ids = result.days[i - 2].meals.map((m) => m.foodId);
+      for (const id of [...prev1Ids, ...prev2Ids]) {
+        expect(todayIds.has(id)).toBe(false);
+      }
     }
   });
 
-  it('TC-11: Empty Pool Guard trả về ERROR_CODES.EMPTY_FOOD_POOL khi một bữa bị ẩn hết món', () => {
-    const allBreakfastIds = FOOD_DATABASE.filter((f) => f.mealTypes.includes('breakfast')).map(
-      (f) => f.id,
-    );
+  it('TC-11: Empty Pool Guard trả về ERROR_CODES.EMPTY_FOOD_POOL khi toàn bộ Kho món bị ẩn hết', () => {
+    const allIds = FOOD_DATABASE.map((f) => f.id);
 
     const result = generateWeeklyPlan({
       targetCalories: NUTRITION_CONSTANTS.REFERENCE_BASE_CALORIES,
-      cookingStyle: 'all',
-      excludedFoodIds: allBreakfastIds,
+      excludedFoodIds: allIds,
       foodDatabase: FOOD_DATABASE,
       seed: 1,
     });
@@ -80,10 +74,10 @@ describe('meal-matcher (TC-10 .. TC-13)', () => {
 
   it('TC-12: Anti-Infinite-Loop Guard nới lỏng chống lặp an toàn khi kho bữa chỉ còn dưới 3 món', () => {
     const tinyDb: FoodItem[] = [
-      FOOD_DATABASE.find((f) => f.mealTypes.includes('breakfast'))!,
-      FOOD_DATABASE.find((f) => f.mealTypes.includes('lunch'))!,
-      FOOD_DATABASE.find((f) => f.mealTypes.includes('snack'))!,
-      FOOD_DATABASE.find((f) => f.mealTypes.includes('dinner'))!,
+      FOOD_DATABASE.find((f) => f.mealTypes?.includes('breakfast'))!,
+      FOOD_DATABASE.find((f) => f.mealTypes?.includes('lunch'))!,
+      FOOD_DATABASE.find((f) => f.mealTypes?.includes('snack'))!,
+      FOOD_DATABASE.find((f) => f.mealTypes?.includes('dinner'))!,
     ];
 
     const result = generateWeeklyPlan({
@@ -97,8 +91,9 @@ describe('meal-matcher (TC-10 .. TC-13)', () => {
     expect(result.status).toBe('OK');
     if (result.status !== 'OK') return;
     expect(result.days).toHaveLength(7);
-    expect(result.days[0].meals[0].foodId).toBe(tinyDb[0].id);
-    expect(result.days[6].meals[0].foodId).toBe(tinyDb[0].id);
+    const tinyIds = new Set(tinyDb.map((f) => f.id));
+    expect(tinyIds.has(result.days[0].meals[0].foodId)).toBe(true);
+    expect(tinyIds.has(result.days[6].meals[0].foodId)).toBe(true);
   });
 
   it('TC-13: swapMealSlots đổi buổi ăn bất biến & buildGroceryList hỗ trợ weekly_1, split_2, custom_days + sửa đơn giá', () => {
@@ -144,10 +139,10 @@ describe('meal-matcher (TC-10 .. TC-13)', () => {
 
   it('bộ dữ liệu chuẩn có đủ 24 món (21 món chính gắn Reel + 3 món xế) và mọi ingredientId thống nhất đơn vị', () => {
     expect(FOOD_DATABASE).toHaveLength(24);
-    expect(FOOD_DATABASE.filter((f) => f.mealTypes.includes('breakfast'))).toHaveLength(7);
-    expect(FOOD_DATABASE.filter((f) => f.mealTypes.includes('lunch'))).toHaveLength(7);
-    expect(FOOD_DATABASE.filter((f) => f.mealTypes.includes('snack'))).toHaveLength(3);
-    expect(FOOD_DATABASE.filter((f) => f.mealTypes.includes('dinner'))).toHaveLength(7);
+    expect(FOOD_DATABASE.filter((f) => f.mealTypes?.includes('breakfast'))).toHaveLength(7);
+    expect(FOOD_DATABASE.filter((f) => f.mealTypes?.includes('lunch'))).toHaveLength(7);
+    expect(FOOD_DATABASE.filter((f) => f.mealTypes?.includes('snack'))).toHaveLength(3);
+    expect(FOOD_DATABASE.filter((f) => f.mealTypes?.includes('dinner'))).toHaveLength(7);
 
     const withVideo = FOOD_DATABASE.filter((f) => Boolean(f.videoUrl));
     expect(withVideo).toHaveLength(21);
@@ -155,7 +150,7 @@ describe('meal-matcher (TC-10 .. TC-13)', () => {
       expect(item.videoUrl).toMatch(/^https:\/\/www\.facebook\.com\/reel\/\d+$/);
     }
 
-    const snacks = FOOD_DATABASE.filter((f) => f.mealTypes.includes('snack'));
+    const snacks = FOOD_DATABASE.filter((f) => f.mealTypes?.includes('snack'));
     for (const snack of snacks) {
       expect(snack.videoUrl).toBeUndefined();
     }
@@ -173,32 +168,18 @@ describe('meal-matcher (TC-10 .. TC-13)', () => {
     }
   });
 
-  it('mọi CookingStyleFilter đều sinh được thực đơn 7 ngày × 4 bữa và có ít nhất 3 món trưa khô', () => {
-    const filters = ['all', 'quick_10m', 'vietnamese_trad', 'convenience'] as const;
-    for (const cookingStyle of filters) {
-      const result = generateWeeklyPlan({
-        targetCalories: NUTRITION_CONSTANTS.REFERENCE_BASE_CALORIES,
-        cookingStyle,
-        excludedFoodIds: [],
-        foodDatabase: FOOD_DATABASE,
-        seed: 12,
-      });
-      expect(result.status).toBe('OK');
-      if (result.status !== 'OK') continue;
-      expect(result.days).toHaveLength(7);
-      for (const day of result.days) {
-        expect(day.meals).toHaveLength(4);
-      }
-
-      if (cookingStyle !== 'all') {
-        const dryLunchCount = FOOD_DATABASE.filter(
-          (f) =>
-            f.mealTypes.includes('lunch') &&
-            f.isDryForLunch &&
-            f.cookingStyles.includes(cookingStyle),
-        ).length;
-        expect(dryLunchCount).toBeGreaterThanOrEqual(3);
-      }
+  it('sinh được thực đơn 7 ngày × 4 bữa từ Kho món chung mà không cần phân loại buổi hay phong cách nấu', () => {
+    const result = generateWeeklyPlan({
+      targetCalories: NUTRITION_CONSTANTS.REFERENCE_BASE_CALORIES,
+      excludedFoodIds: [],
+      foodDatabase: FOOD_DATABASE,
+      seed: 12,
+    });
+    expect(result.status).toBe('OK');
+    if (result.status !== 'OK') return;
+    expect(result.days).toHaveLength(7);
+    for (const day of result.days) {
+      expect(day.meals).toHaveLength(4);
     }
   });
 
@@ -246,7 +227,12 @@ describe('meal-matcher (TC-10 .. TC-13)', () => {
     const bulkDayCalories = day0.meals.reduce((sum, m) => sum + m.calories, 0);
     expect(Math.abs(bulkDayCalories - 3200)).toBeLessThanOrEqual(15);
 
-    const bulkChicken = day0.meals[0].ingredients.find((i) => i.ingredientId === 'ing_chicken_breast')!;
+    const bulkChickenMeal = day0.meals.find((m) =>
+      m.ingredients.some((i) => i.ingredientId === 'ing_chicken_breast'),
+    )!;
+    const bulkChicken = bulkChickenMeal.ingredients.find(
+      (i) => i.ingredientId === 'ing_chicken_breast',
+    )!;
     expect(bulkChicken.scaledAmount).toBeGreaterThan(250);
     expect(bulkChicken.scaledAmount % 10).toBe(0);
 
@@ -374,11 +360,9 @@ describe('meal-matcher (TC-10 .. TC-13)', () => {
     expect(plan.status).toBe('OK');
     if (plan.status !== 'OK') return;
 
-    // 1. filterFoodPoolForPicker tìm theo tên/nguyên liệu + lọc theo Bữa / Phong cách nấu
+    // 1. filterFoodPoolForPicker tìm theo tên/nguyên liệu trên toàn bộ Kho món phi phân loại
     const lunchQuick = filterFoodPoolForPicker(FOOD_DATABASE, {
       query: 'suon',
-      slotFilter: 'lunch',
-      cookingStyle: 'all',
     });
     expect(lunchQuick.some((f) => f.id === 'food_ln_suon_cot_let')).toBe(true);
 

@@ -16,7 +16,6 @@ import { useAppStore } from '../../store/useAppStore';
 import type {
   BiologicalSex,
   BodyProfileInput,
-  CookingStyleFilter,
   GoalType,
   MealStructure,
 } from '../../types/domain';
@@ -24,7 +23,6 @@ import type {
 export function useOnboarding() {
   const initialProfile = useAppStore((s) => s.profile);
   const initialStructure = useAppStore((s) => s.mealStructure);
-  const initialStyle = useAppStore((s) => s.cookingStyle);
   const completeOnboarding = useAppStore((s) => s.completeOnboarding);
   const showToast = useAppStore((s) => s.showToast);
   const authUser = useAppStore((s) => s.authUser);
@@ -51,7 +49,6 @@ export function useOnboarding() {
   const [goal, setGoal] = useState<GoalType>(initialProfile.goal);
 
   const [mealStructure, setMealStructure] = useState<MealStructure>(initialStructure);
-  const [cookingStyle, setCookingStyle] = useState<CookingStyleFilter>(initialStyle);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const draftProfile: BodyProfileInput = useMemo(
@@ -141,7 +138,6 @@ export function useOnboarding() {
     completeOnboarding({
       profile: draftProfile,
       mealStructure,
-      cookingStyle,
     });
   };
 
@@ -172,8 +168,6 @@ export function useOnboarding() {
     setGoal,
     mealStructure,
     setMealStructure,
-    cookingStyle,
-    setCookingStyle,
     previewPlan,
     macroSplit,
     bmiCategoryLabel,

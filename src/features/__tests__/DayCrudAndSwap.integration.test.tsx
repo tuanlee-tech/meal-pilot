@@ -51,19 +51,15 @@ describe('CRUD Bữa đã lên trên Lịch ngày & Đổi buổi xuyên ngày (
     expect(pickerSheet?.parentElement?.classList.contains('framework7-root')).toBe(true);
     expect(pickerSheet?.closest('.page-content')).toBeNull();
 
-    // Lọc theo Bữa & Phong cách nấu rồi tìm kiếm
-    const breakfastFilterBtn = container.querySelector('.fm-food-picker-sheet [aria-label="Lọc theo bữa"] button:nth-child(2)') as HTMLElement;
-    fireEvent.click(breakfastFilterBtn);
-    const allSlotFilterBtn = container.querySelector('.fm-food-picker-sheet [aria-label="Lọc theo bữa"] button:nth-child(1)') as HTMLElement;
-    fireEvent.click(allSlotFilterBtn);
-    const quickFilterBtn = container.querySelector('.fm-food-picker-sheet [aria-label="Lọc theo phong cách nấu"] button:nth-child(2)') as HTMLElement;
-    fireEvent.click(quickFilterBtn);
-    const allStyleFilterBtn = container.querySelector('.fm-food-picker-sheet [aria-label="Lọc theo phong cách nấu"] button:nth-child(1)') as HTMLElement;
-    fireEvent.click(allStyleFilterBtn);
+    // Không còn bộ lọc Bữa hay Phong cách nấu trên sheet chọn món
+    expect(container.querySelector('.fm-food-picker-sheet [aria-label="Lọc theo bữa"]')).toBeNull();
+    expect(container.querySelector('.fm-food-picker-sheet [aria-label="Lọc theo phong cách nấu"]')).toBeNull();
 
     fireEvent.change(pickerSearch, { target: { value: 'sườn' } });
 
-    const suonItem = await screen.findByText('Cơm Sườn Sốt Teriyaki');
+    const suonItems = await screen.findAllByText('Cơm Sườn Sốt Teriyaki');
+    const suonItem = suonItems.find((el) => el.closest('.fm-food-picker-sheet'))!;
+    expect(suonItem).toBeDefined();
     fireEvent.click(suonItem);
 
     await waitFor(() => {

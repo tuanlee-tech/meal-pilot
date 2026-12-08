@@ -289,3 +289,110 @@ button.fm-food-image-action-btn.is-danger,
   border-color: rgba(240, 68, 56, 0.28);
   color: #f04438;
 }
+
+.fm-food-macro-summary-card {
+  margin: 0 16px 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--fm-surface);
+  border: 1px solid var(--fm-border);
+}
+
+.fm-food-macro-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.fm-food-macro-summary-title {
+  font-size: var(--fm-text-caption);
+  font-weight: 600;
+  color: var(--fm-text-muted);
+}
+
+.fm-food-macro-summary-kcal {
+  font-family: var(--fm-font-num);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--f7-theme-color);
+}
+
+.fm-food-macro-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fm-food-macro-pill {
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--fm-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fm-food-macro-pill span {
+  font-size: 11px;
+  color: var(--fm-text-muted);
+}
+
+.fm-food-macro-pill strong {
+  font-family: var(--fm-font-num);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.fm-food-ing-amount-input {
+  width: 64px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--fm-border);
+  background: var(--fm-surface-subtle);
+  color: var(--fm-text-primary);
+  font-family: var(--fm-font-num);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.fm-food-ing-picker-list {
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 8px 16px 0;
+  border-radius: 16px;
+  border: 1px solid var(--fm-border);
+  background: var(--fm-surface);
+}
+
+.fm-food-ing-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--fm-border);
+}
+
+.fm-food-ing-picker-row:last-child {
+  border-bottom: none;
+}
+
+.fm-food-ing-picker-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.fm-food-ing-picker-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fm-text-primary);
+}
+
+.fm-food-ing-picker-meta {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--fm-text-muted);
+}

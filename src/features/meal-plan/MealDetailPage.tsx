@@ -21,7 +21,8 @@ import { isEmptyMeal } from '../../core/meal-matcher';
 import { buildIngredientBreakdownRow, formatMacroGrams } from '../../core/unit-converter';
 import { parsePrepNote } from '../../core/prep-note';
 import { useAppStore } from '../../store/useAppStore';
-import type { MealSlotType } from '../../types/domain';
+import type { CatalogIngredient, MealSlotType } from '../../types/domain';
+import { IngredientThumbnail } from '../grocery/IngredientThumbnail';
 import { useMealDetailVideo } from './useMealDetailVideo';
 
 const SLOT_NAMES: Record<MealSlotType, string> = {
@@ -42,6 +43,14 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
   const mIdx = Number(mealIndex);
 
   const day = useAppStore((s) => s.days[dIdx]);
+  const ingredientCatalog = useAppStore((s) => s.ingredientCatalog);
+  const catalogById = useMemo(() => {
+    const map = new Map<string, CatalogIngredient>();
+    for (const ing of ingredientCatalog) {
+      map.set(ing.id, ing);
+    }
+    return map;
+  }, [ingredientCatalog]);
   const toggleMealEaten = useAppStore((s) => s.toggleMealEaten);
   const rerollMeal = useAppStore((s) => s.rerollMeal);
   const excludeFoodItem = useAppStore((s) => s.excludeFoodItem);
@@ -188,6 +197,11 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
                 return (
                   <div key={row.ingredientId} className="fm-ing-row" role="listitem">
                     <div className="fm-ing-top">
+                      <IngredientThumbnail
+                        name={row.name}
+                        imageUrl={catalogById.get(ing.ingredientId)?.imageUrl ?? ing.imageUrl}
+                        size={36}
+                      />
                       <div className="fm-ing-info">
                         <div className="fm-ing-name">{row.name}</div>
                         {row.portionLabel && <div className="fm-ing-portion">{row.portionLabel}</div>}

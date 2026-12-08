@@ -238,11 +238,7 @@ describe('useAppStore cloudMealImages (Storage sync, guest migration, cross-devi
     const unsub = await useAppStore.getState().initAuthAndHydrate();
     const created = useAppStore.getState().addCustomFood({
       name: 'Bún bò Huế',
-      mealTypes: ['lunch'],
-      baseCalories: 520,
-      baseProtein: 35,
-      baseCarbs: 62,
-      baseFat: 12,
+      ingredients: [{ ingredientId: 'ing_chicken_breast', baseAmount: 180 }],
     });
     expect(created.ok).toBe(true);
     if (!created.ok) return;
@@ -276,11 +272,7 @@ describe('useAppStore cloudMealImages (Storage sync, guest migration, cross-devi
 
     const created = useAppStore.getState().addCustomFood({
       name: 'Salad ức gà',
-      mealTypes: ['lunch'],
-      baseCalories: 390,
-      baseProtein: 42,
-      baseCarbs: 20,
-      baseFat: 12,
+      ingredients: [{ ingredientId: 'ing_chicken_breast', baseAmount: 180 }],
     });
     expect(created.ok).toBe(true);
     if (!created.ok) return;

@@ -28,7 +28,7 @@ describe('MealPilot 2026 Bento + Framework7 App Integration', () => {
 
     const mealTabLink = container.querySelector('a[data-tab="#view-mealplan"]')!;
     fireEvent.click(mealTabLink);
-    expect(screen.getByText('Nhanh 10p')).toBeInTheDocument();
+    expect(screen.queryByText('Nhanh 10p')).not.toBeInTheDocument();
     expect(screen.getAllByLabelText(/Đổi buổi/i).length).toBeGreaterThan(0);
 
     const groceryTabLink = container.querySelector('a[data-tab="#view-grocery"]')!;

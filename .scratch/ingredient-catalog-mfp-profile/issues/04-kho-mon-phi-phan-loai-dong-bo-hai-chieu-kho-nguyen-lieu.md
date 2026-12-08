@@ -6,12 +6,12 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Model tier:** Mạnh — thay đổi mô hình dữ liệu Món ăn và bộ lọc thực đơn kèm migration tương thích ngược, đồng bộ hai chiều Kho nguyên liệu ↔ Kho món ↔ Thực đơn xuyên 3 tầng.
 
-- [ ] **Kho món**, **Tab Thực đơn**, hộp thoại chọn món và Bước 3 **Luồng khởi tạo ban đầu** không còn phân loại Sáng/Trưa/Xế/Tối, **Phong cách nấu** hay công tắc *"Món khô bữa trưa"*.
-- [ ] Biểu mẫu tạo/sửa **Món ăn** tìm chọn **Nguyên liệu** từ **Kho nguyên liệu** hoặc tạo mới nguyên liệu tại chỗ (đồng bộ ngay sang **Tab Mua sắm**), bắt buộc `>= 1` nguyên liệu và tự tính 100% Calo/Macro từ nguyên liệu.
-- [ ] Sửa dinh dưỡng, đơn giá hoặc ảnh của một **Nguyên liệu** trong **Kho nguyên liệu** tự động cập nhật sang mọi **Món ăn** chứa nguyên liệu đó và các **Bữa đã lên** chưa ăn trong tuần.
-- [ ] Dữ liệu cũ (**Món của tôi** chưa có nguyên liệu chi tiết) được migrate tự động an toàn khi hydrate hoặc **Khôi phục** từ **Bản sao lưu** JSON.
-- [ ] Viết test trước (TDD red-green), giữ lớp lõi thuần không phụ thuộc DOM/Framework7, `npm run verify` xanh 100% và kiểm tra trực quan PWA trên viewport `390px`.
+- [x] **Kho món**, **Tab Thực đơn**, hộp thoại chọn món và Bước 3 **Luồng khởi tạo ban đầu** không còn phân loại Sáng/Trưa/Xế/Tối, **Phong cách nấu** hay công tắc *"Món khô bữa trưa"*.
+- [x] Biểu mẫu tạo/sửa **Món ăn** tìm chọn **Nguyên liệu** từ **Kho nguyên liệu** hoặc tạo mới nguyên liệu tại chỗ (đồng bộ ngay sang **Tab Mua sắm**), bắt buộc `>= 1` nguyên liệu và tự tính 100% Calo/Macro từ nguyên liệu.
+- [x] Sửa dinh dưỡng, đơn giá hoặc ảnh của một **Nguyên liệu** trong **Kho nguyên liệu** tự động cập nhật sang mọi **Món ăn** chứa nguyên liệu đó và các **Bữa đã lên** chưa ăn trong tuần.
+- [x] Dữ liệu cũ (**Món của tôi** chưa có nguyên liệu chi tiết) được migrate tự động an toàn khi hydrate hoặc **Khôi phục** từ **Bản sao lưu** JSON.
+- [x] Viết test trước (TDD red-green), giữ lớp lõi thuần không phụ thuộc DOM/Framework7, `npm run verify` xanh 100% và kiểm tra trực quan PWA trên viewport `390px`.

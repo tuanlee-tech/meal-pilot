@@ -32,7 +32,7 @@ export interface OnboardingStateProbe {
 export interface OnboardingCompletionInput {
   profile: BodyProfileInput;
   mealStructure: MealStructure;
-  cookingStyle: CookingStyleFilter;
+  cookingStyle?: CookingStyleFilter;
   nowIso?: string;
 }
 

@@ -191,7 +191,7 @@ function buildMealFromAmounts(
     slotType,
     foodId: food.id,
     name: food.name,
-    isDryForLunch: food.isDryForLunch,
+    isDryForLunch: Boolean(food.isDryForLunch),
     ...macros,
     prepNote: food.prepNote,
     ...(food.imageUrl ? { imageUrl: food.imageUrl } : {}),
@@ -281,26 +281,36 @@ function createRng(seed?: number): () => number {
   };
 }
 
-function filterPoolForSlot(
-  database: FoodItem[],
-  slotType: MealSlotType,
-  options: GenerateWeeklyPlanOptions,
+function filterUnifiedPool(
+  database: readonly FoodItem[],
+  excludedFoodIds: readonly string[],
 ): FoodItem[] {
-  const excludedSet = new Set(options.excludedFoodIds);
-  const matching = database.filter(
-    (item) =>
-      item.mealTypes.includes(slotType) &&
-      !excludedSet.has(item.id) &&
-      (options.cookingStyle === 'all' || item.cookingStyles.includes(options.cookingStyle)),
-  );
+  const excludedSet = new Set(excludedFoodIds);
+  return database.filter((item) => !excludedSet.has(item.id));
+}
 
-  if (slotType === 'lunch') {
-    const dryLunchItems = matching.filter((item) => item.isDryForLunch);
-    if (dryLunchItems.length > 0) {
-      return dryLunchItems;
-    }
+function pickAntiRepeatFood(
+  pool: readonly FoodItem[],
+  sameDayIds: ReadonlySet<string>,
+  prev1DayIds: ReadonlySet<string>,
+  prev2DayIds: ReadonlySet<string>,
+  rng: () => number,
+): FoodItem {
+  const tier1 = pool.filter(
+    (item) => !sameDayIds.has(item.id) && !prev1DayIds.has(item.id) && !prev2DayIds.has(item.id),
+  );
+  if (tier1.length > 0) {
+    return tier1[Math.floor(rng() * tier1.length)];
   }
-  return matching;
+  const tier2 = pool.filter((item) => !sameDayIds.has(item.id) && !prev1DayIds.has(item.id));
+  if (tier2.length > 0) {
+    return tier2[Math.floor(rng() * tier2.length)];
+  }
+  const tier3 = pool.filter((item) => !sameDayIds.has(item.id));
+  if (tier3.length > 0) {
+    return tier3[Math.floor(rng() * tier3.length)];
+  }
+  return pool[Math.floor(rng() * pool.length)];
 }
 
 function getSlotsForStructure(structure: MealStructure = MEAL_STRUCTURE_CONSTANTS.DEFAULT_STRUCTURE): readonly MealSlotType[] {
@@ -452,34 +462,24 @@ export function generateWeeklyPlan(options: GenerateWeeklyPlanOptions): WeeklyPl
   const activeSlots = getSlotsForStructure(structure);
   const rng = createRng(options.seed);
 
-  const pools = {} as Record<MealSlotType, FoodItem[]>;
-  for (const slotType of activeSlots) {
-    const slotPool = filterPoolForSlot(database, slotType, options);
-    if (slotPool.length === 0) {
-      return {
-        status: ERROR_CODES.EMPTY_FOOD_POOL,
-        missingMealType: slotType,
-      };
-    }
-    pools[slotType] = slotPool;
+  const pool = filterUnifiedPool(database, options.excludedFoodIds);
+  if (pool.length === 0) {
+    return {
+      status: ERROR_CODES.EMPTY_FOOD_POOL,
+      missingMealType: activeSlots[0],
+    };
   }
 
-  const history: Record<MealSlotType, string[]> = {
-    breakfast: [],
-    lunch: [],
-    snack: [],
-    dinner: [],
-  };
+  const dayHistory: Set<string>[] = [];
 
   const days: DayMealPlan[] = DAY_LABELS.map((dayLabel, dayIndex) => {
-    const rawMeals: PlannedMeal[] = activeSlots.map((slotType) => {
-      const slotPool = pools[slotType];
-      const recentTwo = history[slotType].slice(-2);
-      const nonRepeating = slotPool.filter((item) => !recentTwo.includes(item.id));
-      const candidates = nonRepeating.length > 0 ? nonRepeating : slotPool;
-      const picked = candidates[Math.floor(rng() * candidates.length)];
+    const sameDayIds = new Set<string>();
+    const prev1DayIds = dayHistory[dayIndex - 1] ?? new Set<string>();
+    const prev2DayIds = dayHistory[dayIndex - 2] ?? new Set<string>();
 
-      history[slotType].push(picked.id);
+    const rawMeals: PlannedMeal[] = activeSlots.map((slotType) => {
+      const picked = pickAntiRepeatFood(pool, sameDayIds, prev1DayIds, prev2DayIds, rng);
+      sameDayIds.add(picked.id);
       return buildMealFromAmounts(
         picked,
         slotType,
@@ -487,6 +487,8 @@ export function generateWeeklyPlan(options: GenerateWeeklyPlanOptions): WeeklyPl
         false,
       );
     });
+
+    dayHistory.push(sameDayIds);
 
     return rebalanceDayMeals(
       {
@@ -520,41 +522,36 @@ export function applyMealStructureToWeeklyPlan(
   const targetSlots = getSlotsForStructure(nextStructure);
   const rng = createRng(options.seed);
 
-  const missingSlots = targetSlots.filter((slotType) =>
+  const hasMissingSlot = targetSlots.some((slotType) =>
     days.some((d) => !d.meals.some((m) => m.slotType === slotType)),
   );
-
-  const pools = {} as Record<MealSlotType, FoodItem[]>;
-  for (const slotType of missingSlots) {
-    const slotPool = filterPoolForSlot(database, slotType, options);
-    if (slotPool.length === 0) {
-      return {
-        status: ERROR_CODES.EMPTY_FOOD_POOL,
-        missingMealType: slotType,
-      };
-    }
-    pools[slotType] = slotPool;
+  const pool = filterUnifiedPool(database, options.excludedFoodIds);
+  if (hasMissingSlot && pool.length === 0) {
+    const missingSlot = targetSlots.find((slotType) =>
+      days.some((d) => !d.meals.some((m) => m.slotType === slotType)),
+    );
+    return {
+      status: ERROR_CODES.EMPTY_FOOD_POOL,
+      missingMealType: missingSlot ?? targetSlots[0],
+    };
   }
 
-  const history: Record<MealSlotType, string[]> = {
-    breakfast: [],
-    lunch: [],
-    snack: [],
-    dinner: [],
-  };
+  const dayHistory: Set<string>[] = [];
 
-  const nextDays = days.map((day) => {
+  const nextDays = days.map((day, dayIndex) => {
+    const sameDayIds = new Set<string>(
+      day.meals.filter((m) => !isEmptyMeal(m)).map((m) => m.foodId),
+    );
+    const prev1DayIds = dayHistory[dayIndex - 1] ?? new Set<string>();
+    const prev2DayIds = dayHistory[dayIndex - 2] ?? new Set<string>();
+
     const meals: PlannedMeal[] = targetSlots.map((slotType) => {
       const existing = day.meals.find((m) => m.slotType === slotType);
       if (existing) {
         return existing;
       }
-      const slotPool = pools[slotType];
-      const recentTwo = history[slotType].slice(-2);
-      const nonRepeating = slotPool.filter((item) => !recentTwo.includes(item.id));
-      const candidates = nonRepeating.length > 0 ? nonRepeating : slotPool;
-      const picked = candidates[Math.floor(rng() * candidates.length)];
-      history[slotType].push(picked.id);
+      const picked = pickAntiRepeatFood(pool, sameDayIds, prev1DayIds, prev2DayIds, rng);
+      sameDayIds.add(picked.id);
       return buildMealFromAmounts(
         picked,
         slotType,
@@ -562,6 +559,8 @@ export function applyMealStructureToWeeklyPlan(
         false,
       );
     });
+
+    dayHistory.push(sameDayIds);
 
     return rebalanceDayMeals(
       { ...day, meals },
@@ -603,11 +602,17 @@ export function rerollSingleMeal(
   if (!current) return dayPlan;
 
   const database = options.foodDatabase ?? (defaultFoodDb as FoodItem[]);
-  const slotPool = filterPoolForSlot(database, current.slotType, options);
-  if (slotPool.length === 0) return dayPlan;
+  const pool = filterUnifiedPool(database, options.excludedFoodIds);
+  if (pool.length === 0) return dayPlan;
 
-  const alternatives = slotPool.filter((item) => item.id !== current.foodId);
-  const candidates = alternatives.length > 0 ? alternatives : slotPool;
+  const otherDayIds = new Set(
+    dayPlan.meals
+      .filter((m, idx) => idx !== mealIndex && !isEmptyMeal(m))
+      .map((m) => m.foodId),
+  );
+  const tier1 = pool.filter((item) => item.id !== current.foodId && !otherDayIds.has(item.id));
+  const tier2 = pool.filter((item) => item.id !== current.foodId);
+  const candidates = tier1.length > 0 ? tier1 : tier2.length > 0 ? tier2 : pool;
   const rng = createRng(options.seed);
   const picked = candidates[Math.floor(rng() * candidates.length)];
 
@@ -694,8 +699,6 @@ export function filterFoodPoolForPicker(
   database: readonly FoodItem[],
   filters: {
     query?: string;
-    slotFilter?: MealSlotType | 'all';
-    cookingStyle?: CookingStyleFilter;
     excludedFoodIds?: readonly string[];
   },
 ): FoodItem[] {
@@ -703,12 +706,6 @@ export function filterFoodPoolForPicker(
   const q = normalizeVietnameseToken(filters.query ?? '');
   return database.filter((item) => {
     if (excludedSet.has(item.id)) return false;
-    if (filters.slotFilter && filters.slotFilter !== 'all' && !item.mealTypes.includes(filters.slotFilter)) {
-      return false;
-    }
-    if (filters.cookingStyle && filters.cookingStyle !== 'all' && !item.cookingStyles.includes(filters.cookingStyle)) {
-      return false;
-    }
     if (!q) return true;
     if (normalizeVietnameseToken(item.name).includes(q)) return true;
     return item.ingredients.some((ing) => normalizeVietnameseToken(ing.name).includes(q));

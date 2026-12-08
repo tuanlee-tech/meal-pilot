@@ -7,7 +7,7 @@ import {
   SparkRingIcon,
 } from '../../components/ui';
 import { BodyProfileEditor } from '../dashboard/BodyProfileEditor';
-import { COOKING_FILTERS, MEAL_STRUCTURE_OPTIONS } from '../meal-plan/constants';
+import { MEAL_STRUCTURE_OPTIONS } from '../meal-plan/constants';
 import { useOnboarding } from './useOnboarding';
 
 interface OnboardingFlowProps {
@@ -38,8 +38,6 @@ export function OnboardingFlow({ onRequestAuth }: OnboardingFlowProps) {
     setGoal,
     mealStructure,
     setMealStructure,
-    cookingStyle,
-    setCookingStyle,
     previewPlan,
     macroSplit,
     bmiCategoryLabel,
@@ -232,7 +230,7 @@ export function OnboardingFlow({ onRequestAuth }: OnboardingFlowProps) {
                   <ChevronLeftIcon size={18} />
                 </button>
                 <div>
-                  <h1 className="fm-onboarding-heading">Cấu trúc bữa ăn & Phong cách</h1>
+                  <h1 className="fm-onboarding-heading">Cấu trúc bữa ăn</h1>
                   <p className="fm-onboarding-caption">
                     Chọn nhịp ăn uống phù hợp nhất để MealPilot sinh thực đơn tuần đầu tiên.
                   </p>
@@ -254,25 +252,6 @@ export function OnboardingFlow({ onRequestAuth }: OnboardingFlowProps) {
                     >
                       <div className="fm-onboarding-choice-title">{opt.label}</div>
                       <div className="fm-onboarding-choice-sub">{opt.slotsSummary}</div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="fm-onboarding-field-label" style={{ marginTop: '14px' }}>
-                Phong cách nấu ưa thích
-              </div>
-              <div className="fm-onboarding-style-grid">
-                {COOKING_FILTERS.map((opt) => {
-                  const active = cookingStyle === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      className={`fm-onboarding-style-pill ${active ? 'is-active' : ''}`}
-                      onClick={() => setCookingStyle(opt.id)}
-                    >
-                      {opt.label}
                     </button>
                   );
                 })}

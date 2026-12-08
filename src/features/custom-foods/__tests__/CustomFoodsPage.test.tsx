@@ -41,15 +41,10 @@ describe('Kho món (CustomFoodsPage & useCustomFoods — Wave 4a)', () => {
     cleanup();
   });
 
-  it('hiển thị tiêu đề Kho món, hợp nhất 24 món mặc định + Món của tôi trên List mediaList, sạch ký tự nhiễu', async () => {
+  it('hiển thị tiêu đề Kho món, hợp nhất 24 món mặc định + Món của tôi trên List mediaList, không còn bộ lọc buổi/phong cách, sạch ký tự nhiễu', async () => {
     useAppStore.getState().addCustomFood({
       name: 'Bò áp chảo măng tây',
-      mealTypes: ['dinner'],
-      cookingStyles: ['quick_10m'],
-      baseCalories: 475,
-      baseProtein: 42,
-      baseCarbs: 15,
-      baseFat: 24,
+      ingredients: [{ ingredientId: 'ing_chicken_breast', baseAmount: 200 }],
     });
 
     const { container } = renderCustomFoodsPage();
@@ -58,6 +53,8 @@ describe('Kho món (CustomFoodsPage & useCustomFoods — Wave 4a)', () => {
     expect(screen.getByText('Bò áp chảo măng tây')).toBeInTheDocument();
     expect(screen.getByText('Viên Ức Gà Khoai Tây')).toBeInTheDocument();
     expect(screen.getByText('Mandu Kim Chi')).toBeInTheDocument();
+    expect(container.querySelector('[aria-label="Lọc theo bữa"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Lọc theo phong cách nấu"]')).toBeNull();
 
     // Mọi List có subtitle đều bật mediaList (.media-list trong Framework7)
     const listsWithSubtitles = Array.from(container.querySelectorAll('.list')).filter(
@@ -73,15 +70,10 @@ describe('Kho món (CustomFoodsPage & useCustomFoods — Wave 4a)', () => {
     expect(pageText).not.toMatch(/[•·→↗✓]/);
   });
 
-  it('hỗ trợ tìm kiếm tiếng Việt không dấu (tên món & nguyên liệu) và lọc theo nguồn / bữa / phong cách nấu', async () => {
+  it('hỗ trợ tìm kiếm tiếng Việt không dấu (tên món & nguyên liệu) và lọc theo nguồn', async () => {
     useAppStore.getState().addCustomFood({
       name: 'Cá ngừ áp chảo nhà làm',
-      mealTypes: ['lunch'],
-      cookingStyles: ['quick_10m'],
-      baseCalories: 410,
-      baseProtein: 44,
-      baseCarbs: 12,
-      baseFat: 14,
+      ingredients: [{ ingredientId: 'ing_chicken_breast', baseAmount: 180 }],
     });
 
     renderCustomFoodsPage();
@@ -96,14 +88,8 @@ describe('Kho món (CustomFoodsPage & useCustomFoods — Wave 4a)', () => {
     expect(screen.queryByText('Cá ngừ áp chảo nhà làm')).not.toBeInTheDocument();
     expect(screen.getByText('Viên Ức Gà Khoai Tây')).toBeInTheDocument();
 
-    // Lọc bữa: Xế
-    fireEvent.click(screen.getByRole('button', { name: 'Xế' }));
-    expect(screen.getByText(/Khoai lang luộc \+ Sữa chua/i)).toBeInTheDocument();
-    expect(screen.queryByText('Viên Ức Gà Khoai Tây')).not.toBeInTheDocument();
-
-    // Reset về Tất cả & Mọi bữa, tìm kiếm không dấu theo tên nguyên liệu ("mandu dong lanh")
+    // Reset về Tất cả, tìm kiếm không dấu theo tên nguyên liệu ("mandu dong lanh")
     fireEvent.click(screen.getByRole('button', { name: /Tất cả \(25\)/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Mọi bữa' }));
 
     const searchInput = screen.getByLabelText('Tìm món trong Kho món');
     fireEvent.change(searchInput, { target: { value: 'mandu dong lanh' } });
@@ -111,7 +97,7 @@ describe('Kho món (CustomFoodsPage & useCustomFoods — Wave 4a)', () => {
     expect(screen.queryByText('Viên Ức Gà Khoai Tây')).not.toBeInTheDocument();
   });
 
-  it('suy luận mặc định công tắc scalable qua isScalableIngredient và cho phép bật/tắt scalable khi sửa món mặc định', async () => {
+  it('cho phép bật/tắt scalable khi sửa món mặc định trong Kho món', async () => {
     const updateOverrideSpy = vi.fn().mockImplementation((foodId, draft) => ({
       ok: true as const,
       item: { ...DEFAULT_FOODS[0], id: foodId, name: draft.name },
@@ -121,26 +107,7 @@ describe('Kho món (CustomFoodsPage & useCustomFoods — Wave 4a)', () => {
       updateDefaultFoodOverride: updateOverrideSpy,
     });
 
-    // 1. Mở form thêm món mới để kiểm tra suy luận công tắc scalable trên nguyên liệu nháp
-    fireEvent.click(screen.getAllByRole('button', { name: /Thêm món mới/i })[0]);
-
-    const draftScalableEl = container.querySelector('#custom-ingredient-scalable-toggle') as HTMLElement;
-    expect(draftScalableEl).not.toBeNull();
-    const draftCheckbox = draftScalableEl.querySelector('input[type="checkbox"]') as HTMLInputElement;
-    // Mặc định Thịt / cá (g) -> scalable = true
-    expect(draftCheckbox.checked).toBe(true);
-
-    // Đổi sang Rau củ -> tự động suy luận scalable = false
-    fireEvent.click(screen.getByRole('button', { name: 'Rau củ' }));
-    expect(draftCheckbox.checked).toBe(false);
-
-    // Đổi lại Thịt / cá -> scalable = true
-    fireEvent.click(screen.getByRole('button', { name: 'Thịt / cá (lòng bàn tay)' }));
-    expect(draftCheckbox.checked).toBe(true);
-
-    fireEvent.click(screen.getByRole('button', { name: /Đóng biểu mẫu món ăn/i }));
-
-    // 2. Bấm vào món mặc định "Viên Ức Gà Khoai Tây" để sửa và tắt scalable của Ức gà
+    // Bấm vào món mặc định "Viên Ức Gà Khoai Tây" để sửa và tắt scalable của Ức gà
     fireEvent.click(screen.getByText('Viên Ức Gà Khoai Tây'));
 
     const chickenToggleEl = container.querySelector(
@@ -164,7 +131,6 @@ describe('Kho món (CustomFoodsPage & useCustomFoods — Wave 4a)', () => {
     expect(calledFoodId).toBe('food_bf_vien_uc_ga_khoai_tay');
     expect(calledDraft.ingredients[0].ingredientId).toBe('ing_chicken_breast');
     expect(calledDraft.ingredients[0].scalable).toBe(false);
-    expect(calledDraft.ingredients[0].calories).toBe(173);
   });
 
   it('cho phép sửa/xóa món mặc định qua lớp ghi đè cục bộ, hiển thị nút Khôi phục mặc định từng món và Khôi phục toàn bộ mặc định', async () => {
@@ -271,14 +237,12 @@ describe('Kho món (CustomFoodsPage & useCustomFoods — Wave 4a)', () => {
     });
     expect(setFoodCustomImageSpy).not.toHaveBeenCalled();
 
-    // Điền thông tin tối thiểu và bấm Lưu
+    // Điền tên món, chọn 1 nguyên liệu từ Kho nguyên liệu và bấm Lưu
     fireEvent.input(container.querySelector('#custom-food-name') as HTMLInputElement, {
       target: { value: 'Ức gà sốt cam' },
     });
-    fireEvent.input(container.querySelector('#custom-food-calories') as HTMLInputElement, {
-      target: { value: '420' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Bữa trưa' }));
+    const pickChickenBtn = screen.getByRole('button', { name: /Chọn nguyên liệu Ức gà phi lê/i });
+    fireEvent.click(pickChickenBtn);
     fireEvent.click(screen.getByRole('button', { name: /Lưu món ăn/i }));
 
     await waitFor(() => {
@@ -292,12 +256,8 @@ describe('Kho món (CustomFoodsPage & useCustomFoods — Wave 4a)', () => {
   it('cho phép Xóa ảnh Món của tôi và Khôi phục ảnh mặc định cho món gốc trong form sửa', async () => {
     const customRes = useAppStore.getState().addCustomFood({
       name: 'Salad cá ngừ có ảnh',
-      mealTypes: ['lunch'],
-      baseCalories: 350,
-      baseProtein: 32,
-      baseCarbs: 15,
-      baseFat: 14,
       imageUrl: 'media:custom_salad_1',
+      ingredients: [{ ingredientId: 'ing_chicken_breast', baseAmount: 150 }],
     });
     expect(customRes.ok).toBe(true);
     if (!customRes.ok) return;

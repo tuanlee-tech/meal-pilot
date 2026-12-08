@@ -53,10 +53,10 @@ describe('OnboardingFlow 3 bước (Luồng khởi tạo ban đầu)', () => {
     fireEvent.input(weightInput, { target: { value: '75' } });
     fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/i }));
 
-    // Bước 3: Chọn Cấu trúc 3 bữa & Phong cách Nhanh 10p -> Tạo thực đơn & Bắt đầu
-    expect(await screen.findByRole('heading', { name: /Cấu trúc bữa ăn/i })).toBeInTheDocument();
+    // Bước 3: Chọn Cấu trúc 3 bữa (không còn Phong cách nấu) -> Tạo thực đơn & Bắt đầu
+    expect(await screen.findByRole('heading', { name: /^Cấu trúc bữa ăn$/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Phong cách nấu/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /3 bữa/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Nhanh 10p/i }));
 
     fireEvent.click(screen.getByRole('button', { name: /Tạo thực đơn & Bắt đầu/i }));
 
@@ -68,7 +68,7 @@ describe('OnboardingFlow 3 bước (Luồng khởi tạo ban đầu)', () => {
     expect(useAppStore.getState().onboardingCompleted).toBe(true);
     expect(useAppStore.getState().baselineCheckpoint?.weightKg).toBe(75);
     expect(useAppStore.getState().mealStructure).toBe(3);
-    expect(useAppStore.getState().cookingStyle).toBe('quick_10m');
+    expect(useAppStore.getState().cookingStyle).toBe('all');
 
     // Không có ký tự nhiễu bị cấm
     expect(container.textContent ?? '').not.toMatch(/[•·→↗✓]/);

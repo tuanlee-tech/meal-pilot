@@ -1,6 +1,6 @@
 import type {
   CatalogFoodEntry,
-  CookingStyleFilter,
+  CatalogIngredient,
   DayMealPlan,
   DefaultFoodOverrides,
   FoodIngredient,
@@ -16,6 +16,10 @@ import {
   type CustomIngredientDraft,
 } from './custom-food';
 import {
+  buildDefaultIngredientCatalog,
+  projectFoodWithCatalog,
+} from './ingredient-catalog';
+import {
   createEmptyPlannedMeal,
   isEmptyMeal,
   isScalableIngredient,
@@ -26,13 +30,10 @@ import {
 export { validateFoodOverrideInput };
 
 export type CatalogOriginFilter = 'all' | FoodOrigin;
-export type CatalogSlotFilter = 'all' | MealSlotType;
 
 export interface CatalogFilterOptions {
   query?: string;
   origin?: CatalogOriginFilter;
-  slot?: CatalogSlotFilter;
-  cookingStyle?: CookingStyleFilter;
   includeDeleted?: boolean;
 }
 
@@ -108,6 +109,7 @@ export function resolveEffectiveFoodPool(
   customFoods: readonly FoodItem[],
   defaultFoodOverrides: DefaultFoodOverrides = {},
   deletedDefaultFoodIds: readonly string[] = [],
+  ingredientCatalog?: readonly CatalogIngredient[],
 ): FoodItem[] {
   const deletedSet = new Set(deletedDefaultFoodIds);
   const effectiveDefaults: FoodItem[] = [];
@@ -118,7 +120,16 @@ export function resolveEffectiveFoodPool(
     effectiveDefaults.push(item);
   }
 
-  return customFoods.length > 0 ? [...customFoods, ...effectiveDefaults] : effectiveDefaults;
+  const rawPool = customFoods.length > 0 ? [...customFoods, ...effectiveDefaults] : effectiveDefaults;
+  if (!ingredientCatalog || ingredientCatalog.length === 0) {
+    return rawPool;
+  }
+  const defaultCatalogById = new Map(
+    buildDefaultIngredientCatalog(defaultFoods).map((i) => [i.id, i]),
+  );
+  return rawPool.map((item) =>
+    projectFoodWithCatalog(item, ingredientCatalog, { defaultCatalogById }),
+  );
 }
 
 /**
@@ -130,11 +141,21 @@ export function buildCatalogEntries(
   customFoods: readonly FoodItem[],
   defaultFoodOverrides: DefaultFoodOverrides = {},
   deletedDefaultFoodIds: readonly string[] = [],
+  ingredientCatalog?: readonly CatalogIngredient[],
 ): CatalogFoodEntry[] {
   const deletedSet = new Set(deletedDefaultFoodIds);
+  const defaultCatalogById =
+    ingredientCatalog && ingredientCatalog.length > 0
+      ? new Map(buildDefaultIngredientCatalog(defaultFoods).map((i) => [i.id, i]))
+      : undefined;
+
+  const projectItem = (item: FoodItem): FoodItem =>
+    ingredientCatalog && ingredientCatalog.length > 0
+      ? projectFoodWithCatalog(item, ingredientCatalog, { defaultCatalogById })
+      : item;
 
   const customEntries: CatalogFoodEntry[] = customFoods.map((item) => ({
-    item,
+    item: projectItem(item),
     origin: 'custom',
     isOverridden: false,
     isDeleted: false,
@@ -143,7 +164,7 @@ export function buildCatalogEntries(
   const defaultEntries: CatalogFoodEntry[] = defaultFoods.map((baseFood) => {
     const { item, isOverridden } = resolveDefaultFoodItem(baseFood, defaultFoodOverrides);
     return {
-      item,
+      item: projectItem(item),
       origin: 'default',
       isOverridden,
       isDeleted: deletedSet.has(baseFood.id),
@@ -164,20 +185,12 @@ export function filterCatalogEntries(
   const normalizedQuery = normalizeVietnameseSearchText(filters.query ?? '');
   const includeDeleted = Boolean(filters.includeDeleted);
   const originFilter = filters.origin ?? 'all';
-  const slotFilter = filters.slot ?? 'all';
-  const styleFilter = filters.cookingStyle ?? 'all';
 
   return entries.filter((entry) => {
     if (!includeDeleted && entry.isDeleted) {
       return false;
     }
     if (originFilter !== 'all' && entry.origin !== originFilter) {
-      return false;
-    }
-    if (slotFilter !== 'all' && !entry.item.mealTypes.includes(slotFilter)) {
-      return false;
-    }
-    if (styleFilter !== 'all' && !entry.item.cookingStyles.includes(styleFilter)) {
       return false;
     }
     if (!normalizedQuery) {
@@ -237,6 +250,105 @@ export function syncFoodImageToWeeklyPlan(
     return { ...day, meals: nextMeals };
   });
   return changedAnyDay ? nextDays : [...days];
+}
+
+export function syncIngredientImageToWeeklyPlan(
+  days: readonly DayMealPlan[],
+  ingredientId: string,
+  nextImageUrl: string | undefined,
+): DayMealPlan[] {
+  let changedAnyDay = false;
+  const nextDays = days.map((day) => {
+    let changedDay = false;
+    const nextMeals = day.meals.map((meal) => {
+      if (isEmptyMeal(meal) || meal.eaten) {
+        return meal;
+      }
+      let changedMeal = false;
+      const nextIngredients = meal.ingredients.map((ing) => {
+        if (ing.ingredientId !== ingredientId || ing.imageUrl === nextImageUrl) {
+          return ing;
+        }
+        changedMeal = true;
+        if (nextImageUrl) {
+          return { ...ing, imageUrl: nextImageUrl };
+        }
+        const rest = { ...ing };
+        delete rest.imageUrl;
+        return rest;
+      });
+      if (!changedMeal) {
+        return meal;
+      }
+      changedDay = true;
+      return { ...meal, ingredients: nextIngredients };
+    });
+    if (!changedDay) {
+      return day;
+    }
+    changedAnyDay = true;
+    return { ...day, meals: nextMeals };
+  });
+  return changedAnyDay ? nextDays : [...days];
+}
+
+export function syncIngredientPriceToWeeklyPlan(
+  days: readonly DayMealPlan[],
+  ingredientId: string,
+  nextPriceVnd: number,
+): DayMealPlan[] {
+  let changedAnyDay = false;
+  const nextDays = days.map((day) => {
+    let changedDay = false;
+    const nextMeals = day.meals.map((meal) => {
+      if (isEmptyMeal(meal) || meal.eaten) {
+        return meal;
+      }
+      let changedMeal = false;
+      const nextIngredients = meal.ingredients.map((ing) => {
+        if (ing.ingredientId !== ingredientId || ing.pricePerUnitVnd === nextPriceVnd) {
+          return ing;
+        }
+        changedMeal = true;
+        return { ...ing, pricePerUnitVnd: nextPriceVnd };
+      });
+      if (!changedMeal) {
+        return meal;
+      }
+      changedDay = true;
+      return { ...meal, ingredients: nextIngredients };
+    });
+    if (!changedDay) {
+      return day;
+    }
+    changedAnyDay = true;
+    return { ...day, meals: nextMeals };
+  });
+  return changedAnyDay ? nextDays : [...days];
+}
+
+export function syncIngredientUpdateToWeeklyPlan(params: {
+  days: readonly DayMealPlan[];
+  ingredientId: string;
+  updatedFoods: readonly FoodItem[];
+  targetCalories: number;
+  mealStructure?: MealStructure;
+  foodDatabase: FoodItem[];
+}): DayMealPlan[] {
+  const affectedFoodIds = new Set(params.updatedFoods.map((f) => f.id));
+  if (affectedFoodIds.size === 0) {
+    return [...params.days];
+  }
+
+  let nextDays = [...params.days];
+  for (const food of params.updatedFoods) {
+    nextDays = syncFoodUpdateToWeeklyPlan(nextDays, food, {
+      targetCalories: params.targetCalories,
+      mealStructure: params.mealStructure,
+      foodDatabase: params.foodDatabase,
+    });
+  }
+  return nextDays;
 }
 
 function canonicalJson(val: unknown): string {

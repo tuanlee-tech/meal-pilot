@@ -1,26 +1,16 @@
 import React from 'react';
 import { f7, List, ListItem, PageContent, Sheet } from 'framework7-react';
-import { CloseXIcon, MealSlotBadgeIcon, SearchGlassIcon } from '../../components/ui/ModernIcons';
+import { CloseXIcon, MealSlotBadgeIcon, MenuPlateIcon, SearchGlassIcon } from '../../components/ui/ModernIcons';
 import { SheetPortal } from '../../components/ui/SheetPortal';
 import { resolveMealImageAttrs } from '../../core/meal-image';
 import { getSlotCalorieBudget, isEmptyMeal } from '../../core/meal-matcher';
 import type {
-  CookingStyleFilter,
   DayMealPlan,
   FoodItem,
-  MealSlotType,
   MealStructure,
 } from '../../types/domain';
-import { COOKING_FILTERS, SLOT_META } from './constants';
+import { SLOT_META } from './constants';
 import { useLocalMealImageResolver } from './useResolvedMealImage';
-
-const PICKER_SLOT_OPTIONS: ReadonlyArray<{ id: MealSlotType | 'all'; label: string }> = [
-  { id: 'all', label: 'Tất cả' },
-  { id: 'breakfast', label: 'Sáng' },
-  { id: 'lunch', label: 'Trưa' },
-  { id: 'snack', label: 'Xế' },
-  { id: 'dinner', label: 'Tối' },
-];
 
 const SHORT_DAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const;
 
@@ -39,10 +29,6 @@ interface MealPlanSheetsProps {
   pickerTarget: { dayIndex: number; mealIndex: number } | null;
   pickerQuery: string;
   onChangePickerQuery: (q: string) => void;
-  pickerSlotFilter: MealSlotType | 'all';
-  onChangePickerSlot: (slot: MealSlotType | 'all') => void;
-  pickerStyleFilter: CookingStyleFilter;
-  onChangePickerStyle: (style: CookingStyleFilter) => void;
   pickerFoods: FoodItem[];
   onClosePicker: () => void;
   onSelectPickerFood: (dayIndex: number, mealIndex: number, foodId: string) => void;
@@ -60,10 +46,6 @@ export function MealPlanSheets({
   pickerTarget,
   pickerQuery,
   onChangePickerQuery,
-  pickerSlotFilter,
-  onChangePickerSlot,
-  pickerStyleFilter,
-  onChangePickerStyle,
   pickerFoods,
   onClosePicker,
   onSelectPickerFood,
@@ -90,7 +72,6 @@ export function MealPlanSheets({
         onSheetClosed={onCloseSwap}
         backdrop
         closeByBackdropClick
-        swipeToClose
         style={{
           height: 'auto',
           maxHeight: '82vh',
@@ -196,7 +177,6 @@ export function MealPlanSheets({
         onSheetClosed={onClosePicker}
         backdrop
         closeByBackdropClick
-        swipeToClose
         style={{
           height: 'auto',
           maxHeight: '86vh',
@@ -242,41 +222,13 @@ export function MealPlanSheets({
             </div>
           </div>
 
-          <div className="fm-picker-filter-row" role="group" aria-label="Lọc theo bữa">
-            {PICKER_SLOT_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                className={`fm-day-toggle-pill ${pickerSlotFilter === opt.id ? 'is-active' : ''}`}
-                onClick={() => onChangePickerSlot(opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="fm-picker-filter-row" role="group" aria-label="Lọc theo phong cách nấu">
-            {COOKING_FILTERS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                className={`fm-day-toggle-pill ${pickerStyleFilter === opt.id ? 'is-active' : ''}`}
-                onClick={() => onChangePickerStyle(opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
           {pickerFoods.length === 0 ? (
             <div style={{ padding: '20px 18px', textAlign: 'center', fontSize: '13px', color: 'var(--fm-text-muted)' }}>
-              Không có món phù hợp với bộ lọc hiện tại.
+              Không có món phù hợp với từ khóa tìm kiếm.
             </div>
           ) : (
             <List className="fm-catalog-list" mediaList strongIos outlineIos insetIos dividersIos>
               {pickerFoods.map((food) => {
-                const primarySlot = food.mealTypes[0] ?? 'lunch';
-                const slotMeta = SLOT_META[primarySlot];
                 return (
                   <ListItem
                     key={food.id}
@@ -304,9 +256,9 @@ export function MealPlanSheets({
                         <span
                           slot="media"
                           className="fm-catalog-thumb-fallback"
-                          style={{ background: slotMeta.badgeBg, color: slotMeta.badgeColor }}
+                          style={{ background: 'var(--fm-surface-subtle)', color: 'var(--fm-text-muted)' }}
                         >
-                          <MealSlotBadgeIcon slot={primarySlot} />
+                          <MenuPlateIcon size={18} />
                         </span>
                       );
                     })()}

@@ -16,34 +16,62 @@ import type { FoodItem } from '../../types/domain';
 function makeValidDraft(overrides: Partial<CustomFoodDraft> = {}): CustomFoodDraft {
   return {
     name: 'Ức gà áp chảo nhà làm',
-    mealTypes: ['lunch', 'dinner'],
-    cookingStyles: ['quick_10m'],
-    isDryForLunch: true,
-    baseCalories: 420,
-    baseProtein: 45.24,
-    baseCarbs: 12.36,
-    baseFat: 18.14,
     prepNote: 'Áp chảo 5 phút mỗi mặt với ít dầu ô liu.',
+    ingredients: [
+      {
+        ingredientId: 'ing_chicken_breast',
+        name: 'Ức gà phi lê (sống)',
+        baseAmount: 200,
+        unit: 'g',
+        unitCategory: 'protein_meat',
+        groceryCategory: 'meat_seafood',
+        pricePerUnitVnd: 110,
+        calories: 230,
+        proteinGrams: 46,
+        carbsGrams: 0,
+        fatGrams: 3,
+        scalable: true,
+      },
+      {
+        ingredientId: 'ing_white_rice_cooked',
+        name: 'Cơm trắng (nấu chín)',
+        baseAmount: 150,
+        unit: 'g',
+        unitCategory: 'carb_rice',
+        groceryCategory: 'carbs_snacks',
+        pricePerUnitVnd: 20,
+        calories: 195,
+        proteinGrams: 4,
+        carbsGrams: 42.5,
+        fatGrams: 0.4,
+        scalable: true,
+      },
+    ],
     ...overrides,
   };
 }
 
 describe('custom-food core module', () => {
-  it('validates a valid custom food draft, rounds macros to 0.1g, and assigns custom_ id prefix', () => {
+  it('validates a valid custom food draft, computes 100% macros from ingredients, and assigns custom_ id prefix', () => {
     const result = validateCustomFoodInput(makeValidDraft(), () => 'abc123');
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
     expect(result.item.id).toBe(`${CUSTOM_FOOD_CONSTANTS.ID_PREFIX}abc123`);
     expect(result.item.name).toBe('Ức gà áp chảo nhà làm');
-    expect(result.item.mealTypes).toEqual(['lunch', 'dinner']);
-    expect(result.item.cookingStyles).toEqual(['quick_10m']);
-    expect(result.item.isDryForLunch).toBe(true);
-    expect(result.item.baseCalories).toBe(420);
-    expect(result.item.baseProtein).toBe(45.2);
-    expect(result.item.baseCarbs).toBe(12.4);
-    expect(result.item.baseFat).toBe(18.1);
-    expect(result.item.ingredients).toEqual([]);
+    expect(result.item.mealTypes).toEqual([]);
+    expect(result.item.cookingStyles).toEqual([]);
+    expect(result.item.isDryForLunch).toBe(false);
+    expect(result.item.baseCalories).toBe(425);
+    expect(result.item.baseProtein).toBe(50);
+    expect(result.item.baseCarbs).toBe(42.5);
+    expect(result.item.baseFat).toBe(3.4);
+    expect(result.item.ingredients).toHaveLength(2);
+  });
+
+  it('rejects empty ingredients list (< 1 ingredient)', () => {
+    const res = validateCustomFoodInput(makeValidDraft({ ingredients: [] }));
+    expect(res.ok).toBe(false);
   });
 
   it('rejects empty or whitespace-only name and names exceeding 80 characters', () => {
@@ -61,42 +89,44 @@ describe('custom-food core module', () => {
     expect(maxOkRes.ok).toBe(true);
   });
 
-  it('rejects empty mealTypes list', () => {
-    const res = validateCustomFoodInput(makeValidDraft({ mealTypes: [] }));
-    expect(res.ok).toBe(false);
-  });
-
-  it('rejects calories outside 50..2000 or non-finite values, and accepts boundaries 50 and 2000', () => {
-    expect(validateCustomFoodInput(makeValidDraft({ baseCalories: 49 })).ok).toBe(false);
-    expect(validateCustomFoodInput(makeValidDraft({ baseCalories: 2001 })).ok).toBe(false);
-    expect(validateCustomFoodInput(makeValidDraft({ baseCalories: Number.NaN })).ok).toBe(false);
-    expect(validateCustomFoodInput(makeValidDraft({ baseCalories: Number.POSITIVE_INFINITY })).ok).toBe(false);
-
-    expect(validateCustomFoodInput(makeValidDraft({ baseCalories: 50 })).ok).toBe(true);
-    expect(validateCustomFoodInput(makeValidDraft({ baseCalories: 2000 })).ok).toBe(true);
-  });
-
-  it('rejects negative or non-finite macros and allows 0g macros', () => {
-    expect(validateCustomFoodInput(makeValidDraft({ baseProtein: -0.1 })).ok).toBe(false);
-    expect(validateCustomFoodInput(makeValidDraft({ baseCarbs: -1 })).ok).toBe(false);
-    expect(validateCustomFoodInput(makeValidDraft({ baseFat: Number.NaN })).ok).toBe(false);
-
-    const zeroMacros = validateCustomFoodInput(
-      makeValidDraft({ baseProtein: 0, baseCarbs: 0, baseFat: 0 }),
-    );
-    expect(zeroMacros.ok).toBe(true);
-  });
-
-  it('preserves 1-decimal precision for P/C/F (e.g. 39.5, 47.2, 4.9)', () => {
+  it('computes 100% baseCalories and macros from catalog ingredients when referencing ingredientCatalog', () => {
     const res = validateCustomFoodInput(
-      makeValidDraft({ baseProtein: 39.5, baseCarbs: 47.2, baseFat: 4.9 }),
-      () => 'dec_1',
+      {
+        name: 'Ức gà áp chảo catalog',
+        ingredients: [
+          {
+            ingredientId: 'ing_chicken_breast',
+            baseAmount: 200,
+          },
+        ],
+      },
+      {
+        ingredientCatalog: [
+          {
+            id: 'ing_chicken_breast',
+            name: 'Ức gà phi lê (sống)',
+            unit: 'g',
+            referenceAmount: 100,
+            caloriesPerRef: 115,
+            proteinPerRef: 23,
+            carbsPerRef: 0,
+            fatPerRef: 1.5,
+            unitCategory: 'protein_meat',
+            groceryCategory: 'meat_seafood',
+            pricePerUnitVnd: 110,
+            scalable: true,
+            origin: 'default',
+          },
+        ],
+        generateSuffix: () => 'cat_1',
+      },
     );
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    expect(res.item.baseProtein).toBe(39.5);
-    expect(res.item.baseCarbs).toBe(47.2);
-    expect(res.item.baseFat).toBe(4.9);
+    expect(res.item.baseCalories).toBe(230);
+    expect(res.item.baseProtein).toBe(46);
+    expect(res.item.baseCarbs).toBe(0);
+    expect(res.item.baseFat).toBe(3);
   });
 
   it('saves valid multi-platform recipe bookmark URLs normalized (Facebook Reel, TikTok, YouTube, web)', () => {
@@ -460,7 +490,7 @@ describe('Wave 4a: extended ingredient fields and validateFoodOverrideInput', ()
     expect(res.item.id).toBe(baseFood.id);
     expect(res.item.imageUrl).toBe(baseFood.imageUrl);
     expect(res.item.name).toBe('Mandu Kim Chi (Đậu hũ co giãn)');
-    expect(res.item.mealTypes).toEqual(['breakfast', 'dinner']);
+    expect(res.item.mealTypes).toEqual([]);
     const tofu = res.item.ingredients.find((i) => i.ingredientId === 'ing_silken_tofu');
     expect(tofu?.scalable).toBe(true);
     expect(tofu?.calories).toBe(66);

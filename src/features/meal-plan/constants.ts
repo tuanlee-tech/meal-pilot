@@ -1,4 +1,4 @@
-import type { CookingStyleFilter, MealSlotType, MealStructure } from '../../types/domain';
+import type { MealSlotType, MealStructure } from '../../types/domain';
 
 export type MealStructureTabId = '2' | '3' | '4';
 
@@ -11,13 +11,6 @@ export const MEAL_STRUCTURE_OPTIONS: ReadonlyArray<{
   { id: '2', value: 2, label: '2 bữa', slotsSummary: 'Trưa, Tối' },
   { id: '3', value: 3, label: '3 bữa', slotsSummary: 'Sáng, Trưa, Tối' },
   { id: '4', value: 4, label: '4 bữa', slotsSummary: 'Sáng, Trưa, Xế, Tối' },
-];
-
-export const COOKING_FILTERS: ReadonlyArray<{ id: CookingStyleFilter; label: string }> = [
-  { id: 'all', label: 'Tất cả' },
-  { id: 'quick_10m', label: 'Nhanh 10p' },
-  { id: 'vietnamese_trad', label: 'Món Việt' },
-  { id: 'convenience', label: 'Siêu thị' },
 ];
 
 export const SLOT_META: Record<

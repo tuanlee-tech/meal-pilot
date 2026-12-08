@@ -9,7 +9,7 @@ import {
 import { roundMacroToTenth } from '../../core/unit-converter';
 import defaultFoodDb from '../../data/food-database.json';
 import { useActiveAppStore } from '../../store/useAppStore';
-import type { CookingStyleFilter, FoodItem, MealSlotType } from '../../types/domain';
+import type { FoodItem, MealSlotType } from '../../types/domain';
 
 function normalizeSearchText(value: string): string {
   return value
@@ -24,11 +24,11 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
   const days = useActiveAppStore((s) => s.days, isActive);
   const activeDayIndex = useActiveAppStore((s) => s.activeDayIndex, isActive);
   const mealStructure = useActiveAppStore((s) => s.mealStructure, isActive);
-  const cookingStyle = useActiveAppStore((s) => s.cookingStyle, isActive);
   const excludedFoodIds = useActiveAppStore((s) => s.excludedFoodIds, isActive);
   const customFoods = useActiveAppStore((s) => s.customFoods, isActive);
   const defaultFoodOverrides = useActiveAppStore((s) => s.defaultFoodOverrides, isActive);
   const deletedDefaultFoodIds = useActiveAppStore((s) => s.deletedDefaultFoodIds, isActive);
+  const ingredientCatalog = useActiveAppStore((s) => s.ingredientCatalog, isActive);
   const pendingMealFocus = useActiveAppStore((s) => s.pendingMealFocus, isActive);
   const profile = useActiveAppStore((s) => s.profile, isActive);
   const metabolicAdjustment = useActiveAppStore((s) => s.metabolicAdjustment, isActive);
@@ -37,7 +37,6 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
   const setActiveDayIndex = useActiveAppStore((s) => s.setActiveDayIndex, isActive);
   const clearPendingMealFocus = useActiveAppStore((s) => s.clearPendingMealFocus, isActive);
   const setMealStructure = useActiveAppStore((s) => s.setMealStructure, isActive);
-  const setCookingStyle = useActiveAppStore((s) => s.setCookingStyle, isActive);
   const regenerateMealPlan = useActiveAppStore((s) => s.regenerateMealPlan, isActive);
   const rerollMeal = useActiveAppStore((s) => s.rerollMeal, isActive);
   const assignMealSlotFood = useActiveAppStore((s) => s.assignMealSlotFood, isActive);
@@ -51,8 +50,6 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
   const [swapTargetDayIndex, setSwapTargetDayIndex] = useState<number>(activeDayIndex);
   const [pickerTarget, setPickerTarget] = useState<{ dayIndex: number; mealIndex: number } | null>(null);
   const [pickerQuery, setPickerQuery] = useState('');
-  const [pickerSlotFilter, setPickerSlotFilter] = useState<MealSlotType | 'all'>('all');
-  const [pickerStyleFilter, setPickerStyleFilter] = useState<CookingStyleFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   const activeDay = days[activeDayIndex] ?? days[0];
@@ -69,25 +66,22 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
         customFoods,
         defaultFoodOverrides,
         deletedDefaultFoodIds,
+        ingredientCatalog,
       ),
-    [customFoods, defaultFoodOverrides, deletedDefaultFoodIds],
+    [customFoods, defaultFoodOverrides, deletedDefaultFoodIds, ingredientCatalog],
   );
 
   const pickerFoods = useMemo(
     () =>
       filterFoodPoolForPicker(foodPool, {
         query: pickerQuery,
-        slotFilter: pickerSlotFilter,
-        cookingStyle: pickerStyleFilter,
         excludedFoodIds,
       }),
-    [foodPool, pickerQuery, pickerSlotFilter, pickerStyleFilter, excludedFoodIds],
+    [foodPool, pickerQuery, excludedFoodIds],
   );
 
-  const openPickerForSlot = (dayIndex: number, mealIndex: number, slotType: MealSlotType) => {
+  const openPickerForSlot = (dayIndex: number, mealIndex: number, _slotType?: MealSlotType) => {
     setPickerQuery('');
-    setPickerSlotFilter(slotType);
-    setPickerStyleFilter('all');
     setPickerTarget({ dayIndex, mealIndex });
   };
 
@@ -150,7 +144,7 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
     dayTotals,
     targetCalories,
     mealStructure,
-    cookingStyle,
+    ingredientCatalog,
     excludedCount: excludedFoodIds.length,
     emptyPoolMissingMeal,
     swapSource,
@@ -162,15 +156,10 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
     setPickerTarget,
     pickerQuery,
     setPickerQuery,
-    pickerSlotFilter,
-    setPickerSlotFilter,
-    pickerStyleFilter,
-    setPickerStyleFilter,
     pickerFoods,
     openPickerForSlot,
     setActiveDayIndex,
     setMealStructure,
-    setCookingStyle,
     regenerateMealPlan,
     rerollMeal,
     assignMealSlotFood,

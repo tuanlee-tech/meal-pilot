@@ -22,6 +22,8 @@ import {
   restoreSingleDefaultFoodState,
   syncFoodDeletionToWeeklyPlan,
   syncFoodUpdateToWeeklyPlan,
+  syncIngredientPriceToWeeklyPlan,
+  syncIngredientUpdateToWeeklyPlan,
 } from '../core/food-catalog';
 import {
   computeNextGroceryPurchaseState,
@@ -29,6 +31,9 @@ import {
 } from '../core/grocery-tracker';
 import {
   buildDefaultIngredientCatalog,
+  normalizeNutritionToRef,
+  projectFoodWithCatalog,
+  syncCatalogIngredientChangeToFood,
   validateCatalogIngredientDraft,
   type CatalogIngredientDraft,
 } from '../core/ingredient-catalog';
@@ -262,14 +267,51 @@ function persistAndSet(
 const DEFAULT_FOODS = defaultFoodDb as FoodItem[];
 
 function getEffectiveFoodPool(
-  state: Pick<PersistedAppState, 'customFoods' | 'defaultFoodOverrides' | 'deletedDefaultFoodIds'>,
+  state: Pick<
+    PersistedAppState,
+    'customFoods' | 'defaultFoodOverrides' | 'deletedDefaultFoodIds' | 'ingredientCatalog'
+  >,
 ): FoodItem[] {
   return resolveEffectiveFoodPool(
     DEFAULT_FOODS,
     state.customFoods,
     state.defaultFoodOverrides,
     state.deletedDefaultFoodIds,
+    state.ingredientCatalog,
   );
+}
+
+function upsertMissingIngredientsToCatalog(
+  catalog: readonly CatalogIngredient[],
+  food: FoodItem,
+): CatalogIngredient[] {
+  const existingIds = new Set(catalog.map((i) => i.id));
+  const additions: CatalogIngredient[] = [];
+  for (const ing of food.ingredients) {
+    if (existingIds.has(ing.ingredientId)) continue;
+    existingIds.add(ing.ingredientId);
+    const normalized = normalizeNutritionToRef({
+      amount: ing.baseAmount,
+      unit: ing.unit,
+      calories: ing.calories,
+      proteinGrams: ing.proteinGrams,
+      carbsGrams: ing.carbsGrams,
+      fatGrams: ing.fatGrams,
+    });
+    additions.push({
+      id: ing.ingredientId,
+      name: ing.name,
+      unit: ing.unit,
+      ...normalized,
+      unitCategory: ing.unitCategory,
+      groceryCategory: ing.groceryCategory,
+      pricePerUnitVnd: ing.pricePerUnitVnd,
+      scalable: Boolean(ing.scalable),
+      ...(ing.imageUrl ? { imageUrl: ing.imageUrl } : {}),
+      origin: 'custom',
+    });
+  }
+  return additions.length > 0 ? [...additions, ...catalog] : [...catalog];
 }
 
 function resolveCalendarDate(nowIso?: string): string {
@@ -631,7 +673,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     );
   },
 
-  completeOnboarding: ({ profile: nextProfile, mealStructure, cookingStyle, nowIso }) => {
+  completeOnboarding: ({ profile: nextProfile, mealStructure, nowIso }) => {
     const state = get();
     const capturedAt = resolveCalendarDate(nowIso);
     const checkpoint: BaselineCheckpoint = {
@@ -651,7 +693,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const result = generateWeeklyPlan({
       targetCalories: plan.targetCalories,
       mealStructure,
-      cookingStyle,
+      cookingStyle: 'all',
       excludedFoodIds: state.excludedFoodIds,
       foodDatabase: pool,
     });
@@ -666,7 +708,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       metabolicAdjustment: defaultAdjustment,
       metrics: nextMetrics,
       mealStructure,
-      cookingStyle,
+      cookingStyle: 'all',
       activeDayIndex: 0,
       days: result.status === 'OK' ? result.days : state.days,
       emptyPoolMissingMeal: result.status === ERROR_CODES.EMPTY_FOOD_POOL ? result.missingMealType : null,
@@ -1016,13 +1058,17 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   addCustomFood: (draft) => {
-    const validated = validateCustomFoodInput(draft);
+    const state = get();
+    const validated = validateCustomFoodInput(draft, {
+      ingredientCatalog: state.ingredientCatalog,
+    });
     if (!validated.ok) {
       return validated;
     }
-    const state = get();
+    const nextCatalog = upsertMissingIngredientsToCatalog(state.ingredientCatalog, validated.item);
     persistAndSet(set, get, {
       customFoods: [validated.item, ...state.customFoods],
+      ingredientCatalog: nextCatalog,
     });
     get().showToast(`Đã thêm "${validated.item.name}" vào Kho món!`);
     return { ok: true, item: validated.item };
@@ -1034,7 +1080,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (!existing) {
       return { ok: false, error: 'Không tìm thấy món ăn cần cập nhật' };
     }
-    const validated = validateCustomFoodInput(draft);
+    const validated = validateCustomFoodInput(draft, {
+      ingredientCatalog: state.ingredientCatalog,
+    });
     if (!validated.ok) {
       return validated;
     }
@@ -1048,19 +1096,19 @@ export const useAppStore = create<AppStore>((set, get) => ({
           : existing.imageUrl
             ? { imageUrl: existing.imageUrl }
             : {}),
-      ingredients: draft.ingredients !== undefined ? validated.item.ingredients : existing.ingredients,
     };
     if (draft.imageUrl === null || draft.imageUrl === '') {
       cleanupFoodImagesForStore(get, [foodId], [existing.imageUrl]);
     }
     const nextCustomFoods = state.customFoods.map((item) => (item.id === foodId ? updatedItem : item));
+    const nextCatalog = upsertMissingIngredientsToCatalog(state.ingredientCatalog, updatedItem);
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
-    const nextPool = resolveEffectiveFoodPool(
-      DEFAULT_FOODS,
-      nextCustomFoods,
-      state.defaultFoodOverrides,
-      state.deletedDefaultFoodIds,
-    );
+    const nextPool = getEffectiveFoodPool({
+      customFoods: nextCustomFoods,
+      defaultFoodOverrides: state.defaultFoodOverrides,
+      deletedDefaultFoodIds: state.deletedDefaultFoodIds,
+      ingredientCatalog: nextCatalog,
+    });
     const nextDays = syncFoodUpdateToWeeklyPlan(state.days, updatedItem, {
       targetCalories: plan.targetCalories,
       mealStructure: state.mealStructure,
@@ -1068,6 +1116,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     });
     persistAndSet(set, get, {
       customFoods: nextCustomFoods,
+      ingredientCatalog: nextCatalog,
       days: nextDays,
     });
     get().showToast(`Đã cập nhật "${updatedItem.name}" và đồng bộ thực đơn tuần!`);
@@ -1110,7 +1159,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
       return { ok: false, error: 'Không tìm thấy món mặc định cần cập nhật' };
     }
     const existing = state.defaultFoodOverrides[foodId] ?? baseFood;
-    const validated = validateFoodOverrideInput(existing, draft);
+    const validated = validateFoodOverrideInput(existing, draft, {
+      ingredientCatalog: state.ingredientCatalog,
+    });
     if (!validated.ok) {
       return validated;
     }
@@ -1354,11 +1405,37 @@ export const useAppStore = create<AppStore>((set, get) => ({
   setCustomIngredientPrice: (ingredientId, priceVnd) => {
     const state = get();
     const safePrice = Math.max(0, priceVnd);
+    const nextCatalog = state.ingredientCatalog.map((item) =>
+      item.id === ingredientId ? { ...item, pricePerUnitVnd: safePrice } : item,
+    );
+    const nextCustomFoods = state.customFoods.map((food) =>
+      food.ingredients.some((i) => i.ingredientId === ingredientId)
+        ? {
+            ...food,
+            ingredients: food.ingredients.map((i) =>
+              i.ingredientId === ingredientId ? { ...i, pricePerUnitVnd: safePrice } : i,
+            ),
+          }
+        : food,
+    );
+    const nextOverrides: Record<string, FoodItem> = {};
+    for (const [fId, fItem] of Object.entries(state.defaultFoodOverrides)) {
+      nextOverrides[fId] = fItem.ingredients.some((i) => i.ingredientId === ingredientId)
+        ? {
+            ...fItem,
+            ingredients: fItem.ingredients.map((i) =>
+              i.ingredientId === ingredientId ? { ...i, pricePerUnitVnd: safePrice } : i,
+            ),
+          }
+        : fItem;
+    }
+    const nextDays = syncIngredientPriceToWeeklyPlan(state.days, ingredientId, safePrice);
     persistAndSet(set, get, {
       customPrices: { ...state.customPrices, [ingredientId]: safePrice },
-      ingredientCatalog: state.ingredientCatalog.map((item) =>
-        item.id === ingredientId ? { ...item, pricePerUnitVnd: safePrice } : item,
-      ),
+      ingredientCatalog: nextCatalog,
+      customFoods: nextCustomFoods,
+      defaultFoodOverrides: nextOverrides,
+      days: nextDays,
     });
     get().showToast('Đã cập nhật đơn giá mới!');
   },
@@ -1458,18 +1535,48 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (!validated.ok) {
       return validated;
     }
+    const nextIng = validated.ingredient;
     const nextCustomPrices = {
       ...state.customPrices,
-      [ingredientId]: validated.ingredient.pricePerUnitVnd,
+      [ingredientId]: nextIng.pricePerUnitVnd,
     };
-    persistAndSet(set, get, {
-      ingredientCatalog: state.ingredientCatalog.map((i) =>
-        i.id === ingredientId ? validated.ingredient : i,
-      ),
-      customPrices: nextCustomPrices,
+    const nextCatalog = state.ingredientCatalog.map((i) =>
+      i.id === ingredientId ? nextIng : i,
+    );
+    const nextCustomFoods = state.customFoods.map(
+      (f) => syncCatalogIngredientChangeToFood(f, nextIng, existing).food,
+    );
+    const nextOverrides: Record<string, FoodItem> = {};
+    for (const [fId, fItem] of Object.entries(state.defaultFoodOverrides)) {
+      nextOverrides[fId] = syncCatalogIngredientChangeToFood(fItem, nextIng, existing).food;
+    }
+    const nextPool = getEffectiveFoodPool({
+      customFoods: nextCustomFoods,
+      defaultFoodOverrides: nextOverrides,
+      deletedDefaultFoodIds: state.deletedDefaultFoodIds,
+      ingredientCatalog: nextCatalog,
     });
-    get().showToast(`Đã cập nhật "${validated.ingredient.name}"!`);
-    return { ok: true, item: validated.ingredient };
+    const affectedFoods = nextPool.filter((f) =>
+      f.ingredients.some((i) => i.ingredientId === ingredientId),
+    );
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
+    const nextDays = syncIngredientUpdateToWeeklyPlan({
+      days: state.days,
+      ingredientId,
+      updatedFoods: affectedFoods,
+      targetCalories: plan.targetCalories,
+      mealStructure: state.mealStructure,
+      foodDatabase: nextPool,
+    });
+    persistAndSet(set, get, {
+      ingredientCatalog: nextCatalog,
+      customPrices: nextCustomPrices,
+      customFoods: nextCustomFoods,
+      defaultFoodOverrides: nextOverrides,
+      days: nextDays,
+    });
+    get().showToast(`Đã cập nhật "${nextIng.name}"!`);
+    return { ok: true, item: nextIng };
   },
 
   deleteCatalogIngredient: (ingredientId) => {
@@ -1506,14 +1613,44 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (!defaultItem) {
       return;
     }
-    const prevUrl = state.ingredientCatalog.find((i) => i.id === ingredientId)?.imageUrl;
+    const existing = state.ingredientCatalog.find((i) => i.id === ingredientId);
+    const prevUrl = existing?.imageUrl;
     const nextPrices = { ...state.customPrices };
     delete nextPrices[ingredientId];
+    const nextCatalog = state.ingredientCatalog.map((i) =>
+      i.id === ingredientId ? defaultItem : i,
+    );
+    const nextCustomFoods = state.customFoods.map(
+      (f) => syncCatalogIngredientChangeToFood(f, defaultItem, existing).food,
+    );
+    const nextOverrides: Record<string, FoodItem> = {};
+    for (const [fId, fItem] of Object.entries(state.defaultFoodOverrides)) {
+      nextOverrides[fId] = syncCatalogIngredientChangeToFood(fItem, defaultItem, existing).food;
+    }
+    const nextPool = getEffectiveFoodPool({
+      customFoods: nextCustomFoods,
+      defaultFoodOverrides: nextOverrides,
+      deletedDefaultFoodIds: state.deletedDefaultFoodIds,
+      ingredientCatalog: nextCatalog,
+    });
+    const affectedFoods = nextPool.filter((f) =>
+      f.ingredients.some((i) => i.ingredientId === ingredientId),
+    );
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
+    const nextDays = syncIngredientUpdateToWeeklyPlan({
+      days: state.days,
+      ingredientId,
+      updatedFoods: affectedFoods,
+      targetCalories: plan.targetCalories,
+      mealStructure: state.mealStructure,
+      foodDatabase: nextPool,
+    });
     persistAndSet(set, get, {
-      ingredientCatalog: state.ingredientCatalog.map((i) =>
-        i.id === ingredientId ? defaultItem : i,
-      ),
+      ingredientCatalog: nextCatalog,
       customPrices: nextPrices,
+      customFoods: nextCustomFoods,
+      defaultFoodOverrides: nextOverrides,
+      days: nextDays,
     });
     if (prevUrl) {
       void loadMealMedia().then((m) =>

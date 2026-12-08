@@ -178,23 +178,6 @@ describe('food-catalog pure core module', () => {
       // Origin filter
       expect(filterCatalogEntries(entries, { origin: 'custom' })).toHaveLength(1);
       expect(filterCatalogEntries(entries, { origin: 'default' })).toHaveLength(23);
-
-      // Combined filters: origin + slot + cookingStyle
-      const filteredCombo = filterCatalogEntries(entries, {
-        origin: 'default',
-        slot: 'breakfast',
-        cookingStyle: 'quick_10m',
-      });
-      expect(filteredCombo.length).toBeGreaterThan(0);
-      expect(
-        filteredCombo.every(
-          (e) =>
-            e.origin === 'default' &&
-            !e.isDeleted &&
-            e.item.mealTypes.includes('breakfast') &&
-            e.item.cookingStyles.includes('quick_10m'),
-        ),
-      ).toBe(true);
     });
   });
 
@@ -329,7 +312,7 @@ describe('food-catalog pure core module', () => {
       const syncedDay0Meal0 = syncedDays[0].meals[0];
       expect(syncedDay0Meal0.name).toBe('Viên Ức Gà Khoai Tây (Khẩu phần khóa cứng)');
       expect(syncedDay0Meal0.prepNote).toBe('Công thức mới đã chỉnh');
-      expect(syncedDay0Meal0.isDryForLunch).toBe(true);
+      expect(syncedDay0Meal0.isDryForLunch).toBe(false);
       expect(syncedDay0Meal0.calories).toBe(400);
       expect(syncedDay0Meal0.ingredients[0].scaledAmount).toBe(
         targetFood.ingredients[0].baseAmount,

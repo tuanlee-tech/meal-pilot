@@ -6,26 +6,24 @@ import {
 import {
   buildCatalogEntries,
   filterCatalogEntries,
-  inferIngredientScalable,
+  resolveEffectiveFoodPool,
   type CatalogOriginFilter,
-  type CatalogSlotFilter,
 } from '../../core/food-catalog';
 import {
-  formatFriendlyUnit,
-  formatIngredientAmount,
-  formatMacroGrams,
-} from '../../core/unit-converter';
+  formatIngredientRefLabel,
+  getIngredientMarketUnitLabel,
+  type CatalogIngredientDraft,
+} from '../../core/ingredient-catalog';
+import { formatMacroGrams } from '../../core/unit-converter';
 import defaultFoodDb from '../../data/food-database.json';
 import { useAppStore } from '../../store/useAppStore';
 import type {
   CatalogFoodEntry,
-  CookingStyle,
-  CookingStyleFilter,
+  CatalogIngredient,
   FoodItem,
   GroceryCategory,
   IngredientUnit,
   IngredientUnitCategory,
-  MealSlotType,
 } from '../../types/domain';
 
 const DEFAULT_FOODS = defaultFoodDb as FoodItem[];
@@ -44,41 +42,16 @@ export interface FoodCatalogStoreActions {
   restoreAllDefaultFoods: () => void;
   setFoodCustomImage: (foodId: string, blob: Blob, options?: { silent?: boolean }) => Promise<void>;
   resetFoodImage: (foodId: string, options?: { silent?: boolean }) => Promise<void>;
+  addCatalogIngredient: (
+    draft: CatalogIngredientDraft,
+    options?: { buyThisWeek?: boolean; buyAmount?: number; buyBatch?: 1 | 2 },
+  ) => { ok: true; item: CatalogIngredient } | { ok: false; error: string };
+  setIngredientImage: (
+    ingredientId: string,
+    blob: Blob,
+    options?: { silent?: boolean },
+  ) => Promise<void>;
 }
-
-export const CATALOG_SLOT_FILTER_OPTIONS: ReadonlyArray<{
-  id: CatalogSlotFilter;
-  label: string;
-}> = [
-  { id: 'all', label: 'Mọi bữa' },
-  { id: 'breakfast', label: 'Sáng' },
-  { id: 'lunch', label: 'Trưa' },
-  { id: 'snack', label: 'Xế' },
-  { id: 'dinner', label: 'Tối' },
-];
-
-export const CATALOG_STYLE_FILTER_OPTIONS: ReadonlyArray<{
-  id: CookingStyleFilter;
-  label: string;
-}> = [
-  { id: 'all', label: 'Mọi phong cách' },
-  { id: 'quick_10m', label: 'Nhanh 10p' },
-  { id: 'vietnamese_trad', label: 'Món Việt' },
-  { id: 'convenience', label: 'Siêu thị' },
-];
-
-export const MEAL_SLOT_OPTIONS: ReadonlyArray<{ id: MealSlotType; label: string }> = [
-  { id: 'breakfast', label: 'Bữa sáng' },
-  { id: 'lunch', label: 'Bữa trưa' },
-  { id: 'snack', label: 'Bữa phụ' },
-  { id: 'dinner', label: 'Bữa tối' },
-];
-
-export const COOKING_STYLE_OPTIONS: ReadonlyArray<{ id: CookingStyle; label: string }> = [
-  { id: 'quick_10m', label: 'Nhanh 10p' },
-  { id: 'vietnamese_trad', label: 'Món Việt' },
-  { id: 'convenience', label: 'Siêu thị' },
-];
 
 export const INGREDIENT_UNIT_OPTIONS: ReadonlyArray<{ id: IngredientUnit; label: string }> = [
   { id: 'g', label: 'Gram (g)' },
@@ -103,71 +76,19 @@ export const GROCERY_CATEGORY_OPTIONS: ReadonlyArray<{ id: GroceryCategory; labe
   { id: 'sauces_spices', label: 'Dầu & Gia vị' },
 ];
 
-const MEAL_SLOT_LABEL_MAP: Record<MealSlotType, string> = {
-  breakfast: 'Sáng',
-  lunch: 'Trưa',
-  snack: 'Xế',
-  dinner: 'Tối',
-};
-
-export function getIngredientMarketUnitMeta(unit: IngredientUnit) {
-  if (unit === 'g') {
-    return {
-      multiplier: 1000,
-      inputLabel: 'Đơn giá mỗi 1 kg (VNĐ)',
-      unitSuffix: 'kg',
-    };
-  }
-  if (unit === 'ml') {
-    return {
-      multiplier: 1000,
-      inputLabel: 'Đơn giá mỗi 1 lít (VNĐ)',
-      unitSuffix: 'lít',
-    };
-  }
-  return {
-    multiplier: 1,
-    inputLabel: 'Đơn giá mỗi 1 quả (VNĐ)',
-    unitSuffix: 'quả',
-  };
-}
-
-export function formatCustomFoodSubtitle(
-  item: FoodItem,
-  entryMeta?: Pick<CatalogFoodEntry, 'origin' | 'isOverridden' | 'isDeleted'>,
-): string {
-  const macroSummary = `P ${formatMacroGrams(item.baseProtein)}g / C ${formatMacroGrams(item.baseCarbs)}g / F ${formatMacroGrams(item.baseFat)}g`;
-  const slots = item.mealTypes.map((slot) => MEAL_SLOT_LABEL_MAP[slot]).join(', ');
-  if (!entryMeta) {
-    return `${macroSummary} | ${slots}`;
-  }
-  const badge =
-    entryMeta.origin === 'custom'
-      ? 'Món của tôi'
-      : entryMeta.isDeleted
-        ? 'Mặc định (Đã xóa)'
-        : entryMeta.isOverridden
-          ? 'Mặc định (Đã sửa)'
-          : 'Mặc định';
-  return `${badge} | ${macroSummary} | ${slots}`;
-}
-
-export function formatCustomIngredientSubtitle(ing: CustomIngredientDraft): string {
-  const friendly =
-    (ing.unit === 'ml' || ing.unit === 'piece') &&
-    (ing.unitCategory === 'other' || ing.unitCategory === 'veggie')
-      ? formatIngredientAmount(ing.baseAmount, ing.unit)
-      : formatFriendlyUnit(ing.baseAmount, ing.unitCategory);
-  const meta = getIngredientMarketUnitMeta(ing.unit);
-  const marketPrice = Math.round(ing.pricePerUnitVnd * meta.multiplier).toLocaleString('vi-VN');
-  const scalingLabel = inferIngredientScalable(ing) ? 'Co giãn' : 'Cố định';
-  return `${formatIngredientAmount(ing.baseAmount, ing.unit)} (${friendly}) | ${marketPrice}đ/${meta.unitSuffix} | ${scalingLabel}`;
+export function formatCatalogIngredientMeta(ing: CatalogIngredient): string {
+  const refLabel = formatIngredientRefLabel(ing.unit);
+  const marketUnit = getIngredientMarketUnitLabel(ing.unit, ing.unitCategory);
+  const multiplier = ing.unit === 'piece' ? 1 : 1000;
+  const marketPrice = Math.round(ing.pricePerUnitVnd * multiplier).toLocaleString('vi-VN');
+  return `${ing.caloriesPerRef} kcal/${refLabel} | Đ ${formatMacroGrams(ing.proteinPerRef)}g / TB ${formatMacroGrams(ing.carbsPerRef)}g / B ${formatMacroGrams(ing.fatPerRef)}g | ${marketPrice}đ/${marketUnit}`;
 }
 
 export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions>) {
   const customFoods = useAppStore((s) => s.customFoods);
   const defaultFoodOverrides = useAppStore((s) => s.defaultFoodOverrides);
   const deletedDefaultFoodIds = useAppStore((s) => s.deletedDefaultFoodIds);
+  const ingredientCatalog = useAppStore((s) => s.ingredientCatalog);
   const addCustomFoodStore = useAppStore((s) => s.addCustomFood);
   const updateCustomFoodStore = useAppStore((s) => s.updateCustomFood);
   const deleteCustomFoodStore = useAppStore((s) => s.deleteCustomFood);
@@ -177,11 +98,11 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
   const restoreAllDefaultFoodsStore = useAppStore((s) => s.restoreAllDefaultFoods);
   const setFoodCustomImageStore = useAppStore((s) => s.setFoodCustomImage);
   const resetFoodImageStore = useAppStore((s) => s.resetFoodImage);
+  const addCatalogIngredientStore = useAppStore((s) => s.addCatalogIngredient);
+  const setIngredientImageStore = useAppStore((s) => s.setIngredientImage);
 
   const [query, setQuery] = useState('');
   const [originFilter, setOriginFilter] = useState<CatalogOriginFilter>('all');
-  const [slotFilter, setSlotFilter] = useState<CatalogSlotFilter>('all');
-  const [styleFilter, setStyleFilter] = useState<CookingStyleFilter>('all');
   const [showDeleted, setShowDeleted] = useState(false);
 
   const allCatalogEntries = useMemo(
@@ -191,8 +112,9 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
         customFoods,
         defaultFoodOverrides,
         deletedDefaultFoodIds,
+        ingredientCatalog,
       ),
-    [customFoods, defaultFoodOverrides, deletedDefaultFoodIds],
+    [customFoods, defaultFoodOverrides, deletedDefaultFoodIds, ingredientCatalog],
   );
 
   const filteredEntries = useMemo(
@@ -200,11 +122,9 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
       filterCatalogEntries(allCatalogEntries, {
         query,
         origin: originFilter,
-        slot: slotFilter,
-        cookingStyle: styleFilter,
         includeDeleted: showDeleted,
       }),
-    [allCatalogEntries, query, originFilter, slotFilter, styleFilter, showDeleted],
+    [allCatalogEntries, query, originFilter, showDeleted],
   );
 
   const counts = useMemo(() => {
@@ -351,10 +271,35 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
     [deleteCustomFood, deleteDefaultFood],
   );
 
+  const addCatalogIngredient = useCallback(
+    (
+      draft: CatalogIngredientDraft,
+      options?: { buyThisWeek?: boolean; buyAmount?: number; buyBatch?: 1 | 2 },
+    ) => {
+      if (actionsOverride?.addCatalogIngredient) {
+        return actionsOverride.addCatalogIngredient(draft, options);
+      }
+      return addCatalogIngredientStore(draft, options);
+    },
+    [actionsOverride, addCatalogIngredientStore],
+  );
+
+  const setIngredientImage = useCallback(
+    async (ingredientId: string, blob: Blob, options?: { silent?: boolean }): Promise<void> => {
+      if (actionsOverride?.setIngredientImage) {
+        await actionsOverride.setIngredientImage(ingredientId, blob, options);
+        return;
+      }
+      await setIngredientImageStore(ingredientId, blob, options);
+    },
+    [actionsOverride, setIngredientImageStore],
+  );
+
   return {
     customFoods,
     defaultFoodOverrides,
     deletedDefaultFoodIds,
+    ingredientCatalog,
     allCatalogEntries,
     filteredEntries,
     counts,
@@ -362,10 +307,6 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
     setQuery,
     originFilter,
     setOriginFilter,
-    slotFilter,
-    setSlotFilter,
-    styleFilter,
-    setStyleFilter,
     showDeleted,
     setShowDeleted,
     addCustomFood,
@@ -377,6 +318,8 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
     restoreAllDefaultFoods,
     setFoodCustomImage,
     resetFoodImage,
+    addCatalogIngredient,
+    setIngredientImage,
     saveFoodEdit,
     deleteFoodEntry,
   };

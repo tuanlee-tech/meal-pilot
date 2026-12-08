@@ -139,14 +139,15 @@ export interface FoodIngredient {
   carbsGrams?: number;
   fatGrams?: number;
   scalable?: boolean;
+  imageUrl?: string;
 }
 
 export interface FoodItem {
   id: string;
   name: string;
-  mealTypes: MealSlotType[];
-  cookingStyles: CookingStyle[];
-  isDryForLunch: boolean;
+  mealTypes?: MealSlotType[];
+  cookingStyles?: CookingStyle[];
+  isDryForLunch?: boolean;
   baseCalories: number;
   baseProtein: number;
   baseCarbs: number;
@@ -166,7 +167,7 @@ export interface PlannedMeal {
   slotType: MealSlotType;
   foodId: string;
   name: string;
-  isDryForLunch: boolean;
+  isDryForLunch?: boolean;
   calories: number;
   proteinGrams: number;
   carbsGrams: number;
@@ -189,7 +190,7 @@ export interface DayMealPlan {
 export interface GenerateWeeklyPlanOptions {
   targetCalories: number;
   mealStructure?: MealStructure;
-  cookingStyle: CookingStyleFilter;
+  cookingStyle?: CookingStyleFilter;
   excludedFoodIds: string[];
   foodDatabase?: FoodItem[];
   seed?: number;

@@ -169,18 +169,16 @@ const FoodIngredientSchema = z.object({
   carbsGrams: z.number().optional(),
   fatGrams: z.number().optional(),
   scalable: z.boolean().optional(),
+  imageUrl: z.string().optional(),
 });
 
 const CustomFoodItemSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1).max(CUSTOM_FOOD_CONSTANTS.MAX_NAME_LENGTH),
-  mealTypes: z.array(z.enum(['breakfast', 'lunch', 'snack', 'dinner'])).min(1),
-  cookingStyles: z.array(z.enum(['quick_10m', 'vietnamese_trad', 'convenience'])),
-  isDryForLunch: z.boolean(),
-  baseCalories: z
-    .number()
-    .min(CUSTOM_FOOD_CONSTANTS.MIN_CALORIES)
-    .max(CUSTOM_FOOD_CONSTANTS.MAX_CALORIES),
+  mealTypes: z.array(z.enum(['breakfast', 'lunch', 'snack', 'dinner'])).optional().default([]),
+  cookingStyles: z.array(z.enum(['quick_10m', 'vietnamese_trad', 'convenience'])).optional().default([]),
+  isDryForLunch: z.boolean().optional().default(false),
+  baseCalories: z.number().nonnegative(),
   baseProtein: z.number().min(CUSTOM_FOOD_CONSTANTS.MIN_MACRO_GRAMS),
   baseCarbs: z.number().min(CUSTOM_FOOD_CONSTANTS.MIN_MACRO_GRAMS),
   baseFat: z.number().min(CUSTOM_FOOD_CONSTANTS.MIN_MACRO_GRAMS),
@@ -210,6 +208,7 @@ const ScaledIngredientSchema = z.object({
   carbsGrams: z.number().optional(),
   fatGrams: z.number().optional(),
   scalable: z.boolean().optional(),
+  imageUrl: z.string().optional(),
   scaledAmount: z.number(),
   friendlyDisplay: z.string(),
 });
@@ -218,7 +217,7 @@ const PlannedMealSchema = z.object({
   slotType: z.enum(['breakfast', 'lunch', 'snack', 'dinner']),
   foodId: z.string(),
   name: z.string(),
-  isDryForLunch: z.boolean(),
+  isDryForLunch: z.boolean().optional().default(false),
   calories: z.number(),
   proteinGrams: z.number(),
   carbsGrams: z.number(),
@@ -294,7 +293,7 @@ export const AppStateSchema = z.object({
       note: z.string(),
     }),
   ),
-  cookingStyle: z.enum(['all', 'quick_10m', 'vietnamese_trad', 'convenience']),
+  cookingStyle: z.enum(['all', 'quick_10m', 'vietnamese_trad', 'convenience']).optional().default('all'),
   excludedFoodIds: z.array(z.string()),
   customFoods: z.array(CustomFoodItemSchema).optional().default([]),
   defaultFoodOverrides: z
@@ -556,11 +555,13 @@ export function hydratePersistedAppState(rawInput: unknown): PersistedAppState |
 
   return {
     ...result.data,
+    cookingStyle: 'all',
     onboardingCompleted,
     baselineCheckpoint,
     profile,
     metabolicAdjustment,
-    defaultFoodOverrides: hydratedOverrides,
+    customFoods: migratedIngredients.customFoods,
+    defaultFoodOverrides: migratedIngredients.defaultFoodOverrides,
     ingredientCatalog: migratedIngredients.ingredientCatalog,
     extraGroceryItems: migratedIngredients.extraGroceryItems,
     manualGroceryItems: [],

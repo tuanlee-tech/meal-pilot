@@ -28,7 +28,6 @@ describe('useAppStore completeOnboarding', () => {
     useAppStore.getState().completeOnboarding({
       profile: inputProfile,
       mealStructure: 3,
-      cookingStyle: 'quick_10m',
       nowIso: '2026-12-07T08:00:00.000Z',
     });
 
@@ -43,7 +42,7 @@ describe('useAppStore completeOnboarding', () => {
     });
     expect(state.metrics).toEqual([]);
     expect(state.mealStructure).toBe(3);
-    expect(state.cookingStyle).toBe('quick_10m');
+    expect(state.cookingStyle).toBe('all');
     expect(state.activeDayIndex).toBe(0);
     expect(state.days).toHaveLength(7);
     expect(state.days[0].meals).toHaveLength(3);

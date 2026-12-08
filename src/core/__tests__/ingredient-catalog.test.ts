@@ -204,4 +204,39 @@ describe('ingredient-catalog (TDD — Kho nguyên liệu dùng chung)', () => {
     expect(seafood.every((i) => i.groceryCategory === 'meat_seafood')).toBe(true);
     expect(seafood.length).toBeGreaterThan(0);
   });
+
+  it('migrateLegacyIngredientData tự sinh nguyên liệu tổng hợp cho Món của tôi cũ chưa có nguyên liệu chi tiết', () => {
+    const migrated = migrateLegacyIngredientData({
+      defaultFoods: DEFAULT_FOODS,
+      customFoods: [
+        {
+          id: 'custom_legacy_no_ing',
+          name: 'Cơm tấm sườn bì cũ',
+          mealTypes: ['lunch'],
+          cookingStyles: ['vietnamese_trad'],
+          isDryForLunch: true,
+          baseCalories: 620,
+          baseProtein: 34.5,
+          baseCarbs: 72,
+          baseFat: 20.5,
+          prepNote: '',
+          ingredients: [],
+        },
+      ],
+    });
+
+    expect(migrated.customFoods).toHaveLength(1);
+    const migratedDish = migrated.customFoods[0];
+    expect(migratedDish.ingredients).toHaveLength(1);
+    expect(migratedDish.ingredients[0].ingredientId).toBe('ing_legacy_custom_legacy_no_ing');
+    expect(migratedDish.baseCalories).toBe(620);
+    expect(migratedDish.baseProtein).toBe(34.5);
+
+    const syntheticIng = migrated.ingredientCatalog.find(
+      (i) => i.id === 'ing_legacy_custom_legacy_no_ing',
+    );
+    expect(syntheticIng).toBeDefined();
+    expect(syntheticIng?.caloriesPerRef).toBe(620);
+    expect(syntheticIng?.proteinPerRef).toBe(34.5);
+  });
 });
