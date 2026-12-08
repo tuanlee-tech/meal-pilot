@@ -220,6 +220,19 @@ export interface CatalogFoodEntry {
 export interface PendingMealFocus {
   dayIndex: number;
   slotType: MealSlotType;
+  mealIndex?: number;
+  foodId?: string;
+}
+
+export interface MealSlotGroup {
+  slotType: MealSlotType;
+  meals: Array<{ meal: PlannedMeal; mealIndex: number }>;
+  isEmpty: boolean;
+  totalCalories: number;
+  totalProtein: number;
+  totalCarbs: number;
+  totalFat: number;
+  slotBudget: number;
 }
 
 export type GroceryMode = 'weekly_1' | 'split_2' | 'custom_days';

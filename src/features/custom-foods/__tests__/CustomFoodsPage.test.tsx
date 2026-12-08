@@ -110,6 +110,12 @@ describe('Kho món (CustomFoodsPage & useCustomFoods — Wave 4a)', () => {
     // Bấm vào món mặc định "Viên Ức Gà Khoai Tây" để sửa và tắt scalable của Ức gà
     fireEvent.click(screen.getByText('Viên Ức Gà Khoai Tây'));
 
+    // Xác nhận hàng nguyên liệu nằm trong .fm-food-selected-ing-row (ngoài .list .item-after) với tên hiển thị rõ ràng
+    const ingRows = container.querySelectorAll('.fm-food-selected-ing-row');
+    expect(ingRows.length).toBeGreaterThan(0);
+    expect(ingRows[0].closest('.item-after')).toBeNull();
+    expect(ingRows[0].textContent).toContain('Ức gà phi lê');
+
     const chickenToggleEl = container.querySelector(
       '[data-ing-scalable-id="ing_chicken_breast"]',
     ) as HTMLElement;

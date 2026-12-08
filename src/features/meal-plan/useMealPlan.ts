@@ -3,7 +3,7 @@ import { calculateNutritionPlan } from '../../core/calculator';
 import { resolveEffectiveFoodPool } from '../../core/food-catalog';
 import {
   filterFoodPoolForPicker,
-  getSlotCalorieBudget,
+  groupDayMealsBySlot,
   isEmptyMeal,
 } from '../../core/meal-matcher';
 import { roundMacroToTenth } from '../../core/unit-converter';
@@ -40,15 +40,22 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
   const regenerateMealPlan = useActiveAppStore((s) => s.regenerateMealPlan, isActive);
   const rerollMeal = useActiveAppStore((s) => s.rerollMeal, isActive);
   const assignMealSlotFood = useActiveAppStore((s) => s.assignMealSlotFood, isActive);
+  const addMealSlotFood = useActiveAppStore((s) => s.addMealSlotFood, isActive);
+  const removeMealSlotDish = useActiveAppStore((s) => s.removeMealSlotDish, isActive);
   const clearMealSlot = useActiveAppStore((s) => s.clearMealSlot, isActive);
+  const clearMealSlotByType = useActiveAppStore((s) => s.clearMealSlotByType, isActive);
   const swapMeals = useActiveAppStore((s) => s.swapMeals, isActive);
   const swapMealsInDay = useActiveAppStore((s) => s.swapMealsInDay, isActive);
   const toggleMealEaten = useActiveAppStore((s) => s.toggleMealEaten, isActive);
   const restoreDefaultFoodPool = useActiveAppStore((s) => s.restoreDefaultFoodPool, isActive);
 
-  const [swapSource, setSwapSource] = useState<{ dayIndex: number; mealIndex: number } | null>(null);
+  const [swapSource, setSwapSource] = useState<{ dayIndex: number; slotType: MealSlotType } | null>(null);
   const [swapTargetDayIndex, setSwapTargetDayIndex] = useState<number>(activeDayIndex);
-  const [pickerTarget, setPickerTarget] = useState<{ dayIndex: number; mealIndex: number } | null>(null);
+  const [pickerTarget, setPickerTarget] = useState<
+    | { mode: 'add'; dayIndex: number; slotType: MealSlotType }
+    | { mode: 'replace'; dayIndex: number; mealIndex: number; slotType: MealSlotType }
+    | null
+  >(null);
   const [pickerQuery, setPickerQuery] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -80,47 +87,51 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
     [foodPool, pickerQuery, excludedFoodIds],
   );
 
-  const openPickerForSlot = (dayIndex: number, mealIndex: number, _slotType?: MealSlotType) => {
+  const openAddPickerForSlot = (dayIndex: number, slotType: MealSlotType) => {
     setPickerQuery('');
-    setPickerTarget({ dayIndex, mealIndex });
+    setPickerTarget({ mode: 'add', dayIndex, slotType });
   };
 
-  const openSwapForSlot = (dayIndex: number, mealIndex: number) => {
+  const openReplacePickerForMeal = (dayIndex: number, mealIndex: number, slotType: MealSlotType) => {
+    setPickerQuery('');
+    setPickerTarget({ mode: 'replace', dayIndex, mealIndex, slotType });
+  };
+
+  const openSwapForSlot = (dayIndex: number, slotType: MealSlotType) => {
     setSwapTargetDayIndex(dayIndex);
-    setSwapSource({ dayIndex, mealIndex });
+    setSwapSource({ dayIndex, slotType });
   };
 
-  const filteredMeals = useMemo(() => {
-    const meals = activeDay?.meals ?? [];
+  const slotGroups = useMemo(() => {
+    if (!activeDay) return [];
+    return groupDayMealsBySlot(activeDay, { mealStructure, targetCalories });
+  }, [activeDay, mealStructure, targetCalories]);
+
+  const filteredSlotGroups = useMemo(() => {
     const q = normalizeSearchText(searchQuery.trim());
-    return meals
-      .map((meal, originalIndex) => ({ meal, originalIndex }))
-      .filter(({ meal }) => {
-        if (!q) return true;
-        if (normalizeSearchText(meal.name).includes(q)) return true;
-        return meal.ingredients.some((ing) => normalizeSearchText(ing.name).includes(q));
-      });
-  }, [activeDay, searchQuery]);
+    if (!q) return slotGroups;
+    return slotGroups
+      .map((group) => {
+        if (group.isEmpty) return null;
+        const matchingMeals = group.meals.filter(({ meal }) => {
+          if (normalizeSearchText(meal.name).includes(q)) return true;
+          return meal.ingredients.some((ing) => normalizeSearchText(ing.name).includes(q));
+        });
+        if (matchingMeals.length === 0) return null;
+        return { ...group, meals: matchingMeals };
+      })
+      .filter((g): g is NonNullable<typeof g> => g !== null);
+  }, [slotGroups, searchQuery]);
 
   const dayTotals = useMemo(() => {
-    const meals = activeDay?.meals ?? [];
-    const raw = meals.reduce(
-      (acc, m) => {
-        if (isEmptyMeal(m)) {
-          return {
-            ...acc,
-            reservedEmptyCalories:
-              acc.reservedEmptyCalories + getSlotCalorieBudget(targetCalories, mealStructure, m.slotType),
-          };
-        }
-        return {
-          calories: acc.calories + m.calories,
-          protein: acc.protein + m.proteinGrams,
-          carbs: acc.carbs + m.carbsGrams,
-          fat: acc.fat + m.fatGrams,
-          reservedEmptyCalories: acc.reservedEmptyCalories,
-        };
-      },
+    const raw = slotGroups.reduce(
+      (acc, g) => ({
+        calories: acc.calories + g.totalCalories,
+        protein: acc.protein + g.totalProtein,
+        carbs: acc.carbs + g.totalCarbs,
+        fat: acc.fat + g.totalFat,
+        reservedEmptyCalories: acc.reservedEmptyCalories + (g.isEmpty ? g.slotBudget : 0),
+      }),
       { calories: 0, protein: 0, carbs: 0, fat: 0, reservedEmptyCalories: 0 },
     );
     return {
@@ -130,7 +141,7 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
       fat: roundMacroToTenth(raw.fat),
       reservedEmptyCalories: raw.reservedEmptyCalories,
     };
-  }, [activeDay, targetCalories, mealStructure]);
+  }, [slotGroups]);
 
   return {
     days,
@@ -138,7 +149,8 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
     activeDayIndex,
     pendingMealFocus,
     clearPendingMealFocus,
-    filteredMeals,
+    slotGroups,
+    filteredSlotGroups,
     searchQuery,
     setSearchQuery,
     dayTotals,
@@ -157,13 +169,17 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
     pickerQuery,
     setPickerQuery,
     pickerFoods,
-    openPickerForSlot,
+    openAddPickerForSlot,
+    openReplacePickerForMeal,
     setActiveDayIndex,
     setMealStructure,
     regenerateMealPlan,
     rerollMeal,
     assignMealSlotFood,
+    addMealSlotFood,
+    removeMealSlotDish,
     clearMealSlot,
+    clearMealSlotByType,
     swapMeals,
     swapMealsInDay,
     toggleMealEaten,

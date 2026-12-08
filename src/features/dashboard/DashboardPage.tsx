@@ -377,9 +377,11 @@ function DashboardTabContent({
                 </span>
               </div>
               <div className="fm-meal-slots-pills">
-                {(activeDay?.meals ?? []).map((meal, idx) => (
-                  <span key={`${meal.slotType}-${idx}`} className={meal.eaten ? 'fm-slot-pip is-done' : 'fm-slot-pip'} />
-                ))}
+                {(activeDay?.meals ?? [])
+                  .filter((meal) => !meal.isEmpty && meal.foodId !== '')
+                  .map((meal, idx) => (
+                    <span key={`${meal.slotType}-${idx}`} className={meal.eaten ? 'fm-slot-pip is-done' : 'fm-slot-pip'} />
+                  ))}
               </div>
             </m.button>
           </div>

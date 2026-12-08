@@ -112,7 +112,7 @@ function formatQuantitySubtitle(item: GroceryItem, splitMode: boolean): string {
 
 export interface GroceryPageProps {
   isActive?: boolean;
-  onJumpToMeal?: (dayIndex: number, slotType: MealSlotType) => void;
+  onJumpToMeal?: (dayIndex: number, slotType: MealSlotType, mealIndex?: number, foodId?: string) => void;
   processImageOverride?: typeof processMealImageFile;
 }
 
@@ -140,7 +140,7 @@ function GroceryTabContent({
   processImageOverride,
 }: {
   isActive: boolean;
-  onJumpToMeal?: (dayIndex: number, slotType: MealSlotType) => void;
+  onJumpToMeal?: (dayIndex: number, slotType: MealSlotType, mealIndex?: number, foodId?: string) => void;
   processImageOverride?: typeof processMealImageFile;
 }) {
   const {
@@ -515,7 +515,9 @@ function GroceryTabContent({
                                       key={`${item.scopeKey}-${source.dayIndex}-${source.slot}-${source.mealIndex}-${srcIdx}`}
                                       type="button"
                                       className="fm-grocery-source-row"
-                                      onClick={() => onJumpToMeal?.(source.dayIndex, source.slot)}
+                                      onClick={() =>
+                                        onJumpToMeal?.(source.dayIndex, source.slot, source.mealIndex, source.foodId)
+                                      }
                                       aria-label={`Mở ${source.dayLabel} ${SLOT_LABELS[source.slot]} ${source.foodName}`}
                                     >
                                       <div className="fm-grocery-source-main">

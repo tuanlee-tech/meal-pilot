@@ -1127,39 +1127,21 @@ export function CustomFoodsPage({
                 Nguyên liệu thành phần ({selectedIngredients.length})
               </BlockTitle>
               {selectedIngredients.length > 0 && (
-                <List mediaList strongIos outlineIos insetIos dividersIos>
+                <div className="fm-food-selected-ing-list" role="list">
                   {resolvedDishPreview.rows.map((row, idx) => {
                     const cat = row.ingredient;
                     const nut = row.nutrition;
                     return (
-                      <ListItem
-                        key={`${cat.id}_${idx}`}
-                        title={cat.name}
-                        subtitle={`${nut.calories} kcal | Đ ${formatMacroGrams(nut.proteinGrams)}g / TB ${formatMacroGrams(nut.carbsGrams)}g / B ${formatMacroGrams(nut.fatGrams)}g`}
-                      >
-                        <div slot="media">
-                          <IngredientThumbnail name={cat.name} imageUrl={cat.imageUrl} size={36} />
-                        </div>
-                        <div slot="after" className="fm-ing-item-controls">
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            aria-label={`Định lượng ${cat.name}`}
-                            className="fm-food-ing-amount-input"
-                            value={selectedIngredients[idx]?.amountInput ?? String(row.amount)}
-                            onChange={(e) => handleChangeSelectedAmount(idx, e.target.value)}
-                          />
-                          <span style={{ fontSize: '11.5px', color: 'var(--fm-text-muted)' }}>
-                            {row.unitLabel}
-                          </span>
-                          <Toggle
-                            data-ing-scalable-id={cat.id}
-                            aria-label={`Co giãn nguyên liệu ${cat.name}`}
-                            checked={row.scalable}
-                            onToggleChange={(checked: boolean) =>
-                              handleToggleIngredientScalable(idx, checked)
-                            }
-                          />
+                      <div key={`${cat.id}_${idx}`} className="fm-food-selected-ing-row" role="listitem">
+                        <div className="fm-food-selected-ing-top">
+                          <IngredientThumbnail name={cat.name} imageUrl={cat.imageUrl} size={38} />
+                          <div className="fm-food-selected-ing-info">
+                            <div className="fm-food-selected-ing-name">{cat.name}</div>
+                            <div className="fm-food-selected-ing-macros tabular-nums">
+                              {nut.calories} kcal | Đ {formatMacroGrams(nut.proteinGrams)}g / TB{' '}
+                              {formatMacroGrams(nut.carbsGrams)}g / B {formatMacroGrams(nut.fatGrams)}g
+                            </div>
+                          </div>
                           <button
                             type="button"
                             aria-label={`Xóa nguyên liệu ${cat.name}`}
@@ -1169,10 +1151,36 @@ export function CustomFoodsPage({
                             <CloseXIcon size={14} />
                           </button>
                         </div>
-                      </ListItem>
+
+                        <div className="fm-food-selected-ing-controls">
+                          <div className="fm-food-ing-amount-group">
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              aria-label={`Định lượng ${cat.name}`}
+                              className="fm-food-ing-amount-input tabular-nums"
+                              value={selectedIngredients[idx]?.amountInput ?? String(row.amount)}
+                              onChange={(e) => handleChangeSelectedAmount(idx, e.target.value)}
+                            />
+                            <span className="fm-food-ing-unit-label">{row.unitLabel}</span>
+                          </div>
+
+                          <div className="fm-food-ing-scale-group">
+                            <span className="fm-food-ing-scale-label">Co giãn</span>
+                            <Toggle
+                              data-ing-scalable-id={cat.id}
+                              aria-label={`Co giãn nguyên liệu ${cat.name}`}
+                              checked={row.scalable}
+                              onToggleChange={(checked: boolean) =>
+                                handleToggleIngredientScalable(idx, checked)
+                              }
+                            />
+                          </div>
+                        </div>
+                      </div>
                     );
                   })}
-                </List>
+                </div>
               )}
 
               <BlockTitle style={{ marginTop: '12px', marginBottom: '6px' }}>

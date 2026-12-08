@@ -345,11 +345,90 @@ button.fm-food-image-action-btn.is-danger,
   font-weight: 700;
 }
 
+.fm-food-selected-ing-list {
+  margin: 0 16px 8px;
+  border-radius: 16px;
+  border: 1px solid var(--fm-border);
+  background: var(--fm-surface);
+  overflow: hidden;
+}
+
+.fm-food-selected-ing-row {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--fm-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fm-food-selected-ing-row:last-child {
+  border-bottom: none;
+}
+
+.fm-food-selected-ing-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.fm-food-selected-ing-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.fm-food-selected-ing-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fm-text-primary);
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+.fm-food-selected-ing-macros {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--fm-text-muted);
+  line-height: 1.35;
+}
+
+.fm-food-selected-ing-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-left: 48px;
+}
+
+.fm-food-ing-amount-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fm-food-ing-unit-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fm-text-muted);
+}
+
+.fm-food-ing-scale-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.fm-food-ing-scale-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--fm-text-muted);
+}
+
 .fm-food-ing-amount-input {
-  width: 64px;
-  height: 30px;
+  width: 72px;
+  height: 32px;
   padding: 0 8px;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 1px solid var(--fm-border);
   background: var(--fm-surface-subtle);
   color: var(--fm-text-primary);

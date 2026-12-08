@@ -66,6 +66,23 @@ describe('CRUD Bữa đã lên trên Lịch ngày & Đổi buổi xuyên ngày (
       expect(useAppStore.getState().days[0].meals[1].foodId).toBe('food_ln_suon_cot_let');
     });
 
+    // 1b. Thêm món thứ 2 vào Bữa Trưa qua nút + Thêm món (kiểu MyFitnessPal)
+    const addLunchBtn = screen.getByRole('button', { name: /Thêm món vào Bữa Trưa/i });
+    fireEvent.click(addLunchBtn);
+    const miTronAdd = await screen.findByText('Mì Trộn Tôm Trứng');
+    fireEvent.click(miTronAdd);
+
+    await waitFor(() => {
+      expect(useAppStore.getState().days[0].meals.filter((m) => m.slotType === 'lunch')).toHaveLength(2);
+    });
+
+    // Gỡ món thứ 2 khỏi Bữa Trưa -> còn lại 1 món
+    const removeMiTronBtn = screen.getByRole('button', { name: /Gỡ món Mì Trộn Tôm Trứng/i });
+    fireEvent.click(removeMiTronBtn);
+    await waitFor(() => {
+      expect(useAppStore.getState().days[0].meals.filter((m) => m.slotType === 'lunch')).toHaveLength(1);
+    });
+
     // 2. Xóa bữa trưa vì ăn ngoài -> khung bữa trống hiển thị ngân sách chừa riêng
     const clearLunchBtn = screen.getByRole('button', { name: /Ăn ngoài Cơm Sườn Sốt Teriyaki/i });
     fireEvent.click(clearLunchBtn);
@@ -77,7 +94,7 @@ describe('CRUD Bữa đã lên trên Lịch ngày & Đổi buổi xuyên ngày (
     expect(screen.getAllByText(/Chừa riêng/i).length).toBeGreaterThan(0);
 
     // 3. Chọn món lại vào khung bữa trống
-    const rePickBtn = screen.getByRole('button', { name: /Chọn món từ Kho/i });
+    const rePickBtn = screen.getByRole('button', { name: /Thêm món vào Bữa Trưa/i });
     fireEvent.click(rePickBtn);
     const miTronItem = await screen.findByText('Mì Trộn Tôm Trứng');
     fireEvent.click(miTronItem);
@@ -88,7 +105,7 @@ describe('CRUD Bữa đã lên trên Lịch ngày & Đổi buổi xuyên ngày (
     });
 
     // 4. Đổi buổi xuyên ngày (từ Thứ 2 sang Thứ 5)
-    const swapLunchBtn = screen.getByRole('button', { name: /Đổi buổi Mì Trộn Tôm Trứng/i });
+    const swapLunchBtn = screen.getByRole('button', { name: /Đổi buổi Bữa Trưa/i });
     fireEvent.click(swapLunchBtn);
 
     const thu5Btn = await screen.findByRole('button', { name: 'T5' });
@@ -108,7 +125,7 @@ describe('CRUD Bữa đã lên trên Lịch ngày & Đổi buổi xuyên ngày (
     expect(container.querySelectorAll('#view-grocery .fm-grocery-row').length).toBeGreaterThan(0);
   });
 
-  it('MealDetailPage cho phép sửa khẩu phần bằng hệ số nhanh và nút +/- nguyên liệu', async () => {
+  it('MealDetailPage bỏ hoàn toàn hệ số 0.75x-1.5x, cho phép chỉnh trực tiếp khối lượng nguyên liệu (+/- hoặc nhập số) và Tự động cân theo hồ sơ', async () => {
     act(() => {
       useAppStore.getState().assignMealSlotFood(0, 1, 'food_ln_suon_cot_let');
     });
@@ -123,15 +140,26 @@ describe('CRUD Bữa đã lên trên Lịch ngày & Đổi buổi xuyên ngày (
       </F7App>,
     );
 
-    const multBtn = screen.getByRole('button', { name: '1.5x' });
-    fireEvent.click(multBtn);
-    expect(useAppStore.getState().days[0].meals[1].isManualPortion).toBe(true);
+    expect(screen.queryByRole('button', { name: '0.75x' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '1x' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '1.25x' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '1.5x' })).toBeNull();
 
-    const firstIngBefore = useAppStore.getState().days[0].meals[1].ingredients[0].scaledAmount;
+    const firstIng = useAppStore.getState().days[0].meals[1].ingredients[0];
+    const firstIngBefore = firstIng.scaledAmount;
     const plusButtons = screen.getAllByRole('button', { name: /Tăng định lượng/i });
     fireEvent.click(plusButtons[0]);
     expect(useAppStore.getState().days[0].meals[1].ingredients[0].scaledAmount).toBeGreaterThan(
       firstIngBefore,
     );
+    expect(useAppStore.getState().days[0].meals[1].isManualPortion).toBe(true);
+
+    const amountInput = screen.getByLabelText(`Khối lượng ${firstIng.name}`) as HTMLInputElement;
+    fireEvent.change(amountInput, { target: { value: '180' } });
+    expect(useAppStore.getState().days[0].meals[1].ingredients[0].scaledAmount).toBe(180);
+
+    const autoBtn = screen.getByRole('button', { name: /Tự động cân theo hồ sơ/i });
+    fireEvent.click(autoBtn);
+    expect(Boolean(useAppStore.getState().days[0].meals[1].isManualPortion)).toBe(false);
   });
 });

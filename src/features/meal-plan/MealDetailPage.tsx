@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Block,
   BlockTitle,
@@ -54,13 +54,21 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
   const toggleMealEaten = useAppStore((s) => s.toggleMealEaten);
   const rerollMeal = useAppStore((s) => s.rerollMeal);
   const excludeFoodItem = useAppStore((s) => s.excludeFoodItem);
-  const scaleMealPortion = useAppStore((s) => s.scaleMealPortion);
+  const resetMealToAuto = useAppStore((s) => s.resetMealToAuto);
   const setMealIngredientAmount = useAppStore((s) => s.setMealIngredientAmount);
-  const clearMealSlot = useAppStore((s) => s.clearMealSlot);
+  const removeMealSlotDish = useAppStore((s) => s.removeMealSlotDish);
   const [rollCount, setRollCount] = useState(0);
 
   const meal = day?.meals[mIdx];
+  const slotDishCount = day && meal
+    ? day.meals.filter((m) => m.slotType === meal.slotType && !isEmptyMeal(m)).length
+    : 0;
   const bookmarkUrl = useMealDetailVideo(meal?.foodId);
+  const [draftAmounts, setDraftAmounts] = useState<Record<number, string>>({});
+
+  useEffect(() => {
+    setDraftAmounts({});
+  }, [dIdx, mIdx, meal?.ingredients]);
 
   const prepGuide = useMemo(() => parsePrepNote(meal?.prepNote), [meal?.prepNote]);
 
@@ -145,36 +153,20 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
         </m.div>
 
         <m.div variants={widgetItemVariants}>
-          <BlockTitle>Chỉnh khẩu phần riêng bữa này</BlockTitle>
-          <div className="fm-portion-card">
-            <div className="fm-portion-bar" role="group" aria-label="Hệ số khẩu phần nhanh">
-              <button
-                type="button"
-                className={`fm-portion-btn ${!meal.isManualPortion ? 'is-active' : ''}`}
-                onClick={() => scaleMealPortion(dIdx, mIdx, 'auto')}
-              >
-                Tự động
-              </button>
-              {MEAL_STRUCTURE_CONSTANTS.PORTION_PRESET_MULTIPLIERS.map((mult) => (
-                <button
-                  key={mult}
-                  type="button"
-                  className="fm-portion-btn"
-                  onClick={() => scaleMealPortion(dIdx, mIdx, mult)}
-                >
-                  {mult}x
-                </button>
-              ))}
-            </div>
-            <div className="fm-portion-note">
+          <div className="fm-auto-balance-bar">
+            <span className="fm-auto-balance-status">
               {meal.isManualPortion
-                ? 'Đang dùng khẩu phần chỉnh tay (không đổi công thức gốc trong Kho món).'
-                : 'Đang tự động cân bằng theo mục tiêu ngày.'}
-            </div>
+                ? 'Đang chỉnh tay khối lượng nguyên liệu'
+                : 'Đang tự động cân theo hồ sơ'}
+            </span>
+            <button
+              type="button"
+              className="fm-swap-pill is-primary-soft"
+              onClick={() => resetMealToAuto(dIdx, mIdx)}
+            >
+              Tự động cân theo hồ sơ
+            </button>
           </div>
-        </m.div>
-
-        <m.div variants={widgetItemVariants}>
           <BlockTitle>Định lượng &amp; Macro nguyên liệu</BlockTitle>
           {meal.ingredients.length === 0 ? (
             <Card outlineIos>
@@ -217,7 +209,33 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
                         >
                           -
                         </button>
-                        <span className="fm-ing-amount-pill">{row.amountLabel}</span>
+                        <div className="fm-ing-input-wrap">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            aria-label={`Khối lượng ${row.name}`}
+                            className="fm-ing-amount-input tabular-nums"
+                            value={draftAmounts[ingIdx] ?? String(ing.scaledAmount)}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              setDraftAmounts((prev) => ({ ...prev, [ingIdx]: raw }));
+                              const parsed = Number(raw);
+                              if (raw.trim() !== '' && Number.isFinite(parsed) && parsed > 0) {
+                                setMealIngredientAmount(dIdx, mIdx, ingIdx, parsed);
+                              }
+                            }}
+                            onBlur={() => {
+                              setDraftAmounts((prev) => {
+                                const next = { ...prev };
+                                delete next[ingIdx];
+                                return next;
+                              });
+                            }}
+                          />
+                          <span className="fm-ing-unit-suffix">
+                            {ing.unit === 'piece' ? 'quả' : ing.unit}
+                          </span>
+                        </div>
                         <button
                           type="button"
                           aria-label={`Tăng định lượng ${row.name}`}
@@ -341,12 +359,12 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
               whileTap={{ scale: 0.97 }}
               className="fm-btn-danger-soft"
               onClick={() => {
-                clearMealSlot(dIdx, mIdx);
+                removeMealSlotDish(dIdx, mIdx);
                 navigateSubpageBack(f7router);
               }}
             >
               <BanCircleIcon size={15} />
-              <span>Ăn ngoài (trống)</span>
+              <span>{slotDishCount > 1 ? 'Gỡ món khỏi bữa' : 'Ăn ngoài (trống)'}</span>
             </m.button>
           </div>
           <m.button

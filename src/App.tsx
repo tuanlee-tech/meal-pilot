@@ -90,10 +90,10 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
   }, [switchToTab]);
 
   const handleJumpToMeal = useCallback(
-    (dayIndex: number, slotType: MealSlotType) => {
+    (dayIndex: number, slotType: MealSlotType, mealIndex?: number, foodId?: string) => {
       const store = useAppStore.getState();
       store.setActiveDayIndex(dayIndex);
-      store.setPendingMealFocus({ dayIndex, slotType });
+      store.setPendingMealFocus({ dayIndex, slotType, mealIndex, foodId });
       switchToTab('mealplan', '#view-mealplan');
     },
     [switchToTab],

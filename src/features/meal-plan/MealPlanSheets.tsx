@@ -3,10 +3,11 @@ import { f7, List, ListItem, PageContent, Sheet } from 'framework7-react';
 import { CloseXIcon, MealSlotBadgeIcon, MenuPlateIcon, SearchGlassIcon } from '../../components/ui/ModernIcons';
 import { SheetPortal } from '../../components/ui/SheetPortal';
 import { resolveMealImageAttrs } from '../../core/meal-image';
-import { getSlotCalorieBudget, isEmptyMeal } from '../../core/meal-matcher';
+import { groupDayMealsBySlot } from '../../core/meal-matcher';
 import type {
   DayMealPlan,
   FoodItem,
+  MealSlotType,
   MealStructure,
 } from '../../types/domain';
 import { SLOT_META } from './constants';
@@ -18,20 +19,24 @@ interface MealPlanSheetsProps {
   days: DayMealPlan[];
   targetCalories: number;
   mealStructure: MealStructure;
-  swapSource: { dayIndex: number; mealIndex: number } | null;
+  swapSource: { dayIndex: number; slotType: MealSlotType } | null;
   swapTargetDayIndex: number;
   onChangeSwapTargetDay: (dayIndex: number) => void;
   onCloseSwap: () => void;
   onConfirmSwap: (
-    source: { dayIndex: number; mealIndex: number },
-    target: { dayIndex: number; mealIndex: number },
+    source: { dayIndex: number; slotType: MealSlotType },
+    target: { dayIndex: number; slotType: MealSlotType },
   ) => void;
-  pickerTarget: { dayIndex: number; mealIndex: number } | null;
+  pickerTarget:
+    | { mode: 'add'; dayIndex: number; slotType: MealSlotType }
+    | { mode: 'replace'; dayIndex: number; mealIndex: number; slotType: MealSlotType }
+    | null;
   pickerQuery: string;
   onChangePickerQuery: (q: string) => void;
   pickerFoods: FoodItem[];
   onClosePicker: () => void;
   onSelectPickerFood: (dayIndex: number, mealIndex: number, foodId: string) => void;
+  onAddSlotFood: (dayIndex: number, slotType: MealSlotType, foodId: string) => void;
 }
 
 export function MealPlanSheets({
@@ -49,11 +54,25 @@ export function MealPlanSheets({
   pickerFoods,
   onClosePicker,
   onSelectPickerFood,
+  onAddSlotFood,
 }: MealPlanSheetsProps) {
   const resolvePickerImage = useLocalMealImageResolver(pickerFoods);
   const swapSourceDay = swapSource ? days[swapSource.dayIndex] : undefined;
-  const swapSourceMeal = swapSource ? swapSourceDay?.meals[swapSource.mealIndex] : undefined;
+  const swapSourceGroup =
+    swapSource && swapSourceDay
+      ? groupDayMealsBySlot(swapSourceDay, { mealStructure, targetCalories }).find(
+          (g) => g.slotType === swapSource.slotType,
+        )
+      : undefined;
+  const swapSourceTitle = swapSourceGroup
+    ? swapSourceGroup.isEmpty
+      ? 'Khung bữa trống (Ăn ngoài)'
+      : swapSourceGroup.meals.map(({ meal }) => meal.name).join(' + ')
+    : '';
   const swapTargetDay = days[swapTargetDayIndex] ?? days[0];
+  const swapTargetGroups = swapTargetDay
+    ? groupDayMealsBySlot(swapTargetDay, { mealStructure, targetCalories })
+    : [];
 
   const closeSheet = (selector: string, cb: () => void) => {
     try {
@@ -93,9 +112,12 @@ export function MealPlanSheets({
         </div>
 
         <PageContent style={{ paddingTop: 0, paddingBottom: '26px' }}>
-          {swapSourceDay && swapSourceMeal && (
+          {swapSourceDay && swapSource && (
             <div style={{ padding: '0 18px 10px', fontSize: '12.5px', color: 'var(--fm-text-muted)' }}>
-              Đang chọn: <strong style={{ color: 'var(--fm-text-primary)' }}>{swapSourceDay.dayLabel} — {SLOT_META[swapSourceMeal.slotType].short}: {swapSourceMeal.name}</strong>
+              Đang chọn:{' '}
+              <strong style={{ color: 'var(--fm-text-primary)' }}>
+                {swapSourceDay.dayLabel} — {SLOT_META[swapSource.slotType].short}: {swapSourceTitle}
+              </strong>
             </div>
           )}
 
@@ -114,18 +136,19 @@ export function MealPlanSheets({
 
           {swapTargetDay && (
             <div className="fm-grocery-card">
-              {swapTargetDay.meals.map((targetMeal, targetIdx) => {
+              {swapTargetGroups.map((group) => {
                 const isSame =
                   swapSource !== null &&
                   swapTargetDay.dayIndex === swapSource.dayIndex &&
-                  targetIdx === swapSource.mealIndex;
-                const targetMeta = SLOT_META[targetMeal.slotType];
-                const empty = isEmptyMeal(targetMeal);
-                const slotBudget = getSlotCalorieBudget(targetCalories, mealStructure, targetMeal.slotType);
+                  group.slotType === swapSource.slotType;
+                const targetMeta = SLOT_META[group.slotType];
+                const title = group.isEmpty
+                  ? 'Khung bữa trống (Ăn ngoài)'
+                  : group.meals.map(({ meal }) => meal.name).join(' + ');
 
                 return (
                   <button
-                    key={`${swapTargetDay.dayIndex}-${targetMeal.slotType}-${targetIdx}`}
+                    key={`${swapTargetDay.dayIndex}-${group.slotType}`}
                     type="button"
                     disabled={isSame}
                     className={`fm-swap-row ${isSame ? 'is-current' : ''}`}
@@ -133,7 +156,7 @@ export function MealPlanSheets({
                       if (!isSame && swapSource !== null) {
                         onConfirmSwap(swapSource, {
                           dayIndex: swapTargetDay.dayIndex,
-                          mealIndex: targetIdx,
+                          slotType: group.slotType,
                         });
                       }
                       closeSheet('.fm-swap-sheet', onCloseSwap);
@@ -150,15 +173,16 @@ export function MealPlanSheets({
                         marginTop: 0,
                       }}
                     >
-                      <MealSlotBadgeIcon slot={targetMeal.slotType} />
+                      <MealSlotBadgeIcon slot={group.slotType} />
                     </span>
 
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--fm-text-muted)' }}>
-                        {targetMeta.time} — {empty ? `Chừa ~${slotBudget} kcal` : `${targetMeal.calories} kcal`}
+                        {targetMeta.time} —{' '}
+                        {group.isEmpty ? `Chừa ~${group.slotBudget} kcal` : `${group.totalCalories} kcal`}
                       </div>
                       <div style={{ fontSize: '14px', fontWeight: 600, lineHeight: 1.3, marginTop: '2px' }}>
-                        {empty ? 'Khung bữa trống (Ăn ngoài)' : targetMeal.name}
+                        {title}
                       </div>
                     </div>
 
@@ -186,7 +210,11 @@ export function MealPlanSheets({
       >
         <div className="fm-sheet-handle" />
         <div className="fm-sheet-head">
-          <h2 className="fm-sheet-title">Chọn món từ Kho món</h2>
+          <h2 className="fm-sheet-title">
+            {pickerTarget?.mode === 'add'
+              ? `Thêm món vào ${SLOT_META[pickerTarget.slotType].short}`
+              : 'Chọn món từ Kho món'}
+          </h2>
           <button
             type="button"
             aria-label="Đóng chọn món"
@@ -238,7 +266,11 @@ export function MealPlanSheets({
                     onClick={(e: React.MouseEvent) => {
                       e.preventDefault();
                       if (pickerTarget) {
-                        onSelectPickerFood(pickerTarget.dayIndex, pickerTarget.mealIndex, food.id);
+                        if (pickerTarget.mode === 'add') {
+                          onAddSlotFood(pickerTarget.dayIndex, pickerTarget.slotType, food.id);
+                        } else {
+                          onSelectPickerFood(pickerTarget.dayIndex, pickerTarget.mealIndex, food.id);
+                        }
                       }
                       closeSheet('.fm-food-picker-sheet', onClosePicker);
                     }}

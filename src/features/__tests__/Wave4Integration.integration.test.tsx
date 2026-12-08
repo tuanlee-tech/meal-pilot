@@ -116,4 +116,30 @@ describe('Wave 4a & 4b Integration — Kho món từ Thực đơn & Truy vết c
       expect(focusedCard).not.toBeNull();
     });
   });
+
+  it('truy vết ngược từ Tab Mua sắm khi buổi ăn có nhiều món vẫn nhảy đúng Ngày, Bữa và tô sáng đúng Món ăn', async () => {
+    act(() => {
+      useAppStore.getState().addMealSlotFood(0, 'lunch', 'food_ln_suon_cot_let');
+    });
+
+    const { container } = render(<App />);
+
+    const groceryDockBtn = screen.getByRole('link', { name: /Mua sắm/i });
+    fireEvent.click(groceryDockBtn);
+
+    const expandBtns = await screen.findAllByRole('button', { name: /Xem \d+ bữa dùng/i });
+    fireEvent.click(expandBtns[0]);
+
+    const sourceRows = await screen.findAllByRole('button', { name: /^Mở /i });
+    const traceRow = sourceRows.find((btn) => btn.getAttribute('aria-label') !== 'Mở Kho món');
+    expect(traceRow).toBeDefined();
+
+    fireEvent.click(traceRow!);
+
+    await waitFor(() => {
+      const mealplanView = container.querySelector('#view-mealplan');
+      expect(mealplanView?.querySelector('.fm-meal-card.is-focused-from-grocery')).not.toBeNull();
+      expect(mealplanView?.querySelector('.fm-dish-row.is-focused-from-grocery')).not.toBeNull();
+    });
+  });
 });

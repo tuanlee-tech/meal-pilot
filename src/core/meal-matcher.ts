@@ -13,6 +13,7 @@ import type {
   FoodItem,
   GenerateWeeklyPlanOptions,
   GroceryItem,
+  MealSlotGroup,
   MealSlotType,
   MealStructure,
   PlannedMeal,
@@ -321,6 +322,70 @@ function getSlotRatio(structure: MealStructure, slotType: MealSlotType): number 
   return MEAL_STRUCTURE_CONSTANTS.BUDGET_RATIOS_BY_STRUCTURE[structure][slotType] ?? 0;
 }
 
+export function normalizeDayMealSlots(
+  dayPlan: DayMealPlan,
+  mealStructure: MealStructure = MEAL_STRUCTURE_CONSTANTS.DEFAULT_STRUCTURE,
+): DayMealPlan {
+  const activeSlots = getSlotsForStructure(mealStructure);
+  const nextMeals: PlannedMeal[] = [];
+
+  for (const slotType of activeSlots) {
+    const slotMeals = dayPlan.meals.filter((m) => m.slotType === slotType);
+    const nonEmpty = slotMeals.filter((m) => !isEmptyMeal(m));
+    if (nonEmpty.length > 0) {
+      nextMeals.push(...nonEmpty);
+    } else {
+      const existingEmpty = slotMeals.find((m) => isEmptyMeal(m));
+      nextMeals.push(existingEmpty ?? createEmptyPlannedMeal(slotType));
+    }
+  }
+
+  const unchanged =
+    nextMeals.length === dayPlan.meals.length &&
+    nextMeals.every((m, idx) => m === dayPlan.meals[idx]);
+  return unchanged ? dayPlan : { ...dayPlan, meals: nextMeals };
+}
+
+export function groupDayMealsBySlot(
+  dayPlan: DayMealPlan,
+  options: {
+    mealStructure?: MealStructure;
+    targetCalories: number;
+  },
+): MealSlotGroup[] {
+  const structure = options.mealStructure ?? MEAL_STRUCTURE_CONSTANTS.DEFAULT_STRUCTURE;
+  const activeSlots = getSlotsForStructure(structure);
+
+  return activeSlots.map((slotType) => {
+    const indexedMeals = dayPlan.meals
+      .map((meal, mealIndex) => ({ meal, mealIndex }))
+      .filter(({ meal }) => meal.slotType === slotType);
+    const nonEmpty = indexedMeals.filter(({ meal }) => !isEmptyMeal(meal));
+    const isEmpty = nonEmpty.length === 0;
+    const totalCalories = nonEmpty.reduce((s, { meal }) => s + meal.calories, 0);
+    const totalProtein = roundMacroToTenth(
+      nonEmpty.reduce((s, { meal }) => s + meal.proteinGrams, 0),
+    );
+    const totalCarbs = roundMacroToTenth(
+      nonEmpty.reduce((s, { meal }) => s + meal.carbsGrams, 0),
+    );
+    const totalFat = roundMacroToTenth(
+      nonEmpty.reduce((s, { meal }) => s + meal.fatGrams, 0),
+    );
+
+    return {
+      slotType,
+      meals: isEmpty ? indexedMeals.slice(0, 1) : nonEmpty,
+      isEmpty,
+      totalCalories,
+      totalProtein,
+      totalCarbs,
+      totalFat,
+      slotBudget: getSlotCalorieBudget(options.targetCalories, structure, slotType),
+    };
+  });
+}
+
 function resolveFoodForMeal(
   meal: PlannedMeal,
   database: FoodItem[],
@@ -345,14 +410,19 @@ export function rebalanceDayMeals(
   const structure = options.mealStructure ?? MEAL_STRUCTURE_CONSTANTS.DEFAULT_STRUCTURE;
   const database = options.foodDatabase ?? (defaultFoodDb as FoodItem[]);
   const ratios = MEAL_STRUCTURE_CONSTANTS.BUDGET_RATIOS_BY_STRUCTURE[structure];
+  const normalizedDay = normalizeDayMealSlots(dayPlan, structure);
 
   let reservedEmptyBudget = 0;
   let lockedCalories = 0;
   const adjustableIndices: number[] = [];
+  const countedEmptySlots = new Set<MealSlotType>();
 
-  const nextMeals = dayPlan.meals.map((meal, idx) => {
-    if (meal.isEmpty || meal.foodId === '') {
-      reservedEmptyBudget += Math.round(options.targetCalories * (ratios[meal.slotType] ?? 0));
+  const nextMeals = normalizedDay.meals.map((meal, idx) => {
+    if (isEmptyMeal(meal)) {
+      if (!countedEmptySlots.has(meal.slotType)) {
+        countedEmptySlots.add(meal.slotType);
+        reservedEmptyBudget += Math.round(options.targetCalories * (ratios[meal.slotType] ?? 0));
+      }
       return meal;
     }
     if (meal.eaten || meal.isManualPortion) {
@@ -377,29 +447,71 @@ export function rebalanceDayMeals(
   });
 
   if (adjustableIndices.length === 0) {
-    return { ...dayPlan, meals: nextMeals };
+    return { ...normalizedDay, meals: nextMeals };
   }
 
   const presentTargetCalories = Math.max(0, options.targetCalories - reservedEmptyBudget);
   let remainingBudget = Math.max(0, presentTargetCalories - lockedCalories);
-  let remainingRatioSum = adjustableIndices.reduce(
-    (sum, idx) => sum + getSlotRatio(structure, nextMeals[idx].slotType),
-    0,
-  );
 
-  for (const idx of adjustableIndices) {
-    const meal = nextMeals[idx];
-    const food = resolveFoodForMeal(meal, database)!;
-    const slotRatio = getSlotRatio(structure, meal.slotType);
-    const mealBudget =
-      remainingRatioSum > 0
-        ? Math.round((remainingBudget * slotRatio) / remainingRatioSum)
-        : Math.round(remainingBudget / adjustableIndices.length);
+  const activeSlots = getSlotsForStructure(structure);
+  const adjustableSlots = activeSlots
+    .map((slotType) => {
+      const slotAdjIndices = adjustableIndices.filter((idx) => nextMeals[idx].slotType === slotType);
+      if (slotAdjIndices.length === 0) return null;
+      const slotTarget = Math.round(options.targetCalories * getSlotRatio(structure, slotType));
+      const slotLocked = nextMeals.reduce(
+        (sum, m, idx) =>
+          m.slotType === slotType && !isEmptyMeal(m) && !adjustableIndices.includes(idx)
+            ? sum + m.calories
+            : sum,
+        0,
+      );
+      const slotNeed = Math.max(0, slotTarget - slotLocked);
+      return {
+        slotType,
+        slotAdjIndices,
+        slotNeed,
+        slotRatio: getSlotRatio(structure, slotType),
+      };
+    })
+    .filter((s): s is NonNullable<typeof s> => s !== null);
 
-    const scaledMeal = scaleFoodToSlotBudget(food, meal.slotType, mealBudget, false);
-    nextMeals[idx] = scaledMeal;
-    remainingBudget = Math.max(0, remainingBudget - scaledMeal.calories);
-    remainingRatioSum = Math.max(0, remainingRatioSum - slotRatio);
+  const totalSlotNeed = adjustableSlots.reduce((s, slot) => s + slot.slotNeed, 0);
+  let remainingSlotWeight =
+    totalSlotNeed > 0
+      ? totalSlotNeed
+      : adjustableSlots.reduce((s, slot) => s + slot.slotRatio, 0);
+
+  for (const slot of adjustableSlots) {
+    const slotWeight = totalSlotNeed > 0 ? slot.slotNeed : slot.slotRatio;
+    const slotAdjBudget =
+      remainingSlotWeight > 0
+        ? Math.round((remainingBudget * slotWeight) / remainingSlotWeight)
+        : Math.round(remainingBudget / adjustableSlots.length);
+
+    let slotRemBudget = Math.max(0, slotAdjBudget);
+    let slotRemDishWeight = slot.slotAdjIndices.reduce((sum, idx) => {
+      const food = resolveFoodForMeal(nextMeals[idx], database)!;
+      return sum + Math.max(1, food.baseCalories);
+    }, 0);
+
+    for (const idx of slot.slotAdjIndices) {
+      const meal = nextMeals[idx];
+      const food = resolveFoodForMeal(meal, database)!;
+      const dishWeight = Math.max(1, food.baseCalories);
+      const mealBudget =
+        slotRemDishWeight > 0
+          ? Math.round((slotRemBudget * dishWeight) / slotRemDishWeight)
+          : Math.round(slotRemBudget / slot.slotAdjIndices.length);
+
+      const scaledMeal = scaleFoodToSlotBudget(food, meal.slotType, mealBudget, false);
+      nextMeals[idx] = scaledMeal;
+      slotRemBudget = Math.max(0, slotRemBudget - scaledMeal.calories);
+      slotRemDishWeight = Math.max(0, slotRemDishWeight - dishWeight);
+      remainingBudget = Math.max(0, remainingBudget - scaledMeal.calories);
+    }
+
+    remainingSlotWeight = Math.max(0, remainingSlotWeight - slotWeight);
   }
 
   // Tinh chỉnh bước 10g cấp ngày để tổng các bữa có món khớp sát 100% presentTargetCalories
@@ -444,7 +556,7 @@ export function rebalanceDayMeals(
     if (!improved) break;
   }
 
-  return { ...dayPlan, meals: nextMeals };
+  return { ...normalizedDay, meals: nextMeals };
 }
 
 /**
@@ -545,19 +657,25 @@ export function applyMealStructureToWeeklyPlan(
     const prev1DayIds = dayHistory[dayIndex - 1] ?? new Set<string>();
     const prev2DayIds = dayHistory[dayIndex - 2] ?? new Set<string>();
 
-    const meals: PlannedMeal[] = targetSlots.map((slotType) => {
-      const existing = day.meals.find((m) => m.slotType === slotType);
-      if (existing) {
-        return existing;
+    const meals: PlannedMeal[] = targetSlots.flatMap((slotType) => {
+      const existingList = day.meals.filter((m) => m.slotType === slotType);
+      const nonEmpty = existingList.filter((m) => !isEmptyMeal(m));
+      if (nonEmpty.length > 0) {
+        return nonEmpty;
+      }
+      if (existingList.length > 0) {
+        return [existingList[0]];
       }
       const picked = pickAntiRepeatFood(pool, sameDayIds, prev1DayIds, prev2DayIds, rng);
       sameDayIds.add(picked.id);
-      return buildMealFromAmounts(
-        picked,
-        slotType,
-        picked.ingredients.map((i) => i.baseAmount),
-        false,
-      );
+      return [
+        buildMealFromAmounts(
+          picked,
+          slotType,
+          picked.ingredients.map((i) => i.baseAmount),
+          false,
+        ),
+      ];
     });
 
     dayHistory.push(sameDayIds);
@@ -747,6 +865,85 @@ export function assignFoodToMealSlot(
   return rebalanceDayMeals({ ...dayPlan, meals: nextMeals }, options);
 }
 
+export function addFoodToMealSlot(
+  dayPlan: DayMealPlan,
+  slotType: MealSlotType,
+  foodId: string,
+  options: {
+    targetCalories: number;
+    mealStructure?: MealStructure;
+    foodDatabase?: FoodItem[];
+  },
+): DayMealPlan {
+  const database = options.foodDatabase ?? (defaultFoodDb as FoodItem[]);
+  const food = database.find((f) => f.id === foodId);
+  if (!food) return dayPlan;
+
+  const newMeal: PlannedMeal = {
+    ...buildMealFromAmounts(
+      food,
+      slotType,
+      food.ingredients.map((i) => i.baseAmount),
+      false,
+    ),
+    isEmpty: false,
+    isManualPortion: false,
+  };
+
+  const withoutEmptyInSlot = dayPlan.meals.filter(
+    (m) => !(m.slotType === slotType && isEmptyMeal(m)),
+  );
+  const lastSlotIdx = withoutEmptyInSlot.reduce(
+    (last, m, idx) => (m.slotType === slotType ? idx : last),
+    -1,
+  );
+  const nextMeals = [...withoutEmptyInSlot];
+  if (lastSlotIdx >= 0) {
+    nextMeals.splice(lastSlotIdx + 1, 0, newMeal);
+  } else {
+    nextMeals.push(newMeal);
+  }
+
+  return rebalanceDayMeals({ ...dayPlan, meals: nextMeals }, options);
+}
+
+export function removeDishFromMealSlot(
+  dayPlan: DayMealPlan,
+  mealIndex: number,
+  options: {
+    targetCalories: number;
+    mealStructure?: MealStructure;
+    foodDatabase?: FoodItem[];
+  },
+): DayMealPlan {
+  const current = dayPlan.meals[mealIndex];
+  if (!current) return dayPlan;
+
+  const nextMeals = dayPlan.meals.filter((_, idx) => idx !== mealIndex);
+  const normalized = normalizeDayMealSlots(
+    { ...dayPlan, meals: nextMeals },
+    options.mealStructure,
+  );
+  return rebalanceDayMeals(normalized, options);
+}
+
+export function clearEntireMealSlot(
+  dayPlan: DayMealPlan,
+  slotType: MealSlotType,
+  options: {
+    targetCalories: number;
+    mealStructure?: MealStructure;
+    foodDatabase?: FoodItem[];
+  },
+): DayMealPlan {
+  const withoutSlot = dayPlan.meals.filter((m) => m.slotType !== slotType);
+  const normalized = normalizeDayMealSlots(
+    { ...dayPlan, meals: [...withoutSlot, createEmptyPlannedMeal(slotType)] },
+    options.mealStructure,
+  );
+  return rebalanceDayMeals(normalized, options);
+}
+
 export function clearPlannedMealSlot(
   dayPlan: DayMealPlan,
   mealIndex: number,
@@ -758,87 +955,7 @@ export function clearPlannedMealSlot(
 ): DayMealPlan {
   const current = dayPlan.meals[mealIndex];
   if (!current) return dayPlan;
-  const nextMeals = [...dayPlan.meals];
-  nextMeals[mealIndex] = createEmptyPlannedMeal(current.slotType);
-  return rebalanceDayMeals({ ...dayPlan, meals: nextMeals }, options);
-}
-
-export function applyMealPortionMultiplier(
-  dayPlan: DayMealPlan,
-  mealIndex: number,
-  multiplier: number,
-  options: {
-    targetCalories: number;
-    mealStructure?: MealStructure;
-    foodDatabase?: FoodItem[];
-  },
-): DayMealPlan {
-  const current = dayPlan.meals[mealIndex];
-  if (!current || isEmptyMeal(current) || multiplier <= 0) return dayPlan;
-
-  const database = options.foodDatabase ?? (defaultFoodDb as FoodItem[]);
-  const food = resolveFoodForMeal(current, database);
-
-  let updatedMeal: PlannedMeal;
-  if (food && food.ingredients.length === 0) {
-    updatedMeal = {
-      ...current,
-      calories: Math.round(food.baseCalories * multiplier),
-      proteinGrams: roundMacroToTenth(food.baseProtein * multiplier),
-      carbsGrams: roundMacroToTenth(food.baseCarbs * multiplier),
-      fatGrams: roundMacroToTenth(food.baseFat * multiplier),
-      isManualPortion: true,
-    };
-  } else if (food) {
-    const hasScalable = food.ingredients.some((ing) => isScalableIngredient(ing));
-    const amounts = food.ingredients.map((ing) => {
-      if (hasScalable && !isScalableIngredient(ing)) {
-        return ing.baseAmount;
-      }
-      if (ing.unit === 'piece') {
-        return Math.max(1, Math.round(ing.baseAmount * multiplier));
-      }
-      const step = ing.unit === 'ml' ? MEAL_STRUCTURE_CONSTANTS.MANUAL_ML_STEP : MEAL_STRUCTURE_CONSTANTS.MANUAL_GRAM_STEP;
-      return Math.max(MEAL_STRUCTURE_CONSTANTS.MIN_MANUAL_INGREDIENT_GRAMS, Math.round((ing.baseAmount * multiplier) / step) * step);
-    });
-    updatedMeal = {
-      ...buildMealFromAmounts(food, current.slotType, amounts, current.eaten),
-      isManualPortion: true,
-    };
-  } else {
-    const nextIngredients = current.ingredients.map((ing) => {
-      const nextAmt =
-        ing.unit === 'piece'
-          ? Math.max(1, Math.round(ing.baseAmount * multiplier))
-          : Math.max(
-              MEAL_STRUCTURE_CONSTANTS.MIN_MANUAL_INGREDIENT_GRAMS,
-              Math.round((ing.baseAmount * multiplier) / 5) * 5,
-            );
-      const factor = ing.scaledAmount > 0 ? nextAmt / ing.scaledAmount : 1;
-      return {
-        ...ing,
-        scaledAmount: nextAmt,
-        friendlyDisplay: formatFriendlyUnit(nextAmt, ing.unitCategory),
-        ...(ing.calories !== undefined ? { calories: Math.round(ing.calories * factor) } : {}),
-        ...(ing.proteinGrams !== undefined ? { proteinGrams: roundMacroToTenth(ing.proteinGrams * factor) } : {}),
-        ...(ing.carbsGrams !== undefined ? { carbsGrams: roundMacroToTenth(ing.carbsGrams * factor) } : {}),
-        ...(ing.fatGrams !== undefined ? { fatGrams: roundMacroToTenth(ing.fatGrams * factor) } : {}),
-      };
-    });
-    updatedMeal = {
-      ...current,
-      ingredients: nextIngredients,
-      calories: nextIngredients.reduce((s, i) => s + (i.calories ?? 0), 0),
-      proteinGrams: roundMacroToTenth(nextIngredients.reduce((s, i) => s + (i.proteinGrams ?? 0), 0)),
-      carbsGrams: roundMacroToTenth(nextIngredients.reduce((s, i) => s + (i.carbsGrams ?? 0), 0)),
-      fatGrams: roundMacroToTenth(nextIngredients.reduce((s, i) => s + (i.fatGrams ?? 0), 0)),
-      isManualPortion: true,
-    };
-  }
-
-  const nextMeals = [...dayPlan.meals];
-  nextMeals[mealIndex] = updatedMeal;
-  return rebalanceDayMeals({ ...dayPlan, meals: nextMeals }, options);
+  return clearEntireMealSlot(dayPlan, current.slotType, options);
 }
 
 export function updateMealIngredientAmount(
@@ -854,7 +971,9 @@ export function updateMealIngredientAmount(
 ): DayMealPlan {
   const current = dayPlan.meals[mealIndex];
   const currentIng = current?.ingredients[ingredientIndex];
-  if (!current || !currentIng || isEmptyMeal(current)) return dayPlan;
+  if (!current || !currentIng || isEmptyMeal(current) || !Number.isFinite(nextAmount)) {
+    return dayPlan;
+  }
 
   const clampedAmount =
     currentIng.unit === 'piece'
@@ -865,7 +984,7 @@ export function updateMealIngredientAmount(
   const food = resolveFoodForMeal(current, database);
 
   let updatedMeal: PlannedMeal;
-  if (food && food.ingredients[ingredientIndex]) {
+  if (food && food.ingredients[ingredientIndex]?.ingredientId === currentIng.ingredientId) {
     const amounts = food.ingredients.map((ing, idx) =>
       idx === ingredientIndex ? clampedAmount : current.ingredients[idx]?.scaledAmount ?? ing.baseAmount,
     );
@@ -921,49 +1040,61 @@ export function resetMealPortionToAuto(
 
 export function swapMealsAcrossWeek(
   days: DayMealPlan[],
-  source: { dayIndex: number; mealIndex: number },
-  target: { dayIndex: number; mealIndex: number },
+  source: { dayIndex: number; mealIndex?: number; slotType?: MealSlotType },
+  target: { dayIndex: number; mealIndex?: number; slotType?: MealSlotType },
   options: {
     targetCalories: number;
     mealStructure?: MealStructure;
     foodDatabase?: FoodItem[];
   },
 ): DayMealPlan[] {
-  if (source.dayIndex === target.dayIndex && source.mealIndex === target.mealIndex) {
-    return days;
-  }
   const sourceDay = days[source.dayIndex];
   const targetDay = days[target.dayIndex];
-  const sourceMeal = sourceDay?.meals[source.mealIndex];
-  const targetMeal = targetDay?.meals[target.mealIndex];
-  if (!sourceDay || !targetDay || !sourceMeal || !targetMeal) {
+  if (!sourceDay || !targetDay) return days;
+
+  const sourceSlot =
+    source.slotType ??
+    (source.mealIndex !== undefined ? sourceDay.meals[source.mealIndex]?.slotType : undefined);
+  const targetSlot =
+    target.slotType ??
+    (target.mealIndex !== undefined ? targetDay.meals[target.mealIndex]?.slotType : undefined);
+  if (!sourceSlot || !targetSlot) return days;
+  if (source.dayIndex === target.dayIndex && sourceSlot === targetSlot) {
     return days;
   }
 
-  const prepareMovedMeal = (meal: PlannedMeal, nextSlotType: MealSlotType): PlannedMeal => {
-    if (isEmptyMeal(meal)) {
-      return createEmptyPlannedMeal(nextSlotType);
+  const prepareMovedMeals = (
+    meals: PlannedMeal[],
+    nextSlotType: MealSlotType,
+  ): PlannedMeal[] => {
+    const nonEmpty = meals.filter((m) => !isEmptyMeal(m));
+    if (nonEmpty.length === 0) {
+      return [createEmptyPlannedMeal(nextSlotType)];
     }
-    return {
+    return nonEmpty.map((meal) => ({
       ...meal,
       slotType: nextSlotType,
       isManualPortion: meal.eaten ? meal.isManualPortion : false,
-    };
+    }));
   };
 
-  const nextFromMeal = prepareMovedMeal(targetMeal, sourceMeal.slotType);
-  const nextToMeal = prepareMovedMeal(sourceMeal, targetMeal.slotType);
+  const sourceMeals = sourceDay.meals.filter((m) => m.slotType === sourceSlot);
+  const targetMeals = targetDay.meals.filter((m) => m.slotType === targetSlot);
+
+  const nextAtSource = prepareMovedMeals(targetMeals, sourceSlot);
+  const nextAtTarget = prepareMovedMeals(sourceMeals, targetSlot);
 
   return days.map((day, idx) => {
     if (idx !== source.dayIndex && idx !== target.dayIndex) return day;
-    const nextMeals = [...day.meals];
+    let nextMeals = day.meals;
     if (idx === source.dayIndex) {
-      nextMeals[source.mealIndex] = nextFromMeal;
+      nextMeals = [...nextMeals.filter((m) => m.slotType !== sourceSlot), ...nextAtSource];
     }
     if (idx === target.dayIndex) {
-      nextMeals[target.mealIndex] = nextToMeal;
+      nextMeals = [...nextMeals.filter((m) => m.slotType !== targetSlot), ...nextAtTarget];
     }
-    return rebalanceDayMeals({ ...day, meals: nextMeals }, options);
+    const normalized = normalizeDayMealSlots({ ...day, meals: nextMeals }, options.mealStructure);
+    return rebalanceDayMeals(normalized, options);
   });
 }
 

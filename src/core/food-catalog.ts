@@ -24,6 +24,7 @@ import {
   createEmptyPlannedMeal,
   isEmptyMeal,
   isScalableIngredient,
+  normalizeDayMealSlots,
   rebalanceDayMeals,
   scaleFoodToSlotBudget,
 } from './meal-matcher';
@@ -448,14 +449,16 @@ export function syncFoodDeletionToWeeklyPlan(
       return day;
     }
 
-    const nextMeals = day.meals.map((meal) =>
-      !meal.eaten && !isEmptyMeal(meal) && meal.foodId === deletedFoodId
-        ? createEmptyPlannedMeal(meal.slotType)
-        : meal,
+    const filteredMeals = day.meals.filter(
+      (meal) => !(!meal.eaten && !isEmptyMeal(meal) && meal.foodId === deletedFoodId),
+    );
+    const normalizedDay = normalizeDayMealSlots(
+      { ...day, meals: filteredMeals },
+      options.mealStructure,
     );
 
     return rebalanceDayMeals(
-      { ...day, meals: nextMeals },
+      normalizedDay,
       {
         targetCalories: options.targetCalories,
         mealStructure: options.mealStructure,

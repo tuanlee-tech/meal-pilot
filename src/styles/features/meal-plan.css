@@ -827,46 +827,98 @@ button.fm-swap-day-pill,
   padding: 4px 16px;
 }
 
-/* ==================== MEAL DETAIL PORTION & INGREDIENT STEPPER ==================== */
-.fm-portion-card {
-  margin: 6px 16px 14px;
-  padding: 12px 14px;
-  border-radius: 20px;
-  background: var(--fm-surface);
-  border: 1px solid var(--fm-border);
-  box-shadow: var(--fm-shadow);
+/* ==================== MULTI-DISH SLOT & MEAL DETAIL INGREDIENT STEPPER ==================== */
+.fm-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.fm-portion-bar {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
+.fm-slot-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
-button.fm-portion-btn,
-.fm-portion-btn {
-  width: 100% !important;
-  height: 32px;
-  padding: 0 4px;
-  border-radius: 10px;
-  border: 1px solid var(--fm-border);
+.fm-slot-badge-sm {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.fm-slot-time {
+  font-size: var(--fm-text-micro);
+  font-weight: 700;
+  color: var(--fm-text-muted);
+  letter-spacing: 0.02em;
+}
+
+.fm-slot-count-chip {
+  padding: 2px 7px;
+  border-radius: 9999px;
   background: var(--fm-surface-subtle);
-  color: var(--fm-text-primary);
-  font-family: var(--fm-font-num);
-  font-size: var(--fm-text-caption);
+  border: 1px solid var(--fm-border);
+  font-size: 10.5px;
   font-weight: 600;
+  color: var(--fm-text-muted);
+}
+
+.fm-dish-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fm-dish-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--fm-border);
   cursor: pointer;
 }
 
-.fm-portion-btn.is-active {
-  background: var(--f7-theme-color);
-  border-color: transparent;
-  color: #ffffff;
+.fm-dish-row:first-child {
+  padding-top: 0;
+  border-top: none;
 }
 
-.fm-portion-note {
-  margin-top: 8px;
-  font-size: var(--fm-text-micro);
+.fm-dish-row.is-focused-from-grocery {
+  border-radius: 14px;
+  padding: 8px;
+  background: color-mix(in srgb, var(--f7-theme-color) 10%, transparent);
+}
+
+.fm-dish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.fm-auto-balance-bar {
+  margin: 6px 16px 12px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--fm-surface);
+  border: 1px solid var(--fm-border);
+  box-shadow: var(--fm-shadow);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fm-auto-balance-status {
+  font-size: var(--fm-text-caption);
+  font-weight: 600;
   color: var(--fm-text-muted);
 }
 
@@ -877,10 +929,40 @@ button.fm-portion-btn,
   flex: 0 0 auto;
 }
 
+.fm-ing-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 9px;
+  background: var(--fm-surface-subtle);
+  border: 1px solid var(--fm-border);
+}
+
+.fm-ing-amount-input {
+  width: 44px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--fm-text-primary);
+  font-family: var(--fm-font-num);
+  font-size: var(--fm-text-caption);
+  font-weight: 700;
+  text-align: right;
+  padding: 0;
+}
+
+.fm-ing-unit-suffix {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fm-text-muted);
+}
+
 button.fm-ing-step-btn,
 .fm-ing-step-btn {
-  width: 26px !important;
-  height: 26px !important;
+  width: 28px !important;
+  height: 28px !important;
   padding: 0 !important;
   border-radius: 8px;
   border: 1px solid var(--fm-border);

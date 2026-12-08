@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import defaultFoodDb from '../../data/food-database.json';
 import {
-  applyMealPortionMultiplier,
   assignFoodToMealSlot,
   clearPlannedMealSlot,
   generateWeeklyPlan,
   rerollSingleMeal,
   swapMealsAcrossWeek,
+  updateMealIngredientAmount,
 } from '../meal-matcher';
 import {
   buildTrackedGroceryList,
@@ -146,10 +146,14 @@ describe('grocery-tracker (Wave 4b — Truy vết chéo & Khối lượng thực
     expect(boughtChicken.missingFriendlyDisplay).toBe('');
     expect(boughtChicken.completionRatio).toBe(1);
 
-    // Bước 2: Tăng khẩu phần bữa sáng Thứ 2 lên 1.5x làm tổng lượng ức gà cần mua vượt khối lượng đã mua
+    // Bước 2: Tăng khối lượng nguyên liệu bữa sáng Thứ 2 làm tổng lượng ức gà cần mua vượt khối lượng đã mua
+    const chickenIngIdx = days[0].meals[0].ingredients.findIndex(
+      (i) => i.ingredientId === 'ing_chicken_breast',
+    );
+    const currentChickenAmt = days[0].meals[0].ingredients[chickenIngIdx].scaledAmount;
     const daysIncreased = days.map((d, idx) =>
       idx === 0
-        ? applyMealPortionMultiplier(d, 0, 1.5, {
+        ? updateMealIngredientAmount(d, 0, chickenIngIdx, currentChickenAmt + 150, {
             targetCalories: 1900,
             mealStructure: 4,
             foodDatabase: FOOD_DATABASE,

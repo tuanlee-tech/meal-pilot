@@ -25,7 +25,7 @@ import {
 } from '../../components/ui/ModernIcons';
 import { DiceRollButton } from '../../components/ui/DiceRollButton';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
-import { LAYOUT_PERF_CONSTANTS } from '../../config/constants';
+import { LAYOUT_PERF_CONSTANTS, MEAL_STRUCTURE_CONSTANTS } from '../../config/constants';
 import {
   drawerRevealVariants,
   MOTION_EASE,
@@ -33,7 +33,7 @@ import {
   widgetContainerVariants,
   widgetItemVariants,
 } from '../../config/motion';
-import { getSlotCalorieBudget, isEmptyMeal } from '../../core/meal-matcher';
+import { isEmptyMeal } from '../../core/meal-matcher';
 import type { MealSlotType, MealStructure } from '../../types/domain';
 import {
   compactFriendlyChip,
@@ -62,7 +62,8 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
     activeDayIndex,
     pendingMealFocus,
     clearPendingMealFocus,
-    filteredMeals,
+    slotGroups,
+    filteredSlotGroups,
     searchQuery,
     setSearchQuery,
     dayTotals,
@@ -80,13 +81,16 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
     pickerQuery,
     setPickerQuery,
     pickerFoods,
-    openPickerForSlot,
+    openAddPickerForSlot,
+    openReplacePickerForMeal,
     setActiveDayIndex,
     setMealStructure,
     regenerateMealPlan,
     rerollMeal,
     assignMealSlotFood,
-    clearMealSlot,
+    addMealSlotFood,
+    removeMealSlotDish,
+    clearMealSlotByType,
     swapMeals,
     swapMealsInDay,
     toggleMealEaten,
@@ -101,13 +105,18 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
   const previewMeal = previewTarget
     ? (days[previewTarget.dayIndex]?.meals[previewTarget.mealIndex] ?? null)
     : null;
-  const [focusedSlot, setFocusedSlot] = useState<{ dayIndex: number; slotType: MealSlotType } | null>(null);
+  const [focusedSlot, setFocusedSlot] = useState<{
+    dayIndex: number;
+    slotType: MealSlotType;
+    mealIndex?: number;
+    foodId?: string;
+  } | null>(null);
   const mealCardRefs = useRef<Partial<Record<MealSlotType, HTMLDivElement | null>>>({});
   if ((swapSource !== null || pickerTarget !== null) && !sheetsMounted) setSheetsMounted(true);
 
   useEffect(() => {
     if (!isActive || !pendingMealFocus) return;
-    const { dayIndex, slotType } = pendingMealFocus;
+    const { dayIndex, slotType, mealIndex, foodId } = pendingMealFocus;
     if (activeDayIndex !== dayIndex) {
       setActiveDayIndex(dayIndex);
     }
@@ -115,7 +124,7 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
     setSearchQuery('');
     setSortableEnabled(false);
     setDayPickerOpen(false);
-    setFocusedSlot({ dayIndex, slotType });
+    setFocusedSlot({ dayIndex, slotType, mealIndex, foodId });
     clearPendingMealFocus();
   }, [
     isActive,
@@ -330,10 +339,10 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                   <span className="fm-day-picker-title">
                     {activeDay?.dayLabel ?? 'Thứ 2'}
                   </span>
-                  {activeDay && (
+                    {activeDay && (
                     <span className="fm-pill fm-pill-green tabular-nums" style={{ padding: '3px 9px', fontSize: '11px' }}>
                       {activeDay.meals.filter((m) => !isEmptyMeal(m) && m.eaten).length}/
-                      {activeDay.meals.filter((m) => !isEmptyMeal(m)).length} bữa
+                      {activeDay.meals.filter((m) => !isEmptyMeal(m)).length} món
                     </span>
                   )}
                 </div>
@@ -362,7 +371,12 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                     <div className="fm-day-grid">
                       {days.map((d, idx) => {
                         const active = idx === activeDayIndex;
-                        const eatenCount = d.meals.filter((m) => m.eaten).length;
+                        const activeSlots = MEAL_STRUCTURE_CONSTANTS.SLOTS_BY_STRUCTURE[mealStructure];
+                        const slotStates = activeSlots.map((slotType) => {
+                          const dishes = d.meals.filter((m) => m.slotType === slotType && !isEmptyMeal(m));
+                          return dishes.length > 0 && dishes.every((m) => m.eaten);
+                        });
+                        const eatenCount = slotStates.filter(Boolean).length;
                         return (
                           <button
                             key={d.dayLabel}
@@ -374,11 +388,11 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                             className={`fm-day-grid-chip ${active ? 'is-active' : ''}`}
                           >
                             <div className="fm-day-chip-label">{d.dayLabel}</div>
-                            <div className="fm-day-dots" aria-label={`${eatenCount} trên ${d.meals.length} bữa`}>
-                              {d.meals.map((_, dotIdx) => (
+                            <div className="fm-day-dots" aria-label={`${eatenCount} trên ${activeSlots.length} bữa`}>
+                              {slotStates.map((done, dotIdx) => (
                                 <span
                                   key={dotIdx}
-                                  className={`fm-day-dot ${dotIdx < eatenCount ? 'is-filled' : ''}`}
+                                  className={`fm-day-dot ${done ? 'is-filled' : ''}`}
                                 />
                               ))}
                             </div>
@@ -448,22 +462,23 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                       }
                     }}
                   >
-                    {activeDay.meals.map((meal, idx) => {
-                      const empty = isEmptyMeal(meal);
-                      const slotBudget = getSlotCalorieBudget(targetCalories, mealStructure, meal.slotType);
+                    {slotGroups.map((group) => {
+                      const title = group.isEmpty
+                        ? 'Khung bữa trống (Ăn ngoài)'
+                        : group.meals.map(({ meal }) => meal.name).join(' + ');
                       return (
                         <ListItem
-                          key={`sort-${activeDay.dayIndex}-${meal.slotType}-${idx}`}
-                          header={SLOT_META[meal.slotType].time}
-                          title={empty ? 'Khung bữa trống (Ăn ngoài)' : meal.name}
-                          after={empty ? `Chừa ~${slotBudget} kcal` : `${meal.calories} kcal`}
+                          key={`sort-${activeDay.dayIndex}-${group.slotType}`}
+                          header={SLOT_META[group.slotType].time}
+                          title={title}
+                          after={group.isEmpty ? `Chừa ~${group.slotBudget} kcal` : `${group.totalCalories} kcal`}
                         />
                       );
                     })}
                   </List>
                 ) : (
                   <div className="fm-meal-stack">
-                      {filteredMeals.length === 0 ? (
+                      {filteredSlotGroups.length === 0 ? (
                         <div className="fm-bento-card" style={{ textAlign: 'center', padding: '22px 18px' }}>
                           <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--fm-text-primary)' }}>
                             Không tìm thấy món phù hợp
@@ -483,192 +498,273 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
                           )}
                         </div>
                       ) : (
-                        filteredMeals.map(({ meal, originalIndex: idx }, renderIdx) => {
-                        const meta = SLOT_META[meal.slotType];
-                        const empty = isEmptyMeal(meal);
-                        const slotBudget = getSlotCalorieBudget(targetCalories, mealStructure, meal.slotType);
-                        const chips = meal.ingredients.slice(0, 3);
-                        const isFocused =
-                          focusedSlot !== null &&
-                          focusedSlot.dayIndex === activeDay.dayIndex &&
-                          focusedSlot.slotType === meal.slotType;
-                        const bindCardRef = (node: HTMLDivElement | null) => {
-                          mealCardRefs.current[meal.slotType] = node;
-                        };
-                        const cardNode = empty ? (
-                          <m.div
-                            ref={bindCardRef}
-                            key={`${activeDay.dayIndex}-${meal.slotType}-empty-${idx}`}
-                            data-meal-slot={meal.slotType}
-                            className={`fm-meal-card is-empty ${isFocused ? 'is-focused-from-grocery' : ''}`}
-                            variants={widgetItemVariants}
-                          >
-                            <div className="fm-meal-card-main">
-                              <span
-                                className="fm-meal-badge"
-                                style={{
-                                  background: meta.badgeBg,
-                                  color: meta.badgeColor,
-                                }}
-                              >
-                                <MealSlotBadgeIcon slot={meal.slotType} />
-                              </span>
-                              <div className="fm-meal-body">
-                                <div className="fm-meal-meta">
-                                  <span>{meta.time}</span>
-                                  <span className="fm-pill fm-pill-muted tabular-nums" style={{ padding: '2px 8px', fontSize: '11px' }}>
-                                    Chừa riêng ~{slotBudget} kcal
-                                  </span>
-                                </div>
-                                <h4 className="fm-meal-title" style={{ marginBottom: '4px' }}>
-                                  Khung bữa trống (Ăn ngoài)
-                                </h4>
-                                <div style={{ fontSize: '12px', color: 'var(--fm-text-muted)' }}>
-                                  Không dồn calo sang các bữa khác. Chọn món lại bất cứ lúc nào.
-                                </div>
-                              </div>
-                            </div>
-                            <div className="fm-meal-footer-actions">
-                              <button
-                                type="button"
-                                className="fm-swap-pill is-primary-soft"
-                                onClick={() => openPickerForSlot(activeDay.dayIndex, idx, meal.slotType)}
-                              >
-                                <PlusTinyIcon size={13} />
-                                <span>Chọn món từ Kho</span>
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={`Đổi buổi khung trống ${meta.short}`}
-                                className="fm-swap-pill"
-                                onClick={() => openSwapForSlot(activeDay.dayIndex, idx)}
-                              >
-                                <SwapArrowsIcon size={13} />
-                                <span>Đổi buổi</span>
-                              </button>
-                            </div>
-                          </m.div>
-                        ) : (
-                          <m.div
-                            ref={bindCardRef}
-                            key={`${activeDay.dayIndex}-${meal.slotType}-${meal.foodId}-${idx}`}
-                            data-meal-slot={meal.slotType}
-                            className={`fm-meal-card ${meal.eaten ? 'is-eaten' : ''} ${isFocused ? 'is-focused-from-grocery' : ''}`}
-                            variants={widgetItemVariants}
-                            whileTap={WIDGET_TAP}
-                            onClick={() => openMealDetail(activeDay.dayIndex, idx)}
-                          >
-                            <div className="fm-meal-card-main">
-                              <MealThumbnail
-                                meal={meal}
-                                onPreview={() =>
-                                  setPreviewTarget({ dayIndex: activeDay.dayIndex, mealIndex: idx })
-                                }
-                              />
+                        filteredSlotGroups.map((group, renderIdx) => {
+                          const meta = SLOT_META[group.slotType];
+                          const isFocused =
+                            focusedSlot !== null &&
+                            focusedSlot.dayIndex === activeDay.dayIndex &&
+                            focusedSlot.slotType === group.slotType;
+                          const bindCardRef = (node: HTMLDivElement | null) => {
+                            mealCardRefs.current[group.slotType] = node;
+                          };
+                          const firstMealIdx = group.meals[0]?.mealIndex;
+                          const allEaten = !group.isEmpty && group.meals.every(({ meal }) => meal.eaten);
 
-                              <div className="fm-meal-body">
-                                <div className="fm-meal-meta">
-                                  <span>{meta.time}</span>
-                                  <span className="fm-meal-kcal">
-                                    {meal.isManualPortion ? 'Chỉnh tay — ' : ''}
-                                    {meal.calories} kcal
-                                  </span>
-                                </div>
-                                <m.h4
-                                  key={meal.foodId}
-                                  className="fm-meal-title"
-                                  initial={{ opacity: 0, y: 4 }}
-                                  animate={{ opacity: 1, y: 0 }}
-                                  transition={{ duration: 0.2 }}
-                                >
-                                  {meal.name}
-                                </m.h4>
-                                <div className="fm-ing-chips">
-                                  {chips.map((ing) => (
-                                    <span key={ing.ingredientId} className="fm-ing-chip">
-                                      {compactFriendlyChip(ing.friendlyDisplay)}
-                                    </span>
-                                  ))}
-                                </div>
-                              </div>
-
-                              <m.button
-                                type="button"
-                                aria-label={meal.eaten ? `Đã ăn ${meal.name}` : `Đánh dấu đã ăn ${meal.name}`}
-                                className={`fm-circle-check ${meal.eaten ? 'is-done' : ''}`}
-                                whileTap={{ scale: 0.85 }}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  toggleMealEaten(activeDay.dayIndex, idx);
-                                }}
-                              >
-                                <CheckPopIcon size={15} />
-                              </m.button>
-                            </div>
-
-                            <div className="fm-meal-footer-actions">
-                              <button
-                                type="button"
-                                aria-label={`Chọn món ${meal.name}`}
-                                className="fm-swap-pill"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openPickerForSlot(activeDay.dayIndex, idx, meal.slotType);
-                                }}
-                              >
-                                <EditPenIcon size={12} />
-                                <span>Chọn món</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                aria-label={`Đổi buổi ${meal.name}`}
-                                className="fm-swap-pill"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openSwapForSlot(activeDay.dayIndex, idx);
-                                }}
-                              >
-                                <SwapArrowsIcon size={13} />
-                                <span>Đổi buổi</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                aria-label={`Ăn ngoài ${meal.name}`}
-                                title="Xóa bữa ăn ngoài"
-                                className="fm-swap-pill"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  clearMealSlot(activeDay.dayIndex, idx);
-                                }}
-                              >
-                                <TrashIcon size={12} />
-                                <span>Ăn ngoài</span>
-                              </button>
-
-                              <DiceRollButton
-                                ariaLabel={`Xúc xắc đổi món ${meal.name}`}
-                                title="Xúc xắc đổi món"
-                                onRoll={() => rerollMeal(activeDay.dayIndex, idx)}
-                              />
-                            </div>
-                          </m.div>
-                        );
-
-                        if (renderIdx >= LAYOUT_PERF_CONSTANTS.MEAL_PLAN_DEFERRED_CARD_START_INDEX) {
-                          return (
-                            <div
-                              key={`${activeDay.dayIndex}-${meal.slotType}-${meal.foodId}-${idx}`}
-                              className="fm-deferred-meal-slot"
+                          const cardNode = group.isEmpty ? (
+                            <m.div
+                              ref={bindCardRef}
+                              key={`${activeDay.dayIndex}-${group.slotType}-empty`}
+                              data-meal-slot={group.slotType}
+                              className={`fm-meal-card is-empty ${isFocused ? 'is-focused-from-grocery' : ''}`}
+                              variants={widgetItemVariants}
                             >
-                              {cardNode}
-                            </div>
-                          );
-                        }
+                              <div className="fm-meal-card-main">
+                                <span
+                                  className="fm-meal-badge"
+                                  style={{
+                                    background: meta.badgeBg,
+                                    color: meta.badgeColor,
+                                  }}
+                                >
+                                  <MealSlotBadgeIcon slot={group.slotType} />
+                                </span>
+                                <div className="fm-meal-body">
+                                  <div className="fm-meal-meta">
+                                    <span>{meta.time}</span>
+                                    <span className="fm-pill fm-pill-muted tabular-nums" style={{ padding: '2px 8px', fontSize: '11px' }}>
+                                      Chừa riêng ~{group.slotBudget} kcal
+                                    </span>
+                                  </div>
+                                  <h4 className="fm-meal-title" style={{ marginBottom: '4px' }}>
+                                    Khung bữa trống (Ăn ngoài)
+                                  </h4>
+                                  <div style={{ fontSize: '12px', color: 'var(--fm-text-muted)' }}>
+                                    Không dồn calo sang các bữa khác. Thêm món lại bất cứ lúc nào.
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="fm-meal-footer-actions">
+                                <button
+                                  type="button"
+                                  aria-label={`Thêm món vào ${meta.short}`}
+                                  className="fm-swap-pill is-primary-soft"
+                                  onClick={() => openAddPickerForSlot(activeDay.dayIndex, group.slotType)}
+                                >
+                                  <PlusTinyIcon size={13} />
+                                  <span>Thêm món</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Đổi buổi ${meta.short}`}
+                                  className="fm-swap-pill"
+                                  onClick={() => openSwapForSlot(activeDay.dayIndex, group.slotType)}
+                                >
+                                  <SwapArrowsIcon size={13} />
+                                  <span>Đổi buổi</span>
+                                </button>
+                              </div>
+                            </m.div>
+                          ) : (
+                            <m.div
+                              ref={bindCardRef}
+                              key={`${activeDay.dayIndex}-${group.slotType}`}
+                              data-meal-slot={group.slotType}
+                              className={`fm-meal-card ${allEaten ? 'is-eaten' : ''} ${isFocused ? 'is-focused-from-grocery' : ''}`}
+                              variants={widgetItemVariants}
+                              whileTap={WIDGET_TAP}
+                              onClick={() => {
+                                if (firstMealIdx !== undefined) {
+                                  openMealDetail(activeDay.dayIndex, firstMealIdx);
+                                }
+                              }}
+                            >
+                              <div className="fm-slot-head">
+                                <div className="fm-slot-head-left">
+                                  <span
+                                    className="fm-slot-badge-sm"
+                                    style={{
+                                      background: meta.badgeBg,
+                                      color: meta.badgeColor,
+                                    }}
+                                  >
+                                    <MealSlotBadgeIcon slot={group.slotType} />
+                                  </span>
+                                  <span className="fm-slot-time">{meta.time}</span>
+                                  {group.meals.length > 1 && (
+                                    <span className="fm-slot-count-chip tabular-nums">
+                                      {group.meals.length} món
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="fm-meal-kcal tabular-nums">
+                                  {group.totalCalories} kcal
+                                </span>
+                              </div>
 
-                        return cardNode;
-                      })
+                              <div className="fm-dish-list">
+                                {group.meals.map(({ meal, mealIndex: idx }) => {
+                                  const chips = meal.ingredients.slice(0, 3);
+                                  const isDishFocused =
+                                    isFocused &&
+                                    ((focusedSlot?.mealIndex !== undefined && focusedSlot.mealIndex === idx) ||
+                                      (focusedSlot?.foodId !== undefined && focusedSlot.foodId === meal.foodId));
+                                  return (
+                                    <div
+                                      key={`${activeDay.dayIndex}-${group.slotType}-${meal.foodId}-${idx}`}
+                                      className={`fm-dish-row ${meal.eaten ? 'is-eaten' : ''} ${isDishFocused ? 'is-focused-from-grocery' : ''}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        openMealDetail(activeDay.dayIndex, idx);
+                                      }}
+                                    >
+                                      <div className="fm-meal-card-main">
+                                        <MealThumbnail
+                                          meal={meal}
+                                          onPreview={() =>
+                                            setPreviewTarget({ dayIndex: activeDay.dayIndex, mealIndex: idx })
+                                          }
+                                        />
+
+                                        <div className="fm-meal-body">
+                                          <div className="fm-meal-meta">
+                                            <span className="fm-meal-kcal tabular-nums">
+                                              {meal.isManualPortion ? 'Chỉnh tay — ' : ''}
+                                              {meal.calories} kcal
+                                            </span>
+                                          </div>
+                                          <m.h4
+                                            key={meal.foodId}
+                                            className="fm-meal-title"
+                                            initial={{ opacity: 0, y: 4 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            transition={{ duration: 0.2 }}
+                                          >
+                                            {meal.name}
+                                          </m.h4>
+                                          <div className="fm-ing-chips">
+                                            {chips.map((ing) => (
+                                              <span key={ing.ingredientId} className="fm-ing-chip">
+                                                {compactFriendlyChip(ing.friendlyDisplay)}
+                                              </span>
+                                            ))}
+                                          </div>
+                                        </div>
+
+                                        <m.button
+                                          type="button"
+                                          aria-label={meal.eaten ? `Đã ăn ${meal.name}` : `Đánh dấu đã ăn ${meal.name}`}
+                                          className={`fm-circle-check ${meal.eaten ? 'is-done' : ''}`}
+                                          whileTap={{ scale: 0.85 }}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            toggleMealEaten(activeDay.dayIndex, idx);
+                                          }}
+                                        >
+                                          <CheckPopIcon size={15} />
+                                        </m.button>
+                                      </div>
+
+                                      <div className="fm-dish-actions">
+                                        <button
+                                          type="button"
+                                          aria-label={`Chọn món ${meal.name}`}
+                                          className="fm-swap-pill"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            openReplacePickerForMeal(activeDay.dayIndex, idx, meal.slotType);
+                                          }}
+                                        >
+                                          <EditPenIcon size={12} />
+                                          <span>Chọn món</span>
+                                        </button>
+
+                                        <button
+                                          type="button"
+                                          aria-label={
+                                            group.meals.length > 1
+                                              ? `Gỡ món ${meal.name}`
+                                              : `Ăn ngoài ${meal.name}`
+                                          }
+                                          title={group.meals.length > 1 ? 'Gỡ món khỏi buổi' : 'Xóa bữa ăn ngoài'}
+                                          className="fm-swap-pill"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            removeMealSlotDish(activeDay.dayIndex, idx);
+                                          }}
+                                        >
+                                          <TrashIcon size={12} />
+                                          <span>{group.meals.length > 1 ? 'Gỡ món' : 'Ăn ngoài'}</span>
+                                        </button>
+
+                                        <DiceRollButton
+                                          ariaLabel={`Xúc xắc đổi món ${meal.name}`}
+                                          title="Xúc xắc đổi món"
+                                          onRoll={() => rerollMeal(activeDay.dayIndex, idx)}
+                                        />
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+
+                              <div className="fm-meal-footer-actions">
+                                <button
+                                  type="button"
+                                  aria-label={`Thêm món vào ${meta.short}`}
+                                  className="fm-swap-pill is-primary-soft"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openAddPickerForSlot(activeDay.dayIndex, group.slotType);
+                                  }}
+                                >
+                                  <PlusTinyIcon size={13} />
+                                  <span>Thêm món</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  aria-label={`Đổi buổi ${meta.short}`}
+                                  className="fm-swap-pill"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openSwapForSlot(activeDay.dayIndex, group.slotType);
+                                  }}
+                                >
+                                  <SwapArrowsIcon size={13} />
+                                  <span>Đổi buổi</span>
+                                </button>
+
+                                {group.meals.length > 1 && (
+                                  <button
+                                    type="button"
+                                    aria-label={`Để trống ${meta.short}`}
+                                    className="fm-swap-pill"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      clearMealSlotByType(activeDay.dayIndex, group.slotType);
+                                    }}
+                                  >
+                                    <TrashIcon size={12} />
+                                    <span>Ăn ngoài</span>
+                                  </button>
+                                )}
+                              </div>
+                            </m.div>
+                          );
+
+                          if (renderIdx >= LAYOUT_PERF_CONSTANTS.MEAL_PLAN_DEFERRED_CARD_START_INDEX) {
+                            return (
+                              <div
+                                key={`${activeDay.dayIndex}-${group.slotType}-wrap`}
+                                className="fm-deferred-meal-slot"
+                              >
+                                {cardNode}
+                              </div>
+                            );
+                          }
+
+                          return cardNode;
+                        })
                       )}
                     </div>
                 )}
@@ -694,6 +790,7 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
             pickerFoods={pickerFoods}
             onClosePicker={() => setPickerTarget(null)}
             onSelectPickerFood={assignMealSlotFood}
+            onAddSlotFood={addMealSlotFood}
           />
         </Suspense>
       )}

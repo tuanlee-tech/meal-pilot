@@ -5,7 +5,7 @@ Các quyết định thiết kế đã chốt của các đợt lưu tại [phas
 
 > **Nguyên tắc thực thi**: Mỗi ticket triển khai trong **1 phiên chat mới sạch bối cảnh** bằng skill `/implement`, chọn model theo cột `Model` (tra tên model tại [docs/agents/model-routing.md](../docs/agents/model-routing.md)).
 
-## Phase 4 (Đang triển khai)
+## Phase 4 (Đã hoàn thành)
 
 Hợp nhất **Kho nguyên liệu** làm nguồn sự thật duy nhất (kèm ảnh thumbnail & Tab Mua sắm 2 chế độ), chuyển **Kho món** sang phi phân loại, nâng cấp **Tab Thực đơn** sang đa món mỗi Bữa kiểu MyFitnessPal, làm mới trang con **Hồ sơ cơ thể** với động cơ TDEE/BMI ngầm trên thiết bị, chuẩn hóa nút Primary và sửa tràn khung thẻ Tài khoản.
 
@@ -21,7 +21,7 @@ Hợp nhất **Kho nguyên liệu** làm nguồn sự thật duy nhất (kèm �
 | 2a *(song song được với 2b)* | [ingredient-catalog-mfp-profile/02 — Động cơ tính TDEE/BMI ngầm trên thiết bị và màn hình trang con Hồ sơ cơ thể mới](ingredient-catalog-mfp-profile/issues/02-dong-co-tdee-ngam-va-man-hinh-ho-so-co-the-moi.md) | `ingredient-catalog-mfp-profile/01` | `resolved` | Mạnh |
 | 2b *(song song được với 2a)* | [ingredient-catalog-mfp-profile/03 — Kho nguyên liệu hợp nhất kèm ảnh thumbnail và Tab Mua sắm hai chế độ](ingredient-catalog-mfp-profile/issues/03-kho-nguyen-lieu-hop-nhat-thumbnail-va-tab-mua-sam.md) | `ingredient-catalog-mfp-profile/01` | `resolved` | Mạnh |
 | 3 | [ingredient-catalog-mfp-profile/04 — Kho món phi phân loại liên kết hai chiều với Kho nguyên liệu và tự tính 100% Macro](ingredient-catalog-mfp-profile/issues/04-kho-mon-phi-phan-loai-dong-bo-hai-chieu-kho-nguyen-lieu.md) | `ingredient-catalog-mfp-profile/03` | `resolved` | Mạnh |
-| 4 | [ingredient-catalog-mfp-profile/05 — Thực đơn đa món mỗi Bữa kiểu MyFitnessPal và chỉnh trực tiếp khối lượng Nguyên liệu](ingredient-catalog-mfp-profile/issues/05-thuc-don-da-mon-kieu-myfitnesspal-va-chinh-khoi-luong-nguyen-lieu.md) | `ingredient-catalog-mfp-profile/04` | `ready-for-agent` | Mạnh |
+| 4 | [ingredient-catalog-mfp-profile/05 — Thực đơn đa món mỗi Bữa kiểu MyFitnessPal và chỉnh trực tiếp khối lượng Nguyên liệu](ingredient-catalog-mfp-profile/issues/05-thuc-don-da-mon-kieu-myfitnesspal-va-chinh-khoi-luong-nguyen-lieu.md) | `ingredient-catalog-mfp-profile/04` | `resolved` | Mạnh |
 
 ## Phase 3 (Đã hoàn thành)
 

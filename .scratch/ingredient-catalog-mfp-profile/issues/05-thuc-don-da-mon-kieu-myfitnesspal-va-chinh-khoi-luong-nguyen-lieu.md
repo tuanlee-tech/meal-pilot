@@ -6,12 +6,12 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Model tier:** Mạnh — nâng cấp cấu trúc Ngày thực đơn sang đa món mỗi Bữa kèm migration lưu trữ/đồng bộ và thuật toán Co giãn có chọn lọc đa món xuyên 3 tầng.
 
-- [ ] Mỗi **Bữa** trên **Tab Thực đơn** hỗ trợ thêm nhiều **Món ăn** qua nút `+ Thêm món` từ **Kho món** chung, gỡ từng món, **Đổi buổi** và tích đã ăn; giữ nguyên *"Đổi mới"* 7 ngày và Xúc xắc **Đổi món** chống trùng.
-- [ ] Thuật toán **Co giãn có chọn lọc** phân bổ calo hợp lệ cho nhiều món có nguyên liệu co giãn trong cùng buổi/ngày, bảo toàn bữa đã ăn và bữa chỉnh tay.
-- [ ] Màn hình Chi tiết món ăn bỏ hoàn toàn thanh hệ số `0.75x–1.5x`, cho phép chỉnh trực tiếp khối lượng từng **Nguyên liệu** (`+/-` hoặc nhập số) kèm nút *"Tự động cân theo hồ sơ"*.
-- [ ] Truy vết ngược từ **Mục đi chợ** ở **Tab Mua sắm**, **Bản sao lưu** JSON và Cloud Sync hoạt động chính xác với **Thực đơn tuần** đa món và dữ liệu cũ được migrate an toàn.
-- [ ] Viết test trước (TDD red-green), giữ lớp lõi thuần không phụ thuộc DOM/Framework7, `npm run verify` xanh 100% và kiểm tra trực quan PWA trên viewport `390px`.
+- [x] Mỗi **Bữa** trên **Tab Thực đơn** hỗ trợ thêm nhiều **Món ăn** qua nút `+ Thêm món` từ **Kho món** chung, gỡ từng món, **Đổi buổi** và tích đã ăn; giữ nguyên *"Đổi mới"* 7 ngày và Xúc xắc **Đổi món** chống trùng.
+- [x] Thuật toán **Co giãn có chọn lọc** phân bổ calo hợp lệ cho nhiều món có nguyên liệu co giãn trong cùng buổi/ngày, bảo toàn bữa đã ăn và bữa chỉnh tay.
+- [x] Màn hình Chi tiết món ăn bỏ hoàn toàn thanh hệ số `0.75x–1.5x`, cho phép chỉnh trực tiếp khối lượng từng **Nguyên liệu** (`+/-` hoặc nhập số) kèm nút *"Tự động cân theo hồ sơ"*.
+- [x] Truy vết ngược từ **Mục đi chợ** ở **Tab Mua sắm**, **Bản sao lưu** JSON và Cloud Sync hoạt động chính xác với **Thực đơn tuần** đa món và dữ liệu cũ được migrate an toàn.
+- [x] Viết test trước (TDD red-green), giữ lớp lõi thuần không phụ thuộc DOM/Framework7, `npm run verify` xanh 100% và kiểm tra trực quan PWA trên viewport `390px`.

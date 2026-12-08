@@ -189,7 +189,7 @@ describe('MealDetailPage — Liên kết công thức (Bookmark)', () => {
     expect(breakdownCard).not.toBeNull();
     expect(container.querySelectorAll('.fm-ing-row')).toHaveLength(vienUcGa.ingredients.length);
     expect(screen.getByText('Ức gà phi lê (sống)')).toBeInTheDocument();
-    expect(screen.getByText('150g')).toBeInTheDocument();
+    expect(screen.getByLabelText('Khối lượng Ức gà phi lê (sống)')).toHaveValue('150');
     expect(screen.getByText('~1,2 lòng bàn tay')).toBeInTheDocument();
     expect(screen.getByText('173 kcal')).toBeInTheDocument();
     expect(screen.getByText('34.5g')).toBeInTheDocument();
@@ -259,7 +259,7 @@ describe('MealDetailPage — Liên kết công thức (Bookmark)', () => {
         </F7App>,
       );
 
-      expect(screen.getAllByText('5 quả')).toHaveLength(1);
+      expect(screen.getByLabelText('Khối lượng Trứng cút luộc')).toHaveValue('5');
     }
 
     cleanup();

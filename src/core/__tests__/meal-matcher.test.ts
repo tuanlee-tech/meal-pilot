@@ -3,7 +3,7 @@ import { ERROR_CODES, NUTRITION_CONSTANTS } from '../../config/constants';
 import rawFoodDatabase from '../../data/food-database.json';
 import type { FoodItem } from '../../types/domain';
 import {
-  applyMealPortionMultiplier,
+  addFoodToMealSlot,
   applyMealStructureToWeeklyPlan,
   assignFoodToMealSlot,
   buildGroceryList,
@@ -11,8 +11,11 @@ import {
   filterFoodPoolForPicker,
   generateWeeklyPlan,
   getSlotCalorieBudget,
+  groupDayMealsBySlot,
   isScalableIngredient,
+  normalizeDayMealSlots,
   rebalanceDayMeals,
+  removeDishFromMealSlot,
   rescaleWeeklyPlan,
   resetMealPortionToAuto,
   swapMealSlots,
@@ -399,21 +402,11 @@ describe('meal-matcher (TC-10 .. TC-13)', () => {
     expect(Boolean(reAssignedDay.meals[1].isEmpty)).toBe(false);
     expect(reAssignedDay.meals[1].foodId).toBe('food_ln_mi_tron_tom_trung');
 
-    // 4. applyMealPortionMultiplier & updateMealIngredientAmount (không đổi công thức gốc, san sẻ calo khi ngày đủ bữa)
+    // 4. updateMealIngredientAmount (chỉnh trực tiếp khối lượng nguyên liệu, hỗ trợ cả 1g/3ml & NaN guard) + resetMealPortionToAuto
     const originalDish = FOOD_DATABASE.find((f) => f.id === 'food_ln_mi_tron_tom_trung')!;
     const originalBaseAmount0 = originalDish.ingredients[0].baseAmount;
 
-    const scaledManual = applyMealPortionMultiplier(reAssignedDay, 1, 1.5, {
-      targetCalories: 2000,
-      mealStructure: 4,
-      foodDatabase: FOOD_DATABASE,
-    });
-    expect(scaledManual.meals[1].isManualPortion).toBe(true);
-    expect(originalDish.ingredients[0].baseAmount).toBe(originalBaseAmount0);
-    const totalAfterMultiplier = scaledManual.meals.reduce((s, m) => s + m.calories, 0);
-    expect(Math.abs(totalAfterMultiplier - 2000)).toBeLessThanOrEqual(25);
-
-    const ingEdited = updateMealIngredientAmount(scaledManual, 1, 0, 120, {
+    const ingEdited = updateMealIngredientAmount(reAssignedDay, 1, 0, 120, {
       targetCalories: 2000,
       mealStructure: 4,
       foodDatabase: FOOD_DATABASE,
@@ -424,7 +417,14 @@ describe('meal-matcher (TC-10 .. TC-13)', () => {
     const totalAfterIngEdit = ingEdited.meals.reduce((s, m) => s + m.calories, 0);
     expect(Math.abs(totalAfterIngEdit - 2000)).toBeLessThanOrEqual(25);
 
-    const resetAuto = resetMealPortionToAuto(ingEdited, 1, {
+    const smallEdited = updateMealIngredientAmount(ingEdited, 1, 0, 3, {
+      targetCalories: 2000,
+      mealStructure: 4,
+      foodDatabase: FOOD_DATABASE,
+    });
+    expect(smallEdited.meals[1].ingredients[0].scaledAmount).toBe(3);
+
+    const resetAuto = resetMealPortionToAuto(smallEdited, 1, {
       targetCalories: 2000,
       mealStructure: 4,
       foodDatabase: FOOD_DATABASE,
@@ -452,5 +452,91 @@ describe('meal-matcher (TC-10 .. TC-13)', () => {
     const groceryBefore = buildGroceryList(daysWithEmpty, { mode: 'split_2' });
     const groceryAfter = buildGroceryList(swappedWeek, { mode: 'split_2' });
     expect(groceryAfter).not.toEqual(groceryBefore);
+  });
+
+  it('Ticket 05: Thực đơn đa món mỗi Bữa (add/remove/clear/group/normalize), Co giãn có chọn lọc đa món, bảo toàn khi đổi cấu trúc & Đổi buổi', () => {
+    const plan = generateWeeklyPlan({
+      targetCalories: 2000,
+      mealStructure: 4,
+      excludedFoodIds: [],
+      foodDatabase: FOOD_DATABASE,
+      seed: 21,
+    });
+    expect(plan.status).toBe('OK');
+    if (plan.status !== 'OK') return;
+
+    const opts = { targetCalories: 2000, mealStructure: 4 as const, foodDatabase: FOOD_DATABASE };
+
+    // 1. Thêm món thứ 2 vào Bữa Trưa -> cùng slotType='lunch', không có empty sentinel, tổng calo ngày khớp ~2000
+    const withTwoLunch = addFoodToMealSlot(plan.days[0], 'lunch', 'food_ln_suon_cot_let', opts);
+    const lunchMeals = withTwoLunch.meals.filter((m) => m.slotType === 'lunch');
+    expect(lunchMeals).toHaveLength(2);
+    expect(lunchMeals.every((m) => !m.isEmpty)).toBe(true);
+    const total2Lunch = withTwoLunch.meals.reduce((s, m) => s + m.calories, 0);
+    expect(Math.abs(total2Lunch - 2000)).toBeLessThanOrEqual(25);
+
+    // groupDayMealsBySlot gom đúng 4 nhóm
+    const groups = groupDayMealsBySlot(withTwoLunch, opts);
+    expect(groups).toHaveLength(4);
+    expect(groups[1].slotType).toBe('lunch');
+    expect(groups[1].meals).toHaveLength(2);
+    expect(groups[1].isEmpty).toBe(false);
+    expect(groups[1].totalCalories).toBe(lunchMeals[0].calories + lunchMeals[1].calories);
+
+    // 2. Bảo toàn món đã ăn & món chỉnh tay trong buổi có nhiều món
+    const firstLunchIdx = withTwoLunch.meals.findIndex((m) => m.slotType === 'lunch');
+    const secondLunchIdx = firstLunchIdx + 1;
+    const dayWithManualLunch = {
+      ...withTwoLunch,
+      meals: withTwoLunch.meals.map((m, idx) =>
+        idx === firstLunchIdx ? { ...m, eaten: true } : m,
+      ),
+    };
+    const eatenSnap = dayWithManualLunch.meals[firstLunchIdx];
+    const rebalanced = rebalanceDayMeals(dayWithManualLunch, opts);
+    expect(rebalanced.meals[firstLunchIdx]).toEqual(eatenSnap);
+    expect(rebalanced.meals[secondLunchIdx].calories).toBeGreaterThan(0);
+
+    // 3. applyMealStructureToWeeklyPlan 4 -> 3 -> 4 bảo toàn toàn bộ 2 món ở Bữa Trưa
+    const weekWith2Lunch = [withTwoLunch, ...plan.days.slice(1)];
+    const struct3 = applyMealStructureToWeeklyPlan(weekWith2Lunch, 3, {
+      targetCalories: 2000,
+      excludedFoodIds: [],
+      foodDatabase: FOOD_DATABASE,
+      seed: 22,
+    });
+    expect(struct3.status).toBe('OK');
+    if (struct3.status !== 'OK') return;
+    expect(struct3.days[0].meals.filter((m) => m.slotType === 'lunch')).toHaveLength(2);
+
+    // 4. swapMealsAcrossWeek hoán đổi toàn bộ 2 món Bữa Trưa ngày 0 với Bữa Tối ngày 3
+    const swapped = swapMealsAcrossWeek(
+      weekWith2Lunch,
+      { dayIndex: 0, slotType: 'lunch' },
+      { dayIndex: 3, slotType: 'dinner' },
+      opts,
+    );
+    expect(swapped[0].meals.filter((m) => m.slotType === 'lunch')).toHaveLength(1);
+    expect(swapped[3].meals.filter((m) => m.slotType === 'dinner')).toHaveLength(2);
+
+    // 5. Gỡ từng món: gỡ 1 món khỏi Bữa Trưa 2 món còn 1 món; gỡ món cuối -> khung bữa trống
+    const afterRemoveOne = removeDishFromMealSlot(withTwoLunch, secondLunchIdx, opts);
+    expect(afterRemoveOne.meals.filter((m) => m.slotType === 'lunch')).toHaveLength(1);
+    expect(afterRemoveOne.meals.find((m) => m.slotType === 'lunch')?.isEmpty).toBeFalsy();
+
+    const remainingLunchIdx = afterRemoveOne.meals.findIndex((m) => m.slotType === 'lunch');
+    const afterRemoveLast = removeDishFromMealSlot(afterRemoveOne, remainingLunchIdx, opts);
+    const emptyLunch = afterRemoveLast.meals.filter((m) => m.slotType === 'lunch');
+    expect(emptyLunch).toHaveLength(1);
+    expect(emptyLunch[0].isEmpty).toBe(true);
+
+    // normalizeDayMealSlots loại bỏ empty sentinel thừa nếu có
+    const malformed = {
+      ...afterRemoveOne,
+      meals: [...afterRemoveOne.meals, { ...emptyLunch[0] }],
+    };
+    const normalized = normalizeDayMealSlots(malformed, 4);
+    expect(normalized.meals.filter((m) => m.slotType === 'lunch')).toHaveLength(1);
+    expect(normalized.meals.find((m) => m.slotType === 'lunch')?.isEmpty).toBeFalsy();
   });
 });

@@ -16,7 +16,7 @@ import {
   migrateLegacyIngredientData,
 } from '../core/ingredient-catalog';
 import { resolvePersistedMealImageUrl } from '../core/meal-image';
-import { generateWeeklyPlan } from '../core/meal-matcher';
+import { generateWeeklyPlan, normalizeDayMealSlots } from '../core/meal-matcher';
 import {
   hasExistingUserData,
   isUntouchedDefaultProfileAndMetrics,
@@ -565,16 +565,21 @@ export function hydratePersistedAppState(rawInput: unknown): PersistedAppState |
     ingredientCatalog: migratedIngredients.ingredientCatalog,
     extraGroceryItems: migratedIngredients.extraGroceryItems,
     manualGroceryItems: [],
-    days: result.data.days.map((day) => ({
-      ...day,
-      meals: day.meals.map((meal) => ({
-        ...meal,
-        imageUrl: resolvePersistedMealImageUrl(
-          meal.imageUrl,
-          DEFAULT_IMAGE_BY_FOOD_ID.get(meal.foodId),
-        ),
-      })),
-    })),
+    days: result.data.days.map((day) =>
+      normalizeDayMealSlots(
+        {
+          ...day,
+          meals: day.meals.map((meal) => ({
+            ...meal,
+            imageUrl: resolvePersistedMealImageUrl(
+              meal.imageUrl,
+              DEFAULT_IMAGE_BY_FOOD_ID.get(meal.foodId),
+            ),
+          })),
+        },
+        result.data.mealStructure,
+      ),
+    ),
   };
 }
 
