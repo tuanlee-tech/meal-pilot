@@ -5,6 +5,7 @@ import { LazyMotion, MotionConfig } from 'motion/react';
 const loadMotionFeatures = () => import('./config/motion-features').then((mod) => mod.default);
 import { BottomDock, type TabKey } from './components/layout/BottomDock';
 import { FeatureErrorBoundary, FloatingToastHost } from './components/ui';
+import { APP_VERSION_LABEL } from './config/version';
 import { shouldShowOnboarding } from './core/onboarding';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { GroceryPage } from './features/grocery/GroceryPage';
@@ -107,6 +108,9 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
           <h1 className="fm-hydration-title">MealPilot</h1>
           <p className="fm-hydration-subtitle">Đang tải dữ liệu...</p>
         </div>
+        <p className="fm-hydration-version tabular-nums" data-testid="app-version">
+          {APP_VERSION_LABEL}
+        </p>
       </div>
     );
   }

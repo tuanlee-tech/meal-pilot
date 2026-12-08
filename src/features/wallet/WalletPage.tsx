@@ -9,10 +9,13 @@ import {
   MoonMinimalIcon,
   PassCardIcon,
   PlayMediaIcon,
+  RefreshIcon,
   SparklesStarIcon,
   TuneSlidersIcon,
 } from '../../components/ui';
+import { checkForPwaUpdateNow } from '../../adapters/pwa-updater';
 import { QUOTA_CONSTANTS } from '../../config/constants';
+import { APP_VERSION_LABEL } from '../../config/version';
 import {
   PROGRESS_SPRING_TRANSITION,
   WIDGET_TAP,
@@ -20,6 +23,7 @@ import {
   widgetItemVariants,
 } from '../../config/motion';
 import { clampUnitRatio } from '../../core/calculator';
+import { useAppStore } from '../../store/useAppStore';
 import { useWalletSync } from './useWalletSync';
 
 const LazyAccountSyncBar = lazy(() => import('./AccountSyncBar'));
@@ -305,6 +309,31 @@ function WalletTabContent({
           >
             <div slot="media" className="fm-ios-icon-box" style={{ background: '#0a84ff' }}>
               <BackupArchiveIcon size={16} />
+            </div>
+          </ListItem>
+
+          <ListItem
+            link="#"
+            title="Kiểm tra cập nhật"
+            after={APP_VERSION_LABEL}
+            onClick={(e: React.MouseEvent) => {
+              e.preventDefault();
+              void checkForPwaUpdateNow().then((result) => {
+                const showToast = useAppStore.getState().showToast;
+                if (result === 'updating') {
+                  showToast('Đang tải bản cập nhật mới...', 'info');
+                } else if (result === 'offline') {
+                  showToast('Cần kết nối mạng để kiểm tra cập nhật', 'error');
+                } else if (result === 'unsupported') {
+                  showToast('Trình duyệt không hỗ trợ cập nhật tự động', 'info');
+                } else {
+                  showToast(`Bạn đang dùng bản mới nhất (${APP_VERSION_LABEL})`, 'success');
+                }
+              });
+            }}
+          >
+            <div slot="media" className="fm-ios-icon-box" style={{ background: '#14b8a6' }}>
+              <RefreshIcon size={16} />
             </div>
           </ListItem>
         </List>

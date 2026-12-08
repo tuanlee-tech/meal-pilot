@@ -1,9 +1,17 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 import { PWA_CACHE_CONSTANTS } from './src/config/constants';
 import { buildIngredientImagesUrlPattern, buildMealImagesUrlPattern } from './src/core/meal-image';
+
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+  version: string;
+};
+const now = new Date();
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const buildId = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}.${pad2(now.getHours())}${pad2(now.getMinutes())}`;
 
 const REACT_VENDOR_PACKAGES = new Set(['react', 'react-dom', 'scheduler', 'zustand', 'zod', 'idb-keyval']);
 const F7_VENDOR_PACKAGES = new Set([
@@ -37,10 +45,15 @@ function resolveVendorChunk(id: string): string | undefined {
 }
 
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __APP_BUILD_ID__: JSON.stringify(buildId),
+  },
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false,
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'MealPilot',
@@ -62,6 +75,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
             urlPattern: buildMealImagesUrlPattern(),
