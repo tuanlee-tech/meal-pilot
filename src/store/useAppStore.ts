@@ -885,6 +885,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
       get().showToast('Cần gói Tự động hóa để xúc xắc đổi món!', 'error');
       return;
     }
+    const adjacentDayFoodIds: string[] = [];
+    for (const offset of [-2, -1, 1, 2]) {
+      const adjDay = state.days[dayIndex + offset];
+      if (!adjDay) continue;
+      for (const m of adjDay.meals) {
+        if (m.foodId) adjacentDayFoodIds.push(m.foodId);
+      }
+    }
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
     const nextDays = state.days.map((d, idx) =>
       idx === dayIndex
@@ -894,6 +902,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
             cookingStyle: state.cookingStyle,
             excludedFoodIds: state.excludedFoodIds,
             foodDatabase: getEffectiveFoodPool(state),
+            adjacentDayFoodIds,
           })
         : d,
     );
@@ -1034,12 +1043,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
   restoreDefaultFoodPool: () => {
     const state = get();
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
-    const restoredPool = resolveEffectiveFoodPool(
-      DEFAULT_FOODS,
-      state.customFoods,
-      state.defaultFoodOverrides,
-      [],
-    );
+    const restoredPool = getEffectiveFoodPool({
+      customFoods: state.customFoods,
+      defaultFoodOverrides: state.defaultFoodOverrides,
+      deletedDefaultFoodIds: [],
+      ingredientCatalog: state.ingredientCatalog,
+    });
     const result = generateWeeklyPlan({
       targetCalories: plan.targetCalories,
       mealStructure: state.mealStructure,
@@ -1132,12 +1141,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const nextCustomFoods = state.customFoods.filter((item) => item.id !== foodId);
     const nextExcluded = cleanExcludedFoodIds(state.excludedFoodIds, foodId);
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
-    const nextPool = resolveEffectiveFoodPool(
-      DEFAULT_FOODS,
-      nextCustomFoods,
-      state.defaultFoodOverrides,
-      state.deletedDefaultFoodIds,
-    );
+    const nextPool = getEffectiveFoodPool({
+      customFoods: nextCustomFoods,
+      defaultFoodOverrides: state.defaultFoodOverrides,
+      deletedDefaultFoodIds: state.deletedDefaultFoodIds,
+      ingredientCatalog: state.ingredientCatalog,
+    });
     const nextDays = syncFoodDeletionToWeeklyPlan(state.days, foodId, {
       targetCalories: plan.targetCalories,
       mealStructure: state.mealStructure,
@@ -1183,12 +1192,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
     };
     const nextDeleted = state.deletedDefaultFoodIds.filter((id) => id !== foodId);
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
-    const nextPool = resolveEffectiveFoodPool(
-      DEFAULT_FOODS,
-      state.customFoods,
-      nextOverrides,
-      nextDeleted,
-    );
+    const nextPool = getEffectiveFoodPool({
+      customFoods: state.customFoods,
+      defaultFoodOverrides: nextOverrides,
+      deletedDefaultFoodIds: nextDeleted,
+      ingredientCatalog: state.ingredientCatalog,
+    });
     const nextDays = syncFoodUpdateToWeeklyPlan(state.days, updatedItem, {
       targetCalories: plan.targetCalories,
       mealStructure: state.mealStructure,
@@ -1213,12 +1222,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
       : [...state.deletedDefaultFoodIds, foodId];
     const nextExcluded = cleanExcludedFoodIds(state.excludedFoodIds, foodId);
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
-    const nextPool = resolveEffectiveFoodPool(
-      DEFAULT_FOODS,
-      state.customFoods,
-      state.defaultFoodOverrides,
-      nextDeleted,
-    );
+    const nextPool = getEffectiveFoodPool({
+      customFoods: state.customFoods,
+      defaultFoodOverrides: state.defaultFoodOverrides,
+      deletedDefaultFoodIds: nextDeleted,
+      ingredientCatalog: state.ingredientCatalog,
+    });
     const nextDays = syncFoodDeletionToWeeklyPlan(state.days, foodId, {
       targetCalories: plan.targetCalories,
       mealStructure: state.mealStructure,
@@ -1241,6 +1250,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       customFoods: state.customFoods,
       defaultFoodOverrides: state.defaultFoodOverrides,
       deletedDefaultFoodIds: state.deletedDefaultFoodIds,
+      ingredientCatalog: state.ingredientCatalog,
       days: state.days,
       targetCalories: plan.targetCalories,
       mealStructure: state.mealStructure,
@@ -1266,6 +1276,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       customFoods: state.customFoods,
       defaultFoodOverrides: state.defaultFoodOverrides,
       deletedDefaultFoodIds: state.deletedDefaultFoodIds,
+      ingredientCatalog: state.ingredientCatalog,
       days: state.days,
       targetCalories: plan.targetCalories,
       mealStructure: state.mealStructure,
@@ -1583,6 +1594,16 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const state = get();
     const target = state.ingredientCatalog.find((i) => i.id === ingredientId);
     if (!target || target.origin === 'default') {
+      return;
+    }
+    const usedBy = getEffectiveFoodPool(state).find((f) =>
+      f.ingredients.some((i) => i.ingredientId === ingredientId),
+    );
+    if (usedBy) {
+      get().showToast(
+        `Không thể xóa "${target.name}" vì đang được dùng trong món "${usedBy.name}"`,
+        'error',
+      );
       return;
     }
     const nextPrices = { ...state.customPrices };

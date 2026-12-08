@@ -530,6 +530,7 @@ function migrateFoodListWithCatalog(
 
     return {
       ...food,
+      ...computeFoodNutritionTotals(hydratedIngredients),
       ingredients: hydratedIngredients,
     };
   });

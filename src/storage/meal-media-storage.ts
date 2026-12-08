@@ -917,6 +917,29 @@ function syncIngredientImageToFoodList(
   });
 }
 
+function buildIngredientImageSyncPatch(
+  state: IngredientImageMutationContext,
+  ingredientId: string,
+  nextCatalog: CatalogIngredient[],
+  nextImageUrl: string | undefined,
+): Partial<IngredientImageMutationContext> {
+  const patch: Partial<IngredientImageMutationContext> = { ingredientCatalog: nextCatalog };
+  if (state.customFoods) {
+    patch.customFoods = syncIngredientImageToFoodList(state.customFoods, ingredientId, nextImageUrl);
+  }
+  if (state.defaultFoodOverrides) {
+    const nextOverrides: DefaultFoodOverrides = {};
+    for (const [fId, fItem] of Object.entries(state.defaultFoodOverrides)) {
+      nextOverrides[fId] = syncIngredientImageToFoodList([fItem], ingredientId, nextImageUrl)[0];
+    }
+    patch.defaultFoodOverrides = nextOverrides;
+  }
+  if (state.days) {
+    patch.days = syncIngredientImageToWeeklyPlan(state.days, ingredientId, nextImageUrl);
+  }
+  return patch;
+}
+
 export async function applyIngredientImageMutation(params: {
   ingredientId: string;
   blob: Blob;
@@ -952,21 +975,7 @@ export async function applyIngredientImageMutation(params: {
   const nextCatalog = state.ingredientCatalog.map((item) =>
     item.id === params.ingredientId ? { ...item, imageUrl: mediaRef } : item,
   );
-  const patch: Partial<IngredientImageMutationContext> = { ingredientCatalog: nextCatalog };
-  if (state.customFoods) {
-    patch.customFoods = syncIngredientImageToFoodList(state.customFoods, params.ingredientId, mediaRef);
-  }
-  if (state.defaultFoodOverrides) {
-    const nextOverrides: DefaultFoodOverrides = {};
-    for (const [fId, fItem] of Object.entries(state.defaultFoodOverrides)) {
-      nextOverrides[fId] = syncIngredientImageToFoodList([fItem], params.ingredientId, mediaRef)[0];
-    }
-    patch.defaultFoodOverrides = nextOverrides;
-  }
-  if (state.days) {
-    patch.days = syncIngredientImageToWeeklyPlan(state.days, params.ingredientId, mediaRef);
-  }
-  params.commit(patch);
+  params.commit(buildIngredientImageSyncPatch(state, params.ingredientId, nextCatalog, mediaRef));
   if (!params.silent) {
     params.showToast?.(`Đã cập nhật ảnh cho "${target.name}"!`);
   }
@@ -1006,21 +1015,7 @@ export async function applyIngredientResetImageMutation(params: {
     delete copy.imageUrl;
     return copy;
   });
-  const patch: Partial<IngredientImageMutationContext> = { ingredientCatalog: nextCatalog };
-  if (state.customFoods) {
-    patch.customFoods = syncIngredientImageToFoodList(state.customFoods, params.ingredientId, undefined);
-  }
-  if (state.defaultFoodOverrides) {
-    const nextOverrides: DefaultFoodOverrides = {};
-    for (const [fId, fItem] of Object.entries(state.defaultFoodOverrides)) {
-      nextOverrides[fId] = syncIngredientImageToFoodList([fItem], params.ingredientId, undefined)[0];
-    }
-    patch.defaultFoodOverrides = nextOverrides;
-  }
-  if (state.days) {
-    patch.days = syncIngredientImageToWeeklyPlan(state.days, params.ingredientId, undefined);
-  }
-  params.commit(patch);
+  params.commit(buildIngredientImageSyncPatch(state, params.ingredientId, nextCatalog, undefined));
   if (!params.silent) {
     params.showToast?.('Đã xóa ảnh nguyên liệu', 'info');
   }

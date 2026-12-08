@@ -152,4 +152,33 @@ describe('useAppStore — Kho nguyên liệu & Ảnh thumbnail', () => {
     expect(restoredCustom.ingredients[0].pricePerUnitVnd).toBe(110);
     expect(useAppStore.getState().days[1].meals[0]).toEqual(eatenSnapshot);
   });
+
+  it('chặn xóa nguyên liệu tùy chỉnh nếu đang được dùng trong một Món ăn ở Kho món', () => {
+    const ingRes = useAppStore.getState().addCatalogIngredient({
+      name: 'Bơ sáp Đắk Lắk',
+      unit: 'g',
+      caloriesPerRef: 160,
+      proteinPerRef: 2,
+      carbsPerRef: 8.5,
+      fatPerRef: 14.7,
+      unitCategory: 'veggie',
+      groceryCategory: 'veggies_mushrooms',
+      pricePerUnitVnd: 65,
+    });
+    expect(ingRes.ok).toBe(true);
+    if (!ingRes.ok) return;
+
+    const foodRes = useAppStore.getState().addCustomFood({
+      name: 'Salad bơ sáp',
+      ingredients: [{ ingredientId: ingRes.item.id, baseAmount: 100 }],
+    });
+    expect(foodRes.ok).toBe(true);
+
+    useAppStore.getState().deleteCatalogIngredient(ingRes.item.id);
+    expect(
+      useAppStore.getState().ingredientCatalog.some((i) => i.id === ingRes.item.id),
+    ).toBe(true);
+    expect(useAppStore.getState().toast?.tone).toBe('error');
+    expect(useAppStore.getState().toast?.text).toContain('Salad bơ sáp');
+  });
 });

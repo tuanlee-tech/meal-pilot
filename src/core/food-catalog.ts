@@ -9,6 +9,7 @@ import type {
   MealSlotType,
   MealStructure,
   PlannedMeal,
+  ScaledIngredient,
 } from '../types/domain';
 import {
   resolveCanonicalIngredientId,
@@ -252,10 +253,10 @@ export function syncFoodImageToWeeklyPlan(
   return changedAnyDay ? nextDays : [...days];
 }
 
-export function syncIngredientImageToWeeklyPlan(
+function mapUneatenMealIngredients(
   days: readonly DayMealPlan[],
   ingredientId: string,
-  nextImageUrl: string | undefined,
+  transform: (ing: ScaledIngredient) => ScaledIngredient,
 ): DayMealPlan[] {
   let changedAnyDay = false;
   const nextDays = days.map((day) => {
@@ -266,16 +267,15 @@ export function syncIngredientImageToWeeklyPlan(
       }
       let changedMeal = false;
       const nextIngredients = meal.ingredients.map((ing) => {
-        if (ing.ingredientId !== ingredientId || ing.imageUrl === nextImageUrl) {
+        if (ing.ingredientId !== ingredientId) {
+          return ing;
+        }
+        const updated = transform(ing);
+        if (updated === ing) {
           return ing;
         }
         changedMeal = true;
-        if (nextImageUrl) {
-          return { ...ing, imageUrl: nextImageUrl };
-        }
-        const rest = { ...ing };
-        delete rest.imageUrl;
-        return rest;
+        return updated;
       });
       if (!changedMeal) {
         return meal;
@@ -292,39 +292,32 @@ export function syncIngredientImageToWeeklyPlan(
   return changedAnyDay ? nextDays : [...days];
 }
 
+export function syncIngredientImageToWeeklyPlan(
+  days: readonly DayMealPlan[],
+  ingredientId: string,
+  nextImageUrl: string | undefined,
+): DayMealPlan[] {
+  return mapUneatenMealIngredients(days, ingredientId, (ing) => {
+    if (ing.imageUrl === nextImageUrl) {
+      return ing;
+    }
+    if (nextImageUrl) {
+      return { ...ing, imageUrl: nextImageUrl };
+    }
+    const rest = { ...ing };
+    delete rest.imageUrl;
+    return rest;
+  });
+}
+
 export function syncIngredientPriceToWeeklyPlan(
   days: readonly DayMealPlan[],
   ingredientId: string,
   nextPriceVnd: number,
 ): DayMealPlan[] {
-  let changedAnyDay = false;
-  const nextDays = days.map((day) => {
-    let changedDay = false;
-    const nextMeals = day.meals.map((meal) => {
-      if (isEmptyMeal(meal) || meal.eaten) {
-        return meal;
-      }
-      let changedMeal = false;
-      const nextIngredients = meal.ingredients.map((ing) => {
-        if (ing.ingredientId !== ingredientId || ing.pricePerUnitVnd === nextPriceVnd) {
-          return ing;
-        }
-        changedMeal = true;
-        return { ...ing, pricePerUnitVnd: nextPriceVnd };
-      });
-      if (!changedMeal) {
-        return meal;
-      }
-      changedDay = true;
-      return { ...meal, ingredients: nextIngredients };
-    });
-    if (!changedDay) {
-      return day;
-    }
-    changedAnyDay = true;
-    return { ...day, meals: nextMeals };
-  });
-  return changedAnyDay ? nextDays : [...days];
+  return mapUneatenMealIngredients(days, ingredientId, (ing) =>
+    ing.pricePerUnitVnd === nextPriceVnd ? ing : { ...ing, pricePerUnitVnd: nextPriceVnd },
+  );
 }
 
 export function syncIngredientUpdateToWeeklyPlan(params: {
@@ -492,6 +485,7 @@ export function restoreSingleDefaultFoodState(params: {
   customFoods: readonly FoodItem[];
   defaultFoodOverrides: DefaultFoodOverrides;
   deletedDefaultFoodIds: readonly string[];
+  ingredientCatalog?: readonly CatalogIngredient[];
   days: readonly DayMealPlan[];
   targetCalories: number;
   mealStructure?: MealStructure;
@@ -520,8 +514,10 @@ export function restoreSingleDefaultFoodState(params: {
     params.customFoods,
     nextOverrides,
     nextDeleted,
+    params.ingredientCatalog,
   );
-  const nextDays = syncFoodUpdateToWeeklyPlan(params.days, baseFood, {
+  const projectedFood = nextPool.find((f) => f.id === params.foodId) ?? baseFood;
+  const nextDays = syncFoodUpdateToWeeklyPlan(params.days, projectedFood, {
     targetCalories: params.targetCalories,
     mealStructure: params.mealStructure,
     foodDatabase: nextPool,
@@ -531,7 +527,7 @@ export function restoreSingleDefaultFoodState(params: {
     defaultFoodOverrides: nextOverrides,
     deletedDefaultFoodIds: nextDeleted,
     days: nextDays,
-    restoredFood: baseFood,
+    restoredFood: projectedFood,
   };
 }
 
@@ -544,6 +540,7 @@ export function restoreAllDefaultFoodsState(params: {
   customFoods: readonly FoodItem[];
   defaultFoodOverrides: DefaultFoodOverrides;
   deletedDefaultFoodIds: readonly string[];
+  ingredientCatalog?: readonly CatalogIngredient[];
   days: readonly DayMealPlan[];
   targetCalories: number;
   mealStructure?: MealStructure;
@@ -553,13 +550,19 @@ export function restoreAllDefaultFoodsState(params: {
   days: DayMealPlan[];
 } {
   const overriddenIds = Object.keys(params.defaultFoodOverrides);
-  const nextPool = resolveEffectiveFoodPool(params.defaultFoods, params.customFoods, {}, []);
+  const nextPool = resolveEffectiveFoodPool(
+    params.defaultFoods,
+    params.customFoods,
+    {},
+    [],
+    params.ingredientCatalog,
+  );
 
   let nextDays = [...params.days];
   for (const foodId of overriddenIds) {
-    const baseFood = params.defaultFoods.find((f) => f.id === foodId);
-    if (baseFood) {
-      nextDays = syncFoodUpdateToWeeklyPlan(nextDays, baseFood, {
+    const projectedFood = nextPool.find((f) => f.id === foodId);
+    if (projectedFood) {
+      nextDays = syncFoodUpdateToWeeklyPlan(nextDays, projectedFood, {
         targetCalories: params.targetCalories,
         mealStructure: params.mealStructure,
         foodDatabase: nextPool,

@@ -6,12 +6,15 @@ import {
 import {
   buildCatalogEntries,
   filterCatalogEntries,
-  resolveEffectiveFoodPool,
   type CatalogOriginFilter,
 } from '../../core/food-catalog';
 import {
+  computeFoodNutritionTotals,
+  computeIngredientNutritionForAmount,
+  filterCatalogIngredients,
   formatIngredientRefLabel,
   getIngredientMarketUnitLabel,
+  resolveFoodIngredientFromCatalog,
   type CatalogIngredientDraft,
 } from '../../core/ingredient-catalog';
 import { formatMacroGrams } from '../../core/unit-converter';
@@ -84,6 +87,82 @@ export function formatCatalogIngredientMeta(ing: CatalogIngredient): string {
   return `${ing.caloriesPerRef} kcal/${refLabel} | Đ ${formatMacroGrams(ing.proteinPerRef)}g / TB ${formatMacroGrams(ing.carbsPerRef)}g / B ${formatMacroGrams(ing.fatPerRef)}g | ${marketPrice}đ/${marketUnit}`;
 }
 
+export function computeSelectedIngredientsPreview(
+  selectedIngredients: ReadonlyArray<{
+    ingredientId: string;
+    amountInput: string;
+    scalable: boolean;
+    portionNote?: string;
+  }>,
+  catalogById: ReadonlyMap<string, CatalogIngredient>,
+) {
+  const rows: Array<{
+    ingredient: CatalogIngredient;
+    amount: number;
+    nutrition: ReturnType<typeof computeIngredientNutritionForAmount>;
+    scalable: boolean;
+    unitLabel: string;
+  }> = [];
+  const resolved = [];
+  for (const sel of selectedIngredients) {
+    const cat = catalogById.get(sel.ingredientId);
+    if (!cat) continue;
+    const normalized = sel.amountInput.trim().replace(',', '.');
+    const parsed = normalized ? Number(normalized) : 0;
+    const amount = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    const nutrition = computeIngredientNutritionForAmount(cat, amount);
+    const unitLabel = cat.unit === 'piece' ? getIngredientMarketUnitLabel(cat.unit, cat.unitCategory) : cat.unit;
+    rows.push({ ingredient: cat, amount, nutrition, scalable: sel.scalable, unitLabel });
+    resolved.push(
+      resolveFoodIngredientFromCatalog(
+        {
+          ingredientId: cat.id,
+          baseAmount: amount,
+          scalable: sel.scalable,
+          portionNote: sel.portionNote,
+        },
+        cat,
+      ),
+    );
+  }
+  return {
+    rows,
+    totals: computeFoodNutritionTotals(resolved),
+  };
+}
+
+export function buildQuickIngredientDraft(params: {
+  name: string;
+  unit: IngredientUnit;
+  caloriesInput: string;
+  proteinInput: string;
+  carbsInput: string;
+  fatInput: string;
+  priceDigits: string;
+  unitCategory: IngredientUnitCategory;
+  groceryCategory: GroceryCategory;
+  scalable: boolean;
+}): CatalogIngredientDraft {
+  const parseNum = (raw: string) => {
+    const n = Number(raw.trim().replace(',', '.'));
+    return Number.isFinite(n) ? n : 0;
+  };
+  const multiplier = params.unit === 'piece' ? 1 : 1000;
+  const marketPrice = Number(params.priceDigits || '0');
+  return {
+    name: params.name,
+    unit: params.unit,
+    caloriesPerRef: parseNum(params.caloriesInput),
+    proteinPerRef: parseNum(params.proteinInput),
+    carbsPerRef: parseNum(params.carbsInput),
+    fatPerRef: parseNum(params.fatInput),
+    unitCategory: params.unitCategory,
+    groceryCategory: params.groceryCategory,
+    pricePerUnitVnd: marketPrice / multiplier,
+    scalable: params.scalable,
+  };
+}
+
 export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions>) {
   const customFoods = useAppStore((s) => s.customFoods);
   const defaultFoodOverrides = useAppStore((s) => s.defaultFoodOverrides);
@@ -102,8 +181,22 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
   const setIngredientImageStore = useAppStore((s) => s.setIngredientImage);
 
   const [query, setQuery] = useState('');
+  const [ingSearchQuery, setIngSearchQuery] = useState('');
   const [originFilter, setOriginFilter] = useState<CatalogOriginFilter>('all');
   const [showDeleted, setShowDeleted] = useState(false);
+
+  const catalogById = useMemo(() => {
+    const map = new Map<string, CatalogIngredient>();
+    for (const ing of ingredientCatalog) {
+      map.set(ing.id, ing);
+    }
+    return map;
+  }, [ingredientCatalog]);
+
+  const filteredCatalogIngredients = useMemo(
+    () => filterCatalogIngredients(ingredientCatalog, { query: ingSearchQuery }),
+    [ingredientCatalog, ingSearchQuery],
+  );
 
   const allCatalogEntries = useMemo(
     () =>
@@ -300,6 +393,10 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
     defaultFoodOverrides,
     deletedDefaultFoodIds,
     ingredientCatalog,
+    catalogById,
+    filteredCatalogIngredients,
+    ingSearchQuery,
+    setIngSearchQuery,
     allCatalogEntries,
     filteredEntries,
     counts,

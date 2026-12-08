@@ -31,13 +31,8 @@ import { isCloudMealMediaRef } from '../../core/cloud-meal-media';
 import { type CustomFoodIngredientRef } from '../../core/custom-food';
 import { inferIngredientScalable } from '../../core/food-catalog';
 import {
-  computeFoodNutritionTotals,
-  computeIngredientNutritionForAmount,
-  filterCatalogIngredients,
   formatIngredientRefLabel,
   getIngredientMarketUnitLabel,
-  resolveFoodIngredientFromCatalog,
-  type CatalogIngredientDraft,
 } from '../../core/ingredient-catalog';
 import { isLocalMealMediaRef, resolveMealImageAttrs } from '../../core/meal-image';
 import { formatMacroGrams } from '../../core/unit-converter';
@@ -55,6 +50,8 @@ import type {
   IngredientUnitCategory,
 } from '../../types/domain';
 import {
+  buildQuickIngredientDraft,
+  computeSelectedIngredientsPreview,
   formatCatalogIngredientMeta,
   GROCERY_CATEGORY_OPTIONS,
   INGREDIENT_UNIT_OPTIONS,
@@ -110,7 +107,10 @@ export function CustomFoodsPage({
 }: CustomFoodsPageProps) {
   const {
     customFoods,
-    ingredientCatalog,
+    catalogById,
+    filteredCatalogIngredients,
+    ingSearchQuery,
+    setIngSearchQuery,
     filteredEntries,
     counts,
     query,
@@ -142,7 +142,6 @@ export function CustomFoodsPage({
   const [videoUrl, setVideoUrl] = useState('');
   const [prepNote, setPrepNote] = useState('');
   const [selectedIngredients, setSelectedIngredients] = useState<SelectedDishIngredient[]>([]);
-  const [ingSearchQuery, setIngSearchQuery] = useState('');
   const [pendingImageAction, setPendingImageAction] = useState<PendingImageAction>({ kind: 'keep' });
   const [isProcessingImage, setIsProcessingImage] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -178,42 +177,10 @@ export function CustomFoodsPage({
     };
   }, [newIngPendingImg]);
 
-  const catalogById = useMemo(() => {
-    const map = new Map<string, CatalogIngredient>();
-    for (const ing of ingredientCatalog) {
-      map.set(ing.id, ing);
-    }
-    return map;
-  }, [ingredientCatalog]);
-
-  const filteredCatalogIngredients = useMemo(
-    () => filterCatalogIngredients(ingredientCatalog, { query: ingSearchQuery }),
-    [ingredientCatalog, ingSearchQuery],
+  const resolvedDishPreview = useMemo(
+    () => computeSelectedIngredientsPreview(selectedIngredients, catalogById),
+    [selectedIngredients, catalogById],
   );
-
-  const resolvedDishPreview = useMemo(() => {
-    const resolved: FoodIngredient[] = [];
-    for (const sel of selectedIngredients) {
-      const cat = catalogById.get(sel.ingredientId);
-      if (!cat) continue;
-      const amount = Math.max(0, parseOptionalNumber(sel.amountInput, 0));
-      resolved.push(
-        resolveFoodIngredientFromCatalog(
-          {
-            ingredientId: cat.id,
-            baseAmount: amount,
-            scalable: sel.scalable,
-            portionNote: sel.portionNote,
-          },
-          cat,
-        ),
-      );
-    }
-    return {
-      ingredients: resolved,
-      totals: computeFoodNutritionTotals(resolved),
-    };
-  }, [selectedIngredients, catalogById]);
 
   const resetQuickIngredientForm = () => {
     setNewIngName('');
@@ -371,20 +338,18 @@ export function CustomFoodsPage({
       setNewIngError('Định lượng dùng trong món phải lớn hơn 0');
       return;
     }
-    const multiplier = newIngUnit === 'piece' ? 1 : 1000;
-    const marketPrice = Number(newIngPriceDigits || '0');
-    const draft: CatalogIngredientDraft = {
+    const draft = buildQuickIngredientDraft({
       name: newIngName,
       unit: newIngUnit,
-      caloriesPerRef: parseOptionalNumber(newIngCal, 0),
-      proteinPerRef: parseOptionalNumber(newIngProtein, 0),
-      carbsPerRef: parseOptionalNumber(newIngCarbs, 0),
-      fatPerRef: parseOptionalNumber(newIngFat, 0),
+      caloriesInput: newIngCal,
+      proteinInput: newIngProtein,
+      carbsInput: newIngCarbs,
+      fatInput: newIngFat,
+      priceDigits: newIngPriceDigits,
       unitCategory: newIngUnitCat,
       groceryCategory: newIngGroceryCat,
-      pricePerUnitVnd: marketPrice / multiplier,
       scalable: newIngScalable,
-    };
+    });
 
     const res = addCatalogIngredient(draft);
     if (!res.ok) {
@@ -1163,14 +1128,12 @@ export function CustomFoodsPage({
               </BlockTitle>
               {selectedIngredients.length > 0 && (
                 <List mediaList strongIos outlineIos insetIos dividersIos>
-                  {selectedIngredients.map((sel, idx) => {
-                    const cat = catalogById.get(sel.ingredientId);
-                    if (!cat) return null;
-                    const amt = Math.max(0, parseOptionalNumber(sel.amountInput, 0));
-                    const nut = computeIngredientNutritionForAmount(cat, amt);
+                  {resolvedDishPreview.rows.map((row, idx) => {
+                    const cat = row.ingredient;
+                    const nut = row.nutrition;
                     return (
                       <ListItem
-                        key={`${sel.ingredientId}_${idx}`}
+                        key={`${cat.id}_${idx}`}
                         title={cat.name}
                         subtitle={`${nut.calories} kcal | Đ ${formatMacroGrams(nut.proteinGrams)}g / TB ${formatMacroGrams(nut.carbsGrams)}g / B ${formatMacroGrams(nut.fatGrams)}g`}
                       >
@@ -1183,16 +1146,16 @@ export function CustomFoodsPage({
                             inputMode="decimal"
                             aria-label={`Định lượng ${cat.name}`}
                             className="fm-food-ing-amount-input"
-                            value={sel.amountInput}
+                            value={selectedIngredients[idx]?.amountInput ?? String(row.amount)}
                             onChange={(e) => handleChangeSelectedAmount(idx, e.target.value)}
                           />
                           <span style={{ fontSize: '11.5px', color: 'var(--fm-text-muted)' }}>
-                            {cat.unit === 'piece' ? 'quả' : cat.unit}
+                            {row.unitLabel}
                           </span>
                           <Toggle
                             data-ing-scalable-id={cat.id}
                             aria-label={`Co giãn nguyên liệu ${cat.name}`}
-                            checked={sel.scalable}
+                            checked={row.scalable}
                             onToggleChange={(checked: boolean) =>
                               handleToggleIngredientScalable(idx, checked)
                             }
@@ -1240,7 +1203,7 @@ export function CustomFoodsPage({
               </div>
 
               <div className="fm-food-ing-picker-list">
-                {filteredCatalogIngredients.slice(0, 20).map((cat) => {
+                {filteredCatalogIngredients.map((cat) => {
                   const alreadyAdded = selectedIngredients.some((s) => s.ingredientId === cat.id);
                   return (
                     <div key={cat.id} className="fm-food-ing-picker-row">
@@ -1258,7 +1221,14 @@ export function CustomFoodsPage({
                         aria-label={`Chọn nguyên liệu ${cat.name}`}
                         onClick={() => handleSelectCatalogIngredient(cat)}
                       >
-                        {alreadyAdded ? 'Đã thêm' : '+ Chọn'}
+                        {alreadyAdded ? (
+                          'Đã thêm'
+                        ) : (
+                          <>
+                            <PlusTinyIcon size={12} />
+                            <span>Chọn</span>
+                          </>
+                        )}
                       </button>
                     </div>
                   );

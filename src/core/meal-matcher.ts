@@ -596,7 +596,7 @@ export function rescaleWeeklyPlan(
 export function rerollSingleMeal(
   dayPlan: DayMealPlan,
   mealIndex: number,
-  options: GenerateWeeklyPlanOptions,
+  options: GenerateWeeklyPlanOptions & { adjacentDayFoodIds?: readonly string[] },
 ): DayMealPlan {
   const current = dayPlan.meals[mealIndex];
   if (!current) return dayPlan;
@@ -610,9 +610,14 @@ export function rerollSingleMeal(
       .filter((m, idx) => idx !== mealIndex && !isEmptyMeal(m))
       .map((m) => m.foodId),
   );
-  const tier1 = pool.filter((item) => item.id !== current.foodId && !otherDayIds.has(item.id));
-  const tier2 = pool.filter((item) => item.id !== current.foodId);
-  const candidates = tier1.length > 0 ? tier1 : tier2.length > 0 ? tier2 : pool;
+  const adjacentSet = new Set(options.adjacentDayFoodIds ?? []);
+  const tier1 = pool.filter(
+    (item) => item.id !== current.foodId && !otherDayIds.has(item.id) && !adjacentSet.has(item.id),
+  );
+  const tier2 = pool.filter((item) => item.id !== current.foodId && !otherDayIds.has(item.id));
+  const tier3 = pool.filter((item) => item.id !== current.foodId);
+  const candidates =
+    tier1.length > 0 ? tier1 : tier2.length > 0 ? tier2 : tier3.length > 0 ? tier3 : pool;
   const rng = createRng(options.seed);
   const picked = candidates[Math.floor(rng() * candidates.length)];
 
