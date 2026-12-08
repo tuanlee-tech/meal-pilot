@@ -394,3 +394,13 @@ button.fm-auth-google-btn {
   color: #10b981;
 }
 
+.fm-wallet-version-footer {
+  margin: 14px 16px 6px;
+  text-align: center;
+  font-size: var(--fm-text-micro);
+  font-weight: 500;
+  color: var(--fm-text-muted);
+  opacity: 0.72;
+  letter-spacing: 0.02em;
+}
+

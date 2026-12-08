@@ -15,7 +15,7 @@ import {
 } from '../../components/ui';
 import { checkForPwaUpdateNow } from '../../adapters/pwa-updater';
 import { QUOTA_CONSTANTS } from '../../config/constants';
-import { APP_VERSION_LABEL } from '../../config/version';
+import { APP_VERSION, APP_VERSION_LABEL } from '../../config/version';
 import {
   PROGRESS_SPRING_TRANSITION,
   WIDGET_TAP,
@@ -315,7 +315,7 @@ function WalletTabContent({
           <ListItem
             link="#"
             title="Kiểm tra cập nhật"
-            after={APP_VERSION_LABEL}
+            after={`v${APP_VERSION}`}
             onClick={(e: React.MouseEvent) => {
               e.preventDefault();
               void checkForPwaUpdateNow().then((result) => {
@@ -338,6 +338,10 @@ function WalletTabContent({
           </ListItem>
         </List>
         </m.div>
+
+        <div className="fm-wallet-version-footer tabular-nums" data-testid="wallet-app-version">
+          MealPilot {APP_VERSION_LABEL}
+        </div>
       </m.div>
     </>
   );
