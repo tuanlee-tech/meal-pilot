@@ -174,6 +174,7 @@ export const MEAL_IMAGE_CONSTANTS = {
   FETCH_PRIORITY_HIGH: 'high',
   LOCAL_MEDIA_PREFIX: 'media:',
   INGREDIENT_MEDIA_PREFIX: 'media:ing:',
+  INGREDIENT_PUBLIC_PATH_PREFIX: '/ingredients/',
   INGREDIENT_STORAGE_KEY_PREFIX: 'ing--',
   LOCAL_MEDIA_DB_NAME: 'mealpilot-media',
   LOCAL_MEDIA_STORE_NAME: 'meal-images',
@@ -207,6 +208,8 @@ export const PWA_CACHE_CONSTANTS = {
   MEAL_IMAGES_CACHE_NAME: 'mealpilot-meal-images-v1',
   MEAL_IMAGES_MAX_ENTRIES: 60,
   MEAL_IMAGES_MAX_AGE_SECONDS: 30 * 24 * 60 * 60,
+  INGREDIENT_IMAGES_CACHE_NAME: 'mealpilot-ingredient-images-v1',
+  INGREDIENT_IMAGES_MAX_ENTRIES: 120,
 } as const;
 
 export const BACKUP_CONSTANTS = {

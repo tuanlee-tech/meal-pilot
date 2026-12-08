@@ -239,4 +239,55 @@ describe('ingredient-catalog (TDD — Kho nguyên liệu dùng chung)', () => {
     expect(syntheticIng?.caloriesPerRef).toBe(620);
     expect(syntheticIng?.proteinPerRef).toBe(34.5);
   });
+
+  it('cả 69 nguyên liệu gốc đều có imageUrl /ingredients/*.webp và backfill an toàn cho catalog cũ', () => {
+    const catalog = buildDefaultIngredientCatalog(DEFAULT_FOODS);
+    expect(catalog).toHaveLength(69);
+    for (const ing of catalog) {
+      expect(ing.imageUrl).toBe(`/ingredients/${ing.id}.webp`);
+    }
+
+    const migrated = migrateLegacyIngredientData({
+      defaultFoods: DEFAULT_FOODS,
+      existingCatalog: [
+        {
+          id: 'ing_chicken_breast',
+          name: 'Ức gà phi lê (sống)',
+          unit: 'g',
+          referenceAmount: 100,
+          caloriesPerRef: 115,
+          proteinPerRef: 23,
+          carbsPerRef: 0,
+          fatPerRef: 1.5,
+          unitCategory: 'protein_meat',
+          groceryCategory: 'meat_seafood',
+          pricePerUnitVnd: 110,
+          scalable: true,
+          origin: 'default',
+        },
+        {
+          id: 'ing_egg',
+          name: 'Trứng gà nguyên quả',
+          unit: 'piece',
+          referenceAmount: 1,
+          caloriesPerRef: 72,
+          proteinPerRef: 6.3,
+          carbsPerRef: 0.4,
+          fatPerRef: 4.8,
+          unitCategory: 'egg',
+          groceryCategory: 'eggs_dairy_tofu',
+          pricePerUnitVnd: 3500,
+          scalable: true,
+          imageUrl: 'media:ing:ing_egg',
+          origin: 'default',
+        },
+      ],
+    });
+
+    const backfilledChicken = migrated.ingredientCatalog.find((i) => i.id === 'ing_chicken_breast')!;
+    expect(backfilledChicken.imageUrl).toBe('/ingredients/ing_chicken_breast.webp');
+
+    const customEgg = migrated.ingredientCatalog.find((i) => i.id === 'ing_egg')!;
+    expect(customEgg.imageUrl).toBe('media:ing:ing_egg');
+  });
 });

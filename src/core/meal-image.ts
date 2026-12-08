@@ -108,6 +108,16 @@ export function buildMealImagesUrlPattern(): RegExp {
 }
 
 /**
+ * Tạo RegExp khớp URL đầy đủ (`url.href`) của ảnh nguyên liệu WebP cho Workbox RegExpRoute.
+ */
+export function buildIngredientImagesUrlPattern(): RegExp {
+  return new RegExp(
+    `${escapeRegExp(MEAL_IMAGE_CONSTANTS.INGREDIENT_PUBLIC_PATH_PREFIX)}[^/?#]+${escapeRegExp(MEAL_IMAGE_CONSTANTS.FORMAT_EXTENSION)}$`,
+    'i',
+  );
+}
+
+/**
  * Chuẩn hóa `imageUrl` khi hydrate từ storage: nâng cấp đường dẫn `/meals/*.png` cũ sang `-160w.webp`.
  */
 export function resolvePersistedMealImageUrl(

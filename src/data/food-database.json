@@ -11,7 +11,7 @@
     ],
     "isDryForLunch": false,
     "baseCalories": 400,
-    "baseProtein": 39.0,
+    "baseProtein": 39,
     "baseCarbs": 47.2,
     "baseFat": 4.9,
     "prepNote": "Xay/băm ức gà trộn khoai tây luộc 5p nghiền, bột bắp, gia vị; vo viên nướng NCKD 10p/mặt. Ăn kèm dưa leo, tương ớt.",
@@ -28,8 +28,9 @@
         "pricePerUnitVnd": 110,
         "calories": 173,
         "proteinGrams": 34.5,
-        "carbsGrams": 0.0,
-        "fatGrams": 2.3
+        "carbsGrams": 0,
+        "fatGrams": 2.3,
+        "imageUrl": "/ingredients/ing_chicken_breast.webp"
       },
       {
         "ingredientId": "ing_potato",
@@ -43,7 +44,8 @@
         "calories": 139,
         "proteinGrams": 3.6,
         "carbsGrams": 30.6,
-        "fatGrams": 0.2
+        "fatGrams": 0.2,
+        "imageUrl": "/ingredients/ing_potato.webp"
       },
       {
         "ingredientId": "ing_cornstarch",
@@ -55,9 +57,10 @@
         "groceryCategory": "sauces_spices",
         "pricePerUnitVnd": 60,
         "calories": 36,
-        "proteinGrams": 0.0,
-        "carbsGrams": 9.0,
-        "fatGrams": 0.0
+        "proteinGrams": 0,
+        "carbsGrams": 9,
+        "fatGrams": 0,
+        "imageUrl": "/ingredients/ing_cornstarch.webp"
       },
       {
         "ingredientId": "ing_cucumber",
@@ -71,7 +74,8 @@
         "calories": 15,
         "proteinGrams": 0.7,
         "carbsGrams": 3.6,
-        "fatGrams": 0.1
+        "fatGrams": 0.1,
+        "imageUrl": "/ingredients/ing_cucumber.webp"
       },
       {
         "ingredientId": "ing_chili_sauce_oil_spray",
@@ -84,8 +88,9 @@
         "pricePerUnitVnd": 120,
         "calories": 37,
         "proteinGrams": 0.2,
-        "carbsGrams": 4.0,
-        "fatGrams": 2.3
+        "carbsGrams": 4,
+        "fatGrams": 2.3,
+        "imageUrl": "/ingredients/ing_chili_sauce_oil_spray.webp"
       }
     ],
     "imageUrl": "/meals/food_bf_vien_uc_ga_khoai_tay_1332d804-160w.webp"
@@ -120,8 +125,9 @@
         "pricePerUnitVnd": 140,
         "calories": 325,
         "proteinGrams": 12.5,
-        "carbsGrams": 45.0,
-        "fatGrams": 10.0
+        "carbsGrams": 45,
+        "fatGrams": 10,
+        "imageUrl": "/ingredients/ing_mandu.webp"
       },
       {
         "ingredientId": "ing_silken_tofu",
@@ -133,9 +139,10 @@
         "groceryCategory": "eggs_dairy_tofu",
         "pricePerUnitVnd": 60,
         "calories": 66,
-        "proteinGrams": 6.0,
+        "proteinGrams": 6,
         "carbsGrams": 2.4,
-        "fatGrams": 3.4
+        "fatGrams": 3.4,
+        "imageUrl": "/ingredients/ing_silken_tofu.webp"
       },
       {
         "ingredientId": "ing_kimchi",
@@ -147,9 +154,10 @@
         "groceryCategory": "veggies_mushrooms",
         "pricePerUnitVnd": 90,
         "calories": 18,
-        "proteinGrams": 1.0,
+        "proteinGrams": 1,
         "carbsGrams": 3.2,
-        "fatGrams": 0.2
+        "fatGrams": 0.2,
+        "imageUrl": "/ingredients/ing_kimchi.webp"
       },
       {
         "ingredientId": "ing_enoki_scallion",
@@ -161,9 +169,10 @@
         "groceryCategory": "veggies_mushrooms",
         "pricePerUnitVnd": 80,
         "calories": 28,
-        "proteinGrams": 2.0,
+        "proteinGrams": 2,
         "carbsGrams": 5.5,
-        "fatGrams": 0.2
+        "fatGrams": 0.2,
+        "imageUrl": "/ingredients/ing_enoki_scallion.webp"
       },
       {
         "ingredientId": "ing_gochujang",
@@ -177,7 +186,8 @@
         "calories": 17,
         "proteinGrams": 0.4,
         "carbsGrams": 3.5,
-        "fatGrams": 0.1
+        "fatGrams": 0.1,
+        "imageUrl": "/ingredients/ing_gochujang.webp"
       }
     ]
   },
@@ -211,8 +221,9 @@
         "pricePerUnitVnd": 110,
         "calories": 173,
         "proteinGrams": 34.5,
-        "carbsGrams": 0.0,
-        "fatGrams": 2.3
+        "carbsGrams": 0,
+        "fatGrams": 2.3,
+        "imageUrl": "/ingredients/ing_chicken_breast.webp"
       },
       {
         "ingredientId": "ing_rice_paper",
@@ -226,7 +237,8 @@
         "calories": 146,
         "proteinGrams": 2.2,
         "carbsGrams": 34.2,
-        "fatGrams": 0.0
+        "fatGrams": 0,
+        "imageUrl": "/ingredients/ing_rice_paper.webp"
       },
       {
         "ingredientId": "ing_wood_ear_carrot",
@@ -240,7 +252,8 @@
         "calories": 22,
         "proteinGrams": 0.8,
         "carbsGrams": 4.8,
-        "fatGrams": 0.1
+        "fatGrams": 0.1,
+        "imageUrl": "/ingredients/ing_wood_ear_carrot.webp"
       },
       {
         "ingredientId": "ing_cucumber_lettuce_herbs",
@@ -254,7 +267,8 @@
         "calories": 22,
         "proteinGrams": 1.2,
         "carbsGrams": 4.5,
-        "fatGrams": 0.2
+        "fatGrams": 0.2,
+        "imageUrl": "/ingredients/ing_cucumber_lettuce_herbs.webp"
       },
       {
         "ingredientId": "ing_oil_diluted_fish_sauce",
@@ -267,8 +281,9 @@
         "pricePerUnitVnd": 120,
         "calories": 55,
         "proteinGrams": 0.8,
-        "carbsGrams": 2.0,
-        "fatGrams": 5.0
+        "carbsGrams": 2,
+        "fatGrams": 5,
+        "imageUrl": "/ingredients/ing_oil_diluted_fish_sauce.webp"
       }
     ]
   },
@@ -300,9 +315,10 @@
         "groceryCategory": "meat_seafood",
         "pricePerUnitVnd": 260,
         "calories": 102,
-        "proteinGrams": 24.0,
-        "carbsGrams": 0.0,
-        "fatGrams": 0.6
+        "proteinGrams": 24,
+        "carbsGrams": 0,
+        "fatGrams": 0.6,
+        "imageUrl": "/ingredients/ing_shrimp.webp"
       },
       {
         "ingredientId": "ing_banh_canh",
@@ -314,9 +330,10 @@
         "groceryCategory": "carbs_snacks",
         "pricePerUnitVnd": 35,
         "calories": 172,
-        "proteinGrams": 3.0,
-        "carbsGrams": 39.0,
-        "fatGrams": 0.3
+        "proteinGrams": 3,
+        "carbsGrams": 39,
+        "fatGrams": 0.3,
+        "imageUrl": "/ingredients/ing_banh_canh.webp"
       },
       {
         "ingredientId": "ing_quail_egg",
@@ -330,7 +347,8 @@
         "calories": 80,
         "proteinGrams": 6.5,
         "carbsGrams": 0.2,
-        "fatGrams": 5.5
+        "fatGrams": 5.5,
+        "imageUrl": "/ingredients/ing_quail_egg.webp"
       },
       {
         "ingredientId": "ing_straw_mushroom_carrot_onion",
@@ -344,7 +362,8 @@
         "calories": 42,
         "proteinGrams": 2.2,
         "carbsGrams": 8.5,
-        "fatGrams": 0.2
+        "fatGrams": 0.2,
+        "imageUrl": "/ingredients/ing_straw_mushroom_carrot_onion.webp"
       },
       {
         "ingredientId": "ing_cornstarch_oil_saute",
@@ -356,9 +375,10 @@
         "groceryCategory": "sauces_spices",
         "pricePerUnitVnd": 100,
         "calories": 41,
-        "proteinGrams": 0.0,
+        "proteinGrams": 0,
         "carbsGrams": 4.5,
-        "fatGrams": 2.5
+        "fatGrams": 2.5,
+        "imageUrl": "/ingredients/ing_cornstarch_oil_saute.webp"
       }
     ]
   },
@@ -376,7 +396,7 @@
     "baseCalories": 368,
     "baseProtein": 42.9,
     "baseCarbs": 42.1,
-    "baseFat": 2.0,
+    "baseFat": 2,
     "prepNote": "Xay ức gà, tôm, cà rốt, hành tím, hành lá, hạt nêm, tiêu; gói bằng bánh tráng mỏng rồi hấp chín 8-10p.",
     "imageUrl": "/meals/food_bf_ha_cao_tom_ga_66d334c5-160w.webp",
     "videoUrl": "https://www.facebook.com/reel/2630621484060306",
@@ -391,9 +411,10 @@
         "groceryCategory": "meat_seafood",
         "pricePerUnitVnd": 110,
         "calories": 115,
-        "proteinGrams": 23.0,
-        "carbsGrams": 0.0,
-        "fatGrams": 1.5
+        "proteinGrams": 23,
+        "carbsGrams": 0,
+        "fatGrams": 1.5,
+        "imageUrl": "/ingredients/ing_chicken_breast.webp"
       },
       {
         "ingredientId": "ing_shrimp",
@@ -405,9 +426,10 @@
         "groceryCategory": "meat_seafood",
         "pricePerUnitVnd": 260,
         "calories": 68,
-        "proteinGrams": 16.0,
-        "carbsGrams": 0.0,
-        "fatGrams": 0.4
+        "proteinGrams": 16,
+        "carbsGrams": 0,
+        "fatGrams": 0.4,
+        "imageUrl": "/ingredients/ing_shrimp.webp"
       },
       {
         "ingredientId": "ing_rice_paper",
@@ -421,7 +443,8 @@
         "calories": 146,
         "proteinGrams": 2.2,
         "carbsGrams": 34.2,
-        "fatGrams": 0.0
+        "fatGrams": 0,
+        "imageUrl": "/ingredients/ing_rice_paper.webp"
       },
       {
         "ingredientId": "ing_carrot_shallot_scallion",
@@ -435,7 +458,8 @@
         "calories": 24,
         "proteinGrams": 0.7,
         "carbsGrams": 5.4,
-        "fatGrams": 0.1
+        "fatGrams": 0.1,
+        "imageUrl": "/ingredients/ing_carrot_shallot_scallion.webp"
       },
       {
         "ingredientId": "ing_soy_sauce_seasoning",
@@ -447,9 +471,10 @@
         "groceryCategory": "sauces_spices",
         "pricePerUnitVnd": 90,
         "calories": 15,
-        "proteinGrams": 1.0,
+        "proteinGrams": 1,
         "carbsGrams": 2.5,
-        "fatGrams": 0.0
+        "fatGrams": 0,
+        "imageUrl": "/ingredients/ing_soy_sauce_seasoning.webp"
       }
     ]
   },
@@ -466,7 +491,7 @@
     "isDryForLunch": false,
     "baseCalories": 310,
     "baseProtein": 40.3,
-    "baseCarbs": 15.0,
+    "baseCarbs": 15,
     "baseFat": 9.2,
     "prepNote": "Ướp thịt bò cùng nước tương pha, xếp lên nấm đùi gà thái lát và hành lá, hấp 15-20p. (Lưu ý: Món gốc không kèm tinh bột, rất ít carb; có thể ăn kèm thêm 100g cơm hoặc 1 củ khoai nhỏ nếu cần thêm năng lượng buổi sáng).",
     "imageUrl": "/meals/food_ln_bo_nam_nuoc_tuong_b5378aa9-160w.webp",
@@ -483,8 +508,9 @@
         "pricePerUnitVnd": 280,
         "calories": 224,
         "proteinGrams": 33.6,
-        "carbsGrams": 0.0,
-        "fatGrams": 8.8
+        "carbsGrams": 0,
+        "fatGrams": 8.8,
+        "imageUrl": "/ingredients/ing_lean_beef.webp"
       },
       {
         "ingredientId": "ing_king_oyster_mushroom",
@@ -497,8 +523,9 @@
         "pricePerUnitVnd": 90,
         "calories": 53,
         "proteinGrams": 4.8,
-        "carbsGrams": 9.0,
-        "fatGrams": 0.4
+        "carbsGrams": 9,
+        "fatGrams": 0.4,
+        "imageUrl": "/ingredients/ing_king_oyster_mushroom.webp"
       },
       {
         "ingredientId": "ing_scallion_garlic_ginger",
@@ -512,7 +539,8 @@
         "calories": 8,
         "proteinGrams": 0.4,
         "carbsGrams": 1.5,
-        "fatGrams": 0.0
+        "fatGrams": 0,
+        "imageUrl": "/ingredients/ing_scallion_garlic_ginger.webp"
       },
       {
         "ingredientId": "ing_sweet_soy_sauce",
@@ -526,7 +554,8 @@
         "calories": 25,
         "proteinGrams": 1.5,
         "carbsGrams": 4.5,
-        "fatGrams": 0.0
+        "fatGrams": 0,
+        "imageUrl": "/ingredients/ing_sweet_soy_sauce.webp"
       }
     ]
   },
@@ -557,9 +586,10 @@
         "groceryCategory": "carbs_snacks",
         "pricePerUnitVnd": 30,
         "calories": 154,
-        "proteinGrams": 4.0,
-        "carbsGrams": 34.0,
-        "fatGrams": 0.2
+        "proteinGrams": 4,
+        "carbsGrams": 34,
+        "fatGrams": 0.2,
+        "imageUrl": "/ingredients/ing_potato.webp"
       },
       {
         "ingredientId": "ing_shrimp",
@@ -571,9 +601,10 @@
         "groceryCategory": "meat_seafood",
         "pricePerUnitVnd": 260,
         "calories": 85,
-        "proteinGrams": 20.0,
-        "carbsGrams": 0.0,
-        "fatGrams": 0.5
+        "proteinGrams": 20,
+        "carbsGrams": 0,
+        "fatGrams": 0.5,
+        "imageUrl": "/ingredients/ing_shrimp.webp"
       },
       {
         "ingredientId": "ing_straw_mushroom",
@@ -587,7 +618,8 @@
         "calories": 32,
         "proteinGrams": 3.2,
         "carbsGrams": 4.8,
-        "fatGrams": 0.3
+        "fatGrams": 0.3,
+        "imageUrl": "/ingredients/ing_straw_mushroom.webp"
       },
       {
         "ingredientId": "ing_fresh_milk",
@@ -599,9 +631,10 @@
         "groceryCategory": "eggs_dairy_tofu",
         "pricePerUnitVnd": 40,
         "calories": 60,
-        "proteinGrams": 3.0,
+        "proteinGrams": 3,
         "carbsGrams": 4.8,
-        "fatGrams": 3.2
+        "fatGrams": 3.2,
+        "imageUrl": "/ingredients/ing_fresh_milk.webp"
       },
       {
         "ingredientId": "ing_cheese_slice",
@@ -614,8 +647,9 @@
         "pricePerUnitVnd": 350,
         "calories": 60,
         "proteinGrams": 3.5,
-        "carbsGrams": 1.0,
-        "fatGrams": 4.5
+        "carbsGrams": 1,
+        "fatGrams": 4.5,
+        "imageUrl": "/ingredients/ing_cheese_slice.webp"
       },
       {
         "ingredientId": "ing_cornstarch_oil_spray",
@@ -627,9 +661,10 @@
         "groceryCategory": "sauces_spices",
         "pricePerUnitVnd": 120,
         "calories": 63,
-        "proteinGrams": 0.0,
+        "proteinGrams": 0,
         "carbsGrams": 4.5,
-        "fatGrams": 5.0
+        "fatGrams": 5,
+        "imageUrl": "/ingredients/ing_cornstarch_oil_spray.webp"
       }
     ],
     "imageUrl": "/meals/food_bf_khoai_tay_sot_kem_93e84906-160w.webp"
@@ -646,7 +681,7 @@
     ],
     "isDryForLunch": true,
     "baseCalories": 517,
-    "baseProtein": 38.0,
+    "baseProtein": 38,
     "baseCarbs": 53.5,
     "baseFat": 15.1,
     "prepNote": "Áp chảo/nướng cốt lết heo, rim cùng 20ml sốt Teriyaki + 20ml nước lọc. Ăn kèm cơm và salad sốt mè.",
@@ -664,8 +699,9 @@
         "pricePerUnitVnd": 150,
         "calories": 218,
         "proteinGrams": 31.5,
-        "carbsGrams": 0.0,
-        "fatGrams": 9.0
+        "carbsGrams": 0,
+        "fatGrams": 9,
+        "imageUrl": "/ingredients/ing_pork_chop.webp"
       },
       {
         "ingredientId": "ing_cooked_rice",
@@ -677,9 +713,10 @@
         "groceryCategory": "carbs_snacks",
         "pricePerUnitVnd": 20,
         "calories": 195,
-        "proteinGrams": 4.0,
-        "carbsGrams": 42.0,
-        "fatGrams": 0.5
+        "proteinGrams": 4,
+        "carbsGrams": 42,
+        "fatGrams": 0.5,
+        "imageUrl": "/ingredients/ing_cooked_rice.webp"
       },
       {
         "ingredientId": "ing_teriyaki_sauce",
@@ -691,9 +728,10 @@
         "groceryCategory": "sauces_spices",
         "pricePerUnitVnd": 200,
         "calories": 26,
-        "proteinGrams": 1.0,
+        "proteinGrams": 1,
         "carbsGrams": 5.5,
-        "fatGrams": 0.0
+        "fatGrams": 0,
+        "imageUrl": "/ingredients/ing_teriyaki_sauce.webp"
       },
       {
         "ingredientId": "ing_salad_lettuce_tomato",
@@ -705,9 +743,10 @@
         "groceryCategory": "veggies_mushrooms",
         "pricePerUnitVnd": 40,
         "calories": 18,
-        "proteinGrams": 1.0,
+        "proteinGrams": 1,
         "carbsGrams": 3.5,
-        "fatGrams": 0.1
+        "fatGrams": 0.1,
+        "imageUrl": "/ingredients/ing_salad_lettuce_tomato.webp"
       },
       {
         "ingredientId": "ing_sesame_dressing",
@@ -721,7 +760,8 @@
         "calories": 60,
         "proteinGrams": 0.5,
         "carbsGrams": 2.5,
-        "fatGrams": 5.5
+        "fatGrams": 5.5,
+        "imageUrl": "/ingredients/ing_sesame_dressing.webp"
       }
     ]
   },
@@ -753,9 +793,10 @@
         "groceryCategory": "meat_seafood",
         "pricePerUnitVnd": 260,
         "calories": 102,
-        "proteinGrams": 24.0,
-        "carbsGrams": 0.0,
-        "fatGrams": 0.6
+        "proteinGrams": 24,
+        "carbsGrams": 0,
+        "fatGrams": 0.6,
+        "imageUrl": "/ingredients/ing_shrimp.webp"
       },
       {
         "ingredientId": "ing_egg",
@@ -767,9 +808,10 @@
         "groceryCategory": "eggs_dairy_tofu",
         "pricePerUnitVnd": 3500,
         "calories": 144,
-        "proteinGrams": 12.0,
-        "carbsGrams": 1.0,
-        "fatGrams": 10.0
+        "proteinGrams": 12,
+        "carbsGrams": 1,
+        "fatGrams": 10,
+        "imageUrl": "/ingredients/ing_egg.webp"
       },
       {
         "ingredientId": "ing_cooked_rice",
@@ -781,9 +823,10 @@
         "groceryCategory": "carbs_snacks",
         "pricePerUnitVnd": 20,
         "calories": 195,
-        "proteinGrams": 4.0,
-        "carbsGrams": 42.0,
-        "fatGrams": 0.5
+        "proteinGrams": 4,
+        "carbsGrams": 42,
+        "fatGrams": 0.5,
+        "imageUrl": "/ingredients/ing_cooked_rice.webp"
       },
       {
         "ingredientId": "ing_teriyaki_sauce",
@@ -795,9 +838,10 @@
         "groceryCategory": "sauces_spices",
         "pricePerUnitVnd": 200,
         "calories": 26,
-        "proteinGrams": 1.0,
+        "proteinGrams": 1,
         "carbsGrams": 5.5,
-        "fatGrams": 0.0
+        "fatGrams": 0,
+        "imageUrl": "/ingredients/ing_teriyaki_sauce.webp"
       },
       {
         "ingredientId": "ing_mayo_frying_oil",
@@ -809,9 +853,10 @@
         "groceryCategory": "sauces_spices",
         "pricePerUnitVnd": 200,
         "calories": 56,
-        "proteinGrams": 0.0,
+        "proteinGrams": 0,
         "carbsGrams": 0.4,
-        "fatGrams": 6.0
+        "fatGrams": 6,
+        "imageUrl": "/ingredients/ing_mayo_frying_oil.webp"
       },
       {
         "ingredientId": "ing_scallion",
@@ -824,8 +869,9 @@
         "pricePerUnitVnd": 40,
         "calories": 5,
         "proteinGrams": 0.3,
-        "carbsGrams": 1.0,
-        "fatGrams": 0.0
+        "carbsGrams": 1,
+        "fatGrams": 0,
+        "imageUrl": "/ingredients/ing_scallion.webp"
       }
     ],
     "imageUrl": "/meals/food_ln_trung_chien_tom_960cd5b0-160w.webp"
@@ -859,9 +905,10 @@
         "groceryCategory": "carbs_snacks",
         "pricePerUnitVnd": 90,
         "calories": 225,
-        "proteinGrams": 7.0,
-        "carbsGrams": 46.0,
-        "fatGrams": 1.0
+        "proteinGrams": 7,
+        "carbsGrams": 46,
+        "fatGrams": 1,
+        "imageUrl": "/ingredients/ing_dry_noodle.webp"
       },
       {
         "ingredientId": "ing_shrimp",
@@ -873,9 +920,10 @@
         "groceryCategory": "meat_seafood",
         "pricePerUnitVnd": 260,
         "calories": 102,
-        "proteinGrams": 24.0,
-        "carbsGrams": 0.0,
-        "fatGrams": 0.6
+        "proteinGrams": 24,
+        "carbsGrams": 0,
+        "fatGrams": 0.6,
+        "imageUrl": "/ingredients/ing_shrimp.webp"
       },
       {
         "ingredientId": "ing_egg",
@@ -887,9 +935,10 @@
         "groceryCategory": "eggs_dairy_tofu",
         "pricePerUnitVnd": 3500,
         "calories": 72,
-        "proteinGrams": 6.0,
+        "proteinGrams": 6,
         "carbsGrams": 0.5,
-        "fatGrams": 5.0
+        "fatGrams": 5,
+        "imageUrl": "/ingredients/ing_egg.webp"
       },
       {
         "ingredientId": "ing_bok_choy",
@@ -903,7 +952,8 @@
         "calories": 18,
         "proteinGrams": 1.8,
         "carbsGrams": 2.6,
-        "fatGrams": 0.2
+        "fatGrams": 0.2,
+        "imageUrl": "/ingredients/ing_bok_choy.webp"
       },
       {
         "ingredientId": "ing_noodle_mixing_sauce",
@@ -915,9 +965,10 @@
         "groceryCategory": "sauces_spices",
         "pricePerUnitVnd": 120,
         "calories": 46,
-        "proteinGrams": 1.0,
+        "proteinGrams": 1,
         "carbsGrams": 4.5,
-        "fatGrams": 2.5
+        "fatGrams": 2.5,
+        "imageUrl": "/ingredients/ing_noodle_mixing_sauce.webp"
       }
     ]
   },
@@ -951,8 +1002,9 @@
         "pricePerUnitVnd": 110,
         "calories": 184,
         "proteinGrams": 36.8,
-        "carbsGrams": 0.0,
-        "fatGrams": 2.4
+        "carbsGrams": 0,
+        "fatGrams": 2.4,
+        "imageUrl": "/ingredients/ing_chicken_breast.webp"
       },
       {
         "ingredientId": "ing_cooked_rice",
@@ -964,9 +1016,10 @@
         "groceryCategory": "carbs_snacks",
         "pricePerUnitVnd": 20,
         "calories": 195,
-        "proteinGrams": 4.0,
-        "carbsGrams": 42.0,
-        "fatGrams": 0.5
+        "proteinGrams": 4,
+        "carbsGrams": 42,
+        "fatGrams": 0.5,
+        "imageUrl": "/ingredients/ing_cooked_rice.webp"
       },
       {
         "ingredientId": "ing_corn",
@@ -978,9 +1031,10 @@
         "groceryCategory": "carbs_snacks",
         "pricePerUnitVnd": 40,
         "calories": 52,
-        "proteinGrams": 2.0,
+        "proteinGrams": 2,
         "carbsGrams": 11.5,
-        "fatGrams": 0.7
+        "fatGrams": 0.7,
+        "imageUrl": "/ingredients/ing_corn.webp"
       },
       {
         "ingredientId": "ing_broccoli",
@@ -994,7 +1048,8 @@
         "calories": 41,
         "proteinGrams": 3.4,
         "carbsGrams": 7.9,
-        "fatGrams": 0.4
+        "fatGrams": 0.4,
+        "imageUrl": "/ingredients/ing_broccoli.webp"
       },
       {
         "ingredientId": "ing_butter",
@@ -1006,9 +1061,10 @@
         "groceryCategory": "eggs_dairy_tofu",
         "pricePerUnitVnd": 300,
         "calories": 50,
-        "proteinGrams": 0.0,
-        "carbsGrams": 0.0,
-        "fatGrams": 5.7
+        "proteinGrams": 0,
+        "carbsGrams": 0,
+        "fatGrams": 5.7,
+        "imageUrl": "/ingredients/ing_butter.webp"
       },
       {
         "ingredientId": "ing_cornstarch_fish_chili_sauce",
@@ -1020,9 +1076,10 @@
         "groceryCategory": "sauces_spices",
         "pricePerUnitVnd": 100,
         "calories": 42,
-        "proteinGrams": 1.0,
+        "proteinGrams": 1,
         "carbsGrams": 9.5,
-        "fatGrams": 0.0
+        "fatGrams": 0,
+        "imageUrl": "/ingredients/ing_cornstarch_fish_chili_sauce.webp"
       }
     ]
   },
@@ -1055,8 +1112,9 @@
         "pricePerUnitVnd": 120,
         "calories": 200,
         "proteinGrams": 31.2,
-        "carbsGrams": 0.0,
-        "fatGrams": 7.2
+        "carbsGrams": 0,
+        "fatGrams": 7.2,
+        "imageUrl": "/ingredients/ing_chicken_thigh.webp"
       },
       {
         "ingredientId": "ing_cooked_rice",
@@ -1068,9 +1126,10 @@
         "groceryCategory": "carbs_snacks",
         "pricePerUnitVnd": 20,
         "calories": 195,
-        "proteinGrams": 4.0,
-        "carbsGrams": 42.0,
-        "fatGrams": 0.5
+        "proteinGrams": 4,
+        "carbsGrams": 42,
+        "fatGrams": 0.5,
+        "imageUrl": "/ingredients/ing_cooked_rice.webp"
       },
       {
         "ingredientId": "ing_teriyaki_sauce",
@@ -1082,9 +1141,10 @@
         "groceryCategory": "sauces_spices",
         "pricePerUnitVnd": 200,
         "calories": 26,
-        "proteinGrams": 1.0,
+        "proteinGrams": 1,
         "carbsGrams": 5.5,
-        "fatGrams": 0.0
+        "fatGrams": 0,
+        "imageUrl": "/ingredients/ing_teriyaki_sauce.webp"
       },
       {
         "ingredientId": "ing_salad_greens",
@@ -1096,9 +1156,10 @@
         "groceryCategory": "veggies_mushrooms",
         "pricePerUnitVnd": 40,
         "calories": 18,
-        "proteinGrams": 1.0,
+        "proteinGrams": 1,
         "carbsGrams": 3.5,
-        "fatGrams": 0.1
+        "fatGrams": 0.1,
+        "imageUrl": "/ingredients/ing_salad_greens.webp"
       },
       {
         "ingredientId": "ing_sesame_dressing",
@@ -1112,7 +1173,8 @@
         "calories": 60,
         "proteinGrams": 0.5,
         "carbsGrams": 2.5,
-        "fatGrams": 5.5
+        "fatGrams": 5.5,
+        "imageUrl": "/ingredients/ing_sesame_dressing.webp"
       }
     ],
     "imageUrl": "/meals/food_ln_ga_sot_teriyaki_d767453d-160w.webp"
@@ -1146,8 +1208,9 @@
         "pricePerUnitVnd": 120,
         "calories": 175,
         "proteinGrams": 27.3,
-        "carbsGrams": 0.0,
-        "fatGrams": 6.3
+        "carbsGrams": 0,
+        "fatGrams": 6.3,
+        "imageUrl": "/ingredients/ing_chicken_thigh.webp"
       },
       {
         "ingredientId": "ing_egg",
@@ -1159,9 +1222,10 @@
         "groceryCategory": "eggs_dairy_tofu",
         "pricePerUnitVnd": 3500,
         "calories": 144,
-        "proteinGrams": 12.0,
-        "carbsGrams": 1.0,
-        "fatGrams": 10.0
+        "proteinGrams": 12,
+        "carbsGrams": 1,
+        "fatGrams": 10,
+        "imageUrl": "/ingredients/ing_egg.webp"
       },
       {
         "ingredientId": "ing_cooked_rice",
@@ -1173,9 +1237,10 @@
         "groceryCategory": "carbs_snacks",
         "pricePerUnitVnd": 20,
         "calories": 195,
-        "proteinGrams": 4.0,
-        "carbsGrams": 42.0,
-        "fatGrams": 0.5
+        "proteinGrams": 4,
+        "carbsGrams": 42,
+        "fatGrams": 0.5,
+        "imageUrl": "/ingredients/ing_cooked_rice.webp"
       },
       {
         "ingredientId": "ing_onion_scallion",
@@ -1189,7 +1254,8 @@
         "calories": 28,
         "proteinGrams": 0.8,
         "carbsGrams": 6.3,
-        "fatGrams": 0.1
+        "fatGrams": 0.1,
+        "imageUrl": "/ingredients/ing_onion_scallion.webp"
       },
       {
         "ingredientId": "ing_oyakodon_broth_sauce",
@@ -1201,9 +1267,10 @@
         "groceryCategory": "sauces_spices",
         "pricePerUnitVnd": 90,
         "calories": 20,
-        "proteinGrams": 1.0,
+        "proteinGrams": 1,
         "carbsGrams": 3.8,
-        "fatGrams": 0.0
+        "fatGrams": 0,
+        "imageUrl": "/ingredients/ing_oyakodon_broth_sauce.webp"
       }
     ],
     "imageUrl": "/meals/food_ln_com_ga_oyakodon_ecdd8643-160w.webp"
@@ -1237,8 +1304,9 @@
         "pricePerUnitVnd": 280,
         "calories": 210,
         "proteinGrams": 31.5,
-        "carbsGrams": 0.0,
-        "fatGrams": 8.3
+        "carbsGrams": 0,
+        "fatGrams": 8.3,
+        "imageUrl": "/ingredients/ing_lean_beef.webp"
       },
       {
         "ingredientId": "ing_cooked_rice",
@@ -1250,9 +1318,10 @@
         "groceryCategory": "carbs_snacks",
         "pricePerUnitVnd": 20,
         "calories": 195,
-        "proteinGrams": 4.0,
-        "carbsGrams": 42.0,
-        "fatGrams": 0.5
+        "proteinGrams": 4,
+        "carbsGrams": 42,
+        "fatGrams": 0.5,
+        "imageUrl": "/ingredients/ing_cooked_rice.webp"
       },
       {
         "ingredientId": "ing_corn",
@@ -1266,7 +1335,8 @@
         "calories": 43,
         "proteinGrams": 1.6,
         "carbsGrams": 9.5,
-        "fatGrams": 0.6
+        "fatGrams": 0.6,
+        "imageUrl": "/ingredients/ing_corn.webp"
       },
       {
         "ingredientId": "ing_onion_bell_pepper_scallion",
@@ -1278,9 +1348,10 @@
         "groceryCategory": "veggies_mushrooms",
         "pricePerUnitVnd": 55,
         "calories": 30,
-        "proteinGrams": 1.0,
+        "proteinGrams": 1,
         "carbsGrams": 6.5,
-        "fatGrams": 0.2
+        "fatGrams": 0.2,
+        "imageUrl": "/ingredients/ing_onion_bell_pepper_scallion.webp"
       },
       {
         "ingredientId": "ing_pepper_sauce_oil",
@@ -1294,7 +1365,8 @@
         "calories": 55,
         "proteinGrams": 1.2,
         "carbsGrams": 7.5,
-        "fatGrams": 2.5
+        "fatGrams": 2.5,
+        "imageUrl": "/ingredients/ing_pepper_sauce_oil.webp"
       }
     ],
     "imageUrl": "/meals/food_ln_bo_pepper_lunch_02153b2c-160w.webp"
@@ -1312,9 +1384,9 @@
     ],
     "isDryForLunch": false,
     "baseCalories": 250,
-    "baseProtein": 12.0,
-    "baseCarbs": 36.0,
-    "baseFat": 6.0,
+    "baseProtein": 12,
+    "baseCarbs": 36,
+    "baseFat": 6,
     "prepNote": "Ăn tại bàn làm việc trước khi tan ca 45 phút để đủ sức tập.",
     "ingredients": [
       {
@@ -1328,7 +1400,8 @@
         "calories": 130,
         "proteinGrams": 5.5,
         "carbsGrams": 30.2,
-        "fatGrams": 0.3
+        "fatGrams": 0.3,
+        "imageUrl": "/ingredients/ing_sweet_potato.webp"
       },
       {
         "ingredientId": "ing_yogurt",
@@ -1341,7 +1414,8 @@
         "calories": 62,
         "proteinGrams": 3.5,
         "carbsGrams": 4.8,
-        "fatGrams": 2.8
+        "fatGrams": 2.8,
+        "imageUrl": "/ingredients/ing_yogurt.webp"
       },
       {
         "ingredientId": "ing_pumpkin_seed",
@@ -1352,9 +1426,10 @@
         "groceryCategory": "carbs_snacks",
         "pricePerUnitVnd": 300,
         "calories": 58,
-        "proteinGrams": 3.0,
-        "carbsGrams": 1.0,
-        "fatGrams": 2.9
+        "proteinGrams": 3,
+        "carbsGrams": 1,
+        "fatGrams": 2.9,
+        "imageUrl": "/ingredients/ing_pumpkin_seed.webp"
       }
     ],
     "imageUrl": "/meals/food_sn_khoai_sua_chua_b37b98bd-160w.webp"
@@ -1371,9 +1446,9 @@
     ],
     "isDryForLunch": false,
     "baseCalories": 240,
-    "baseProtein": 11.0,
-    "baseCarbs": 30.0,
-    "baseFat": 9.0,
+    "baseProtein": 11,
+    "baseCarbs": 30,
+    "baseFat": 9,
     "prepNote": "Bữa phụ nhanh gọn tại văn phòng trước khi đi bộ.",
     "imageUrl": "/meals/food_sn_chuoi_trung_hat_bi_f222c5d8-160w.webp",
     "ingredients": [
@@ -1386,9 +1461,10 @@
         "groceryCategory": "carbs_snacks",
         "pricePerUnitVnd": 25,
         "calories": 110,
-        "proteinGrams": 2.0,
+        "proteinGrams": 2,
         "carbsGrams": 28.5,
-        "fatGrams": 1.1
+        "fatGrams": 1.1,
+        "imageUrl": "/ingredients/ing_banana.webp"
       },
       {
         "ingredientId": "ing_egg",
@@ -1399,9 +1475,10 @@
         "groceryCategory": "eggs_dairy_tofu",
         "pricePerUnitVnd": 3500,
         "calories": 72,
-        "proteinGrams": 6.0,
+        "proteinGrams": 6,
         "carbsGrams": 0.5,
-        "fatGrams": 5.0
+        "fatGrams": 5,
+        "imageUrl": "/ingredients/ing_egg.webp"
       },
       {
         "ingredientId": "ing_pumpkin_seed",
@@ -1412,9 +1489,10 @@
         "groceryCategory": "carbs_snacks",
         "pricePerUnitVnd": 300,
         "calories": 58,
-        "proteinGrams": 3.0,
-        "carbsGrams": 1.0,
-        "fatGrams": 2.9
+        "proteinGrams": 3,
+        "carbsGrams": 1,
+        "fatGrams": 2.9,
+        "imageUrl": "/ingredients/ing_pumpkin_seed.webp"
       }
     ]
   },
@@ -1430,9 +1508,9 @@
     ],
     "isDryForLunch": false,
     "baseCalories": 230,
-    "baseProtein": 10.0,
-    "baseCarbs": 32.0,
-    "baseFat": 7.0,
+    "baseProtein": 10,
+    "baseCarbs": 32,
+    "baseFat": 7,
     "prepNote": "Bơm glycogen nhẹ nhàng trước buổi tập kháng lực.",
     "imageUrl": "/meals/food_sn_sua_chua_bap_my_636b867a-160w.webp",
     "ingredients": [
@@ -1445,9 +1523,10 @@
         "groceryCategory": "eggs_dairy_tofu",
         "pricePerUnitVnd": 80,
         "calories": 92,
-        "proteinGrams": 5.0,
-        "carbsGrams": 7.0,
-        "fatGrams": 4.2
+        "proteinGrams": 5,
+        "carbsGrams": 7,
+        "fatGrams": 4.2,
+        "imageUrl": "/ingredients/ing_yogurt.webp"
       },
       {
         "ingredientId": "ing_corn",
@@ -1458,9 +1537,10 @@
         "groceryCategory": "carbs_snacks",
         "pricePerUnitVnd": 40,
         "calories": 138,
-        "proteinGrams": 5.0,
-        "carbsGrams": 25.0,
-        "fatGrams": 2.8
+        "proteinGrams": 5,
+        "carbsGrams": 25,
+        "fatGrams": 2.8,
+        "imageUrl": "/ingredients/ing_corn.webp"
       }
     ]
   },
@@ -1478,7 +1558,7 @@
     "baseCalories": 519,
     "baseProtein": 37.9,
     "baseCarbs": 57.6,
-    "baseFat": 15.0,
+    "baseFat": 15,
     "prepNote": "Xếp cơm, cà rốt, nấm đông cô, dưa leo, cải xanh, tôm thẻ, trứng, mè rang. Trộn sốt (1 mc tương ớt HQ + 1/2 mcf dầu mè + 1/2 mc nước tương + 1/2 mc mayo + 1/2 mcf đường).",
     "videoUrl": "https://www.facebook.com/reel/1617052509848752",
     "ingredients": [
@@ -1494,7 +1574,8 @@
         "calories": 169,
         "proteinGrams": 3.5,
         "carbsGrams": 36.4,
-        "fatGrams": 0.4
+        "fatGrams": 0.4,
+        "imageUrl": "/ingredients/ing_cooked_rice.webp"
       },
       {
         "ingredientId": "ing_shrimp",
@@ -1506,9 +1587,10 @@
         "groceryCategory": "meat_seafood",
         "pricePerUnitVnd": 260,
         "calories": 102,
-        "proteinGrams": 24.0,
-        "carbsGrams": 0.0,
-        "fatGrams": 0.6
+        "proteinGrams": 24,
+        "carbsGrams": 0,
+        "fatGrams": 0.6,
+        "imageUrl": "/ingredients/ing_shrimp.webp"
       },
       {
         "ingredientId": "ing_egg",
@@ -1520,9 +1602,10 @@
         "groceryCategory": "eggs_dairy_tofu",
         "pricePerUnitVnd": 3500,
         "calories": 72,
-        "proteinGrams": 6.0,
+        "proteinGrams": 6,
         "carbsGrams": 0.5,
-        "fatGrams": 5.0
+        "fatGrams": 5,
+        "imageUrl": "/ingredients/ing_egg.webp"
       },
       {
         "ingredientId": "ing_bibimbap_veggie_mix",
@@ -1536,7 +1619,8 @@
         "calories": 48,
         "proteinGrams": 2.8,
         "carbsGrams": 9.5,
-        "fatGrams": 0.3
+        "fatGrams": 0.3,
+        "imageUrl": "/ingredients/ing_bibimbap_veggie_mix.webp"
       },
       {
         "ingredientId": "ing_bibimbap_sauce_sesame",
@@ -1550,7 +1634,8 @@
         "calories": 128,
         "proteinGrams": 1.6,
         "carbsGrams": 11.2,
-        "fatGrams": 8.7
+        "fatGrams": 8.7,
+        "imageUrl": "/ingredients/ing_bibimbap_sauce_sesame.webp"
       }
     ],
     "imageUrl": "/meals/food_dn_com_tron_han_quoc_76a12da2-160w.webp"
@@ -1584,8 +1669,9 @@
         "pricePerUnitVnd": 110,
         "calories": 184,
         "proteinGrams": 36.8,
-        "carbsGrams": 0.0,
-        "fatGrams": 2.4
+        "carbsGrams": 0,
+        "fatGrams": 2.4,
+        "imageUrl": "/ingredients/ing_chicken_breast.webp"
       },
       {
         "ingredientId": "ing_silken_tofu",
@@ -1597,9 +1683,10 @@
         "groceryCategory": "eggs_dairy_tofu",
         "pricePerUnitVnd": 60,
         "calories": 66,
-        "proteinGrams": 6.0,
+        "proteinGrams": 6,
         "carbsGrams": 2.4,
-        "fatGrams": 3.4
+        "fatGrams": 3.4,
+        "imageUrl": "/ingredients/ing_silken_tofu.webp"
       },
       {
         "ingredientId": "ing_tomato",
@@ -1613,7 +1700,8 @@
         "calories": 29,
         "proteinGrams": 1.4,
         "carbsGrams": 6.2,
-        "fatGrams": 0.3
+        "fatGrams": 0.3,
+        "imageUrl": "/ingredients/ing_tomato.webp"
       },
       {
         "ingredientId": "ing_tomato_sauce_aromatics",
@@ -1626,8 +1714,9 @@
         "pricePerUnitVnd": 110,
         "calories": 60,
         "proteinGrams": 0.5,
-        "carbsGrams": 4.0,
-        "fatGrams": 5.0
+        "carbsGrams": 4,
+        "fatGrams": 5,
+        "imageUrl": "/ingredients/ing_tomato_sauce_aromatics.webp"
       }
     ],
     "imageUrl": "/meals/food_dn_uc_ga_dau_hu_sot_ca_c4e88d2b-160w.webp"
@@ -1660,8 +1749,9 @@
         "pricePerUnitVnd": 110,
         "calories": 184,
         "proteinGrams": 36.8,
-        "carbsGrams": 0.0,
-        "fatGrams": 2.4
+        "carbsGrams": 0,
+        "fatGrams": 2.4,
+        "imageUrl": "/ingredients/ing_chicken_breast.webp"
       },
       {
         "ingredientId": "ing_egg_wash",
@@ -1673,9 +1763,10 @@
         "groceryCategory": "eggs_dairy_tofu",
         "pricePerUnitVnd": 70,
         "calories": 36,
-        "proteinGrams": 3.0,
+        "proteinGrams": 3,
         "carbsGrams": 0.2,
-        "fatGrams": 2.5
+        "fatGrams": 2.5,
+        "imageUrl": "/ingredients/ing_egg_wash.webp"
       },
       {
         "ingredientId": "ing_flour",
@@ -1687,9 +1778,10 @@
         "groceryCategory": "sauces_spices",
         "pricePerUnitVnd": 60,
         "calories": 36,
-        "proteinGrams": 1.0,
+        "proteinGrams": 1,
         "carbsGrams": 7.6,
-        "fatGrams": 0.1
+        "fatGrams": 0.1,
+        "imageUrl": "/ingredients/ing_flour.webp"
       },
       {
         "ingredientId": "ing_cornflakes",
@@ -1702,8 +1794,9 @@
         "pricePerUnitVnd": 160,
         "calories": 92,
         "proteinGrams": 1.9,
-        "carbsGrams": 21.0,
-        "fatGrams": 0.2
+        "carbsGrams": 21,
+        "fatGrams": 0.2,
+        "imageUrl": "/ingredients/ing_cornflakes.webp"
       },
       {
         "ingredientId": "ing_yogurt",
@@ -1717,7 +1810,8 @@
         "calories": 62,
         "proteinGrams": 3.5,
         "carbsGrams": 4.8,
-        "fatGrams": 3.2
+        "fatGrams": 3.2,
+        "imageUrl": "/ingredients/ing_yogurt.webp"
       },
       {
         "ingredientId": "ing_mayo_herb",
@@ -1729,9 +1823,10 @@
         "groceryCategory": "sauces_spices",
         "pricePerUnitVnd": 220,
         "calories": 48,
-        "proteinGrams": 0.0,
+        "proteinGrams": 0,
         "carbsGrams": 0.5,
-        "fatGrams": 5.2
+        "fatGrams": 5.2,
+        "imageUrl": "/ingredients/ing_mayo_herb.webp"
       }
     ],
     "imageUrl": "/meals/food_dn_uc_ga_gion_sot_kem_c312aa55-160w.webp"
@@ -1765,8 +1860,9 @@
         "pricePerUnitVnd": 120,
         "calories": 200,
         "proteinGrams": 31.2,
-        "carbsGrams": 0.0,
-        "fatGrams": 7.2
+        "carbsGrams": 0,
+        "fatGrams": 7.2,
+        "imageUrl": "/ingredients/ing_chicken_thigh.webp"
       },
       {
         "ingredientId": "ing_cooked_rice",
@@ -1780,7 +1876,8 @@
         "calories": 169,
         "proteinGrams": 3.5,
         "carbsGrams": 36.4,
-        "fatGrams": 0.4
+        "fatGrams": 0.4,
+        "imageUrl": "/ingredients/ing_cooked_rice.webp"
       },
       {
         "ingredientId": "ing_boiled_greens",
@@ -1794,7 +1891,8 @@
         "calories": 22,
         "proteinGrams": 1.8,
         "carbsGrams": 3.8,
-        "fatGrams": 0.2
+        "fatGrams": 0.2,
+        "imageUrl": "/ingredients/ing_boiled_greens.webp"
       },
       {
         "ingredientId": "ing_kumquat_fish_sauce_oil",
@@ -1806,9 +1904,10 @@
         "groceryCategory": "sauces_spices",
         "pricePerUnitVnd": 120,
         "calories": 55,
-        "proteinGrams": 1.0,
+        "proteinGrams": 1,
         "carbsGrams": 7.5,
-        "fatGrams": 2.5
+        "fatGrams": 2.5,
+        "imageUrl": "/ingredients/ing_kumquat_fish_sauce_oil.webp"
       }
     ],
     "imageUrl": "/meals/food_dn_ma_dui_ga_mam_tac_39df66aa-160w.webp"
@@ -1825,7 +1924,7 @@
     ],
     "isDryForLunch": false,
     "baseCalories": 336,
-    "baseProtein": 41.0,
+    "baseProtein": 41,
     "baseCarbs": 16.3,
     "baseFat": 12.2,
     "prepNote": "Nấu tôm, cà chua, riềng, sả, mùi tàu, đậu hũ non, nấm rơm, ớt với cốt lẩu TomYum và 30ml nước cốt dừa. (Có thể ăn kèm 1 chén lưng cơm 130g nếu muốn đủ năng lượng).",
@@ -1842,9 +1941,10 @@
         "groceryCategory": "meat_seafood",
         "pricePerUnitVnd": 260,
         "calories": 128,
-        "proteinGrams": 30.0,
-        "carbsGrams": 0.0,
-        "fatGrams": 0.8
+        "proteinGrams": 30,
+        "carbsGrams": 0,
+        "fatGrams": 0.8,
+        "imageUrl": "/ingredients/ing_shrimp.webp"
       },
       {
         "ingredientId": "ing_silken_tofu",
@@ -1856,9 +1956,10 @@
         "groceryCategory": "eggs_dairy_tofu",
         "pricePerUnitVnd": 60,
         "calories": 66,
-        "proteinGrams": 6.0,
+        "proteinGrams": 6,
         "carbsGrams": 2.4,
-        "fatGrams": 3.4
+        "fatGrams": 3.4,
+        "imageUrl": "/ingredients/ing_silken_tofu.webp"
       },
       {
         "ingredientId": "ing_mushroom_tomato_combo",
@@ -1872,7 +1973,8 @@
         "calories": 47,
         "proteinGrams": 3.9,
         "carbsGrams": 7.9,
-        "fatGrams": 0.5
+        "fatGrams": 0.5,
+        "imageUrl": "/ingredients/ing_mushroom_tomato_combo.webp"
       },
       {
         "ingredientId": "ing_coconut_milk",
@@ -1886,7 +1988,8 @@
         "calories": 60,
         "proteinGrams": 0.6,
         "carbsGrams": 1.5,
-        "fatGrams": 6.0
+        "fatGrams": 6,
+        "imageUrl": "/ingredients/ing_coconut_milk.webp"
       },
       {
         "ingredientId": "ing_tomyum_paste_herbs",
@@ -1900,7 +2003,8 @@
         "calories": 35,
         "proteinGrams": 0.5,
         "carbsGrams": 4.5,
-        "fatGrams": 1.5
+        "fatGrams": 1.5,
+        "imageUrl": "/ingredients/ing_tomyum_paste_herbs.webp"
       }
     ]
   },
@@ -1917,7 +2021,7 @@
     "baseCalories": 486,
     "baseProtein": 40.6,
     "baseCarbs": 54.5,
-    "baseFat": 12.0,
+    "baseFat": 12,
     "prepNote": "Bọc tôm với khoai lang nghiền nhuyễn, lăn qua trứng và ngũ cốc ngô, nướng NCKD 160°C 15p + 5p. Chấm sốt 1 hộp sữa chua không đường + 1/2 mc mayo + tiêu ngò.",
     "videoUrl": "https://www.facebook.com/reel/1803976370854511",
     "ingredients": [
@@ -1931,9 +2035,10 @@
         "groceryCategory": "meat_seafood",
         "pricePerUnitVnd": 260,
         "calories": 128,
-        "proteinGrams": 30.0,
-        "carbsGrams": 0.0,
-        "fatGrams": 0.8
+        "proteinGrams": 30,
+        "carbsGrams": 0,
+        "fatGrams": 0.8,
+        "imageUrl": "/ingredients/ing_shrimp.webp"
       },
       {
         "ingredientId": "ing_sweet_potato",
@@ -1946,8 +2051,9 @@
         "pricePerUnitVnd": 35,
         "calories": 120,
         "proteinGrams": 2.2,
-        "carbsGrams": 28.0,
-        "fatGrams": 0.1
+        "carbsGrams": 28,
+        "fatGrams": 0.1,
+        "imageUrl": "/ingredients/ing_sweet_potato.webp"
       },
       {
         "ingredientId": "ing_egg_wash",
@@ -1959,9 +2065,10 @@
         "groceryCategory": "eggs_dairy_tofu",
         "pricePerUnitVnd": 70,
         "calories": 36,
-        "proteinGrams": 3.0,
+        "proteinGrams": 3,
         "carbsGrams": 0.2,
-        "fatGrams": 2.5
+        "fatGrams": 2.5,
+        "imageUrl": "/ingredients/ing_egg_wash.webp"
       },
       {
         "ingredientId": "ing_cornflakes",
@@ -1974,8 +2081,9 @@
         "pricePerUnitVnd": 160,
         "calories": 92,
         "proteinGrams": 1.9,
-        "carbsGrams": 21.0,
-        "fatGrams": 0.2
+        "carbsGrams": 21,
+        "fatGrams": 0.2,
+        "imageUrl": "/ingredients/ing_cornflakes.webp"
       },
       {
         "ingredientId": "ing_yogurt",
@@ -1989,7 +2097,8 @@
         "calories": 62,
         "proteinGrams": 3.5,
         "carbsGrams": 4.8,
-        "fatGrams": 3.2
+        "fatGrams": 3.2,
+        "imageUrl": "/ingredients/ing_yogurt.webp"
       },
       {
         "ingredientId": "ing_mayo_herb",
@@ -2001,9 +2110,10 @@
         "groceryCategory": "sauces_spices",
         "pricePerUnitVnd": 220,
         "calories": 48,
-        "proteinGrams": 0.0,
+        "proteinGrams": 0,
         "carbsGrams": 0.5,
-        "fatGrams": 5.2
+        "fatGrams": 5.2,
+        "imageUrl": "/ingredients/ing_mayo_herb.webp"
       }
     ],
     "imageUrl": "/meals/food_dn_tom_gion_sot_kem_aaf72529-160w.webp"
@@ -2038,8 +2148,9 @@
         "pricePerUnitVnd": 110,
         "calories": 173,
         "proteinGrams": 34.5,
-        "carbsGrams": 0.0,
-        "fatGrams": 2.3
+        "carbsGrams": 0,
+        "fatGrams": 2.3,
+        "imageUrl": "/ingredients/ing_chicken_breast.webp"
       },
       {
         "ingredientId": "ing_silken_tofu",
@@ -2051,9 +2162,10 @@
         "groceryCategory": "eggs_dairy_tofu",
         "pricePerUnitVnd": 60,
         "calories": 44,
-        "proteinGrams": 4.0,
+        "proteinGrams": 4,
         "carbsGrams": 1.6,
-        "fatGrams": 2.2
+        "fatGrams": 2.2,
+        "imageUrl": "/ingredients/ing_silken_tofu.webp"
       },
       {
         "ingredientId": "ing_rice_paper",
@@ -2067,7 +2179,8 @@
         "calories": 117,
         "proteinGrams": 1.8,
         "carbsGrams": 27.4,
-        "fatGrams": 0.0
+        "fatGrams": 0,
+        "imageUrl": "/ingredients/ing_rice_paper.webp"
       },
       {
         "ingredientId": "ing_peanut_butter",
@@ -2079,9 +2192,10 @@
         "groceryCategory": "sauces_spices",
         "pricePerUnitVnd": 280,
         "calories": 48,
-        "proteinGrams": 2.0,
+        "proteinGrams": 2,
         "carbsGrams": 1.6,
-        "fatGrams": 4.0
+        "fatGrams": 4,
+        "imageUrl": "/ingredients/ing_peanut_butter.webp"
       },
       {
         "ingredientId": "ing_tok_spicy_soy_sesame",
@@ -2095,7 +2209,8 @@
         "calories": 58,
         "proteinGrams": 2.2,
         "carbsGrams": 8.5,
-        "fatGrams": 1.7
+        "fatGrams": 1.7,
+        "imageUrl": "/ingredients/ing_tok_spicy_soy_sesame.webp"
       }
     ]
   }

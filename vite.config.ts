@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 import { PWA_CACHE_CONSTANTS } from './src/config/constants';
-import { buildMealImagesUrlPattern } from './src/core/meal-image';
+import { buildIngredientImagesUrlPattern, buildMealImagesUrlPattern } from './src/core/meal-image';
 
 const REACT_VENDOR_PACKAGES = new Set(['react', 'react-dom', 'scheduler', 'zustand', 'zod', 'idb-keyval']);
 const F7_VENDOR_PACKAGES = new Set([
@@ -73,6 +73,20 @@ export default defineConfig({
               },
               expiration: {
                 maxEntries: PWA_CACHE_CONSTANTS.MEAL_IMAGES_MAX_ENTRIES,
+                maxAgeSeconds: PWA_CACHE_CONSTANTS.MEAL_IMAGES_MAX_AGE_SECONDS,
+              },
+            },
+          },
+          {
+            urlPattern: buildIngredientImagesUrlPattern(),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: PWA_CACHE_CONSTANTS.INGREDIENT_IMAGES_CACHE_NAME,
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+              expiration: {
+                maxEntries: PWA_CACHE_CONSTANTS.INGREDIENT_IMAGES_MAX_ENTRIES,
                 maxAgeSeconds: PWA_CACHE_CONSTANTS.MEAL_IMAGES_MAX_AGE_SECONDS,
               },
             },

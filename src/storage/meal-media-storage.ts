@@ -21,6 +21,7 @@ import {
   writePendingMealMediaQueue,
   type CloudMealMediaAdapter,
 } from '../core/cloud-meal-media';
+import defaultFoodDb from '../data/food-database.json';
 import {
   isFoodEqualToDefault,
   syncFoodImageToWeeklyPlan,
@@ -990,6 +991,18 @@ export async function applyIngredientImageMutation(params: {
   }
 }
 
+const DEFAULT_INGREDIENT_IMAGE_BY_ID: ReadonlyMap<string, string> = (() => {
+  const map = new Map<string, string>();
+  for (const food of defaultFoodDb as FoodItem[]) {
+    for (const ing of food.ingredients) {
+      if (ing.imageUrl && !map.has(ing.ingredientId)) {
+        map.set(ing.ingredientId, ing.imageUrl);
+      }
+    }
+  }
+  return map;
+})();
+
 export async function applyIngredientResetImageMutation(params: {
   ingredientId: string;
   getState: () => IngredientImageMutationContext;
@@ -1008,15 +1021,24 @@ export async function applyIngredientResetImageMutation(params: {
     authScope: params.authScope,
     isOnline: params.isOnline,
   });
+  const defaultImageUrl = DEFAULT_INGREDIENT_IMAGE_BY_ID.get(params.ingredientId);
   const state = params.getState();
   const nextCatalog = state.ingredientCatalog.map((item) => {
     if (item.id !== params.ingredientId) return item;
+    if (defaultImageUrl) {
+      return { ...item, imageUrl: defaultImageUrl };
+    }
     const copy = { ...item };
     delete copy.imageUrl;
     return copy;
   });
-  params.commit(buildIngredientImageSyncPatch(state, params.ingredientId, nextCatalog, undefined));
+  params.commit(
+    buildIngredientImageSyncPatch(state, params.ingredientId, nextCatalog, defaultImageUrl),
+  );
   if (!params.silent) {
-    params.showToast?.('Đã xóa ảnh nguyên liệu', 'info');
+    params.showToast?.(
+      defaultImageUrl ? 'Đã khôi phục ảnh mặc định' : 'Đã xóa ảnh nguyên liệu',
+      'info',
+    );
   }
 }

@@ -154,6 +154,7 @@ function foodIngredientToCatalogIngredient(
     groceryCategory: ing.groceryCategory,
     pricePerUnitVnd: Math.max(0, Math.round(overridePriceVnd ?? ing.pricePerUnitVnd)),
     scalable: isScalableIngredient(ing),
+    ...(ing.imageUrl ? { imageUrl: ing.imageUrl } : {}),
     origin,
   };
 }
@@ -563,12 +564,15 @@ export function migrateLegacyIngredientData(params: {
 
   const defaults = buildDefaultIngredientCatalog(params.defaultFoods);
   for (const defItem of defaults) {
-    if (!byId.has(defItem.id)) {
+    const existing = byId.get(defItem.id);
+    if (!existing) {
       const overridePrice = isFirstCatalogSeed ? customPrices[defItem.id] : undefined;
       byId.set(
         defItem.id,
         overridePrice !== undefined ? { ...defItem, pricePerUnitVnd: overridePrice } : defItem,
       );
+    } else if (!existing.imageUrl && defItem.imageUrl) {
+      byId.set(defItem.id, { ...existing, imageUrl: defItem.imageUrl });
     }
   }
 

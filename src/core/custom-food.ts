@@ -359,12 +359,16 @@ function hydrateOverrideIngredients(
   const enriched = validatedItem.ingredients.map((ing) => {
     const baseIng = baseById.get(ing.ingredientId);
     if (!baseIng || ing.calories !== undefined || baseIng.calories === undefined) {
+      if (baseIng && !ing.imageUrl && baseIng.imageUrl) {
+        return { ...ing, imageUrl: baseIng.imageUrl };
+      }
       return ing;
     }
     const factor = baseIng.baseAmount > 0 ? ing.baseAmount / baseIng.baseAmount : 1;
     const isSameAmount = ing.baseAmount === baseIng.baseAmount;
     return {
       ...ing,
+      ...(!ing.imageUrl && baseIng.imageUrl ? { imageUrl: baseIng.imageUrl } : {}),
       ...(!ing.portionNote && isSameAmount && baseIng.portionNote
         ? { portionNote: baseIng.portionNote }
         : {}),
