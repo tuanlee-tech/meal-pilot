@@ -1,6 +1,11 @@
 import { useMemo, useState } from 'react';
 import { NUTRITION_CONSTANTS } from '../../config/constants';
-import { calculateNutritionPlan, clamp } from '../../core/calculator';
+import {
+  BMI_CATEGORY_LABELS,
+  calculateMacroCalorieSplit,
+  calculateNutritionPlan,
+  clamp,
+} from '../../core/calculator';
 import {
   nextOnboardingStep,
   prevOnboardingStep,
@@ -94,6 +99,18 @@ export function useOnboarding() {
     [sex, ageYears, heightCm, weightKg, bodyFatPct, dailySteps, workoutsPerWeek, goal, targetWeightKg],
   );
 
+  const macroSplit = useMemo(
+    () =>
+      calculateMacroCalorieSplit(
+        previewPlan.proteinGrams,
+        previewPlan.carbsGrams,
+        previewPlan.fatGrams,
+      ),
+    [previewPlan],
+  );
+  const bmiCategoryLabel = BMI_CATEGORY_LABELS[previewPlan.bmiCategory];
+  const selectDailyStepPreset = (steps: number) => setDailySteps(String(steps));
+
   const goNextFromStep1 = () => {
     setErrorMessage(null);
     setStep(2);
@@ -148,6 +165,7 @@ export function useOnboarding() {
     setBodyFatPct,
     dailySteps,
     setDailySteps,
+    selectDailyStepPreset,
     workoutsPerWeek,
     setWorkoutsPerWeek,
     goal,
@@ -157,6 +175,8 @@ export function useOnboarding() {
     cookingStyle,
     setCookingStyle,
     previewPlan,
+    macroSplit,
+    bmiCategoryLabel,
     errorMessage,
     goNextFromStep1,
     goNextFromStep2,

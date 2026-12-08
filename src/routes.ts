@@ -32,6 +32,14 @@ const LazyCustomFoodsPage = createLazySubpage(
   },
 );
 
+const LazyBodyProfilePage = createLazySubpage(
+  () => import('./features/dashboard/BodyProfilePage'),
+  {
+    pageName: 'body-profile',
+    title: 'Hồ sơ cơ thể',
+  },
+);
+
 export const appRoutes = [
   {
     path: '/metrics-history/',
@@ -48,5 +56,9 @@ export const appRoutes = [
   {
     path: '/custom-foods/',
     component: LazyCustomFoodsPage,
+  },
+  {
+    path: '/body-profile/',
+    component: LazyBodyProfilePage,
   },
 ];

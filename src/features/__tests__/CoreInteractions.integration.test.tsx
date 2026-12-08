@@ -22,18 +22,26 @@ describe('Tương tác cốt lõi (characterization trên lite-bundle)', () => {
     useAppStore.setState({ onboardingCompleted: true });
     const { container } = render(<App />);
 
-    // Profile sheet từ nút Vận động (tab Dashboard đang active)
+    // BodyProfilePage từ nút Vận động (tab Dashboard đang active)
     const profileBtn = screen.getByRole('button', { name: /Vận động/i });
     expect(profileBtn).not.toBeNull();
     fireEvent.click(profileBtn);
-    await waitFor(() => expect(f7.sheet.get('.fm-profile-sheet')).toBeDefined());
+    await waitFor(() =>
+      expect(
+        container.querySelector('.page[data-name="body-profile"] .stepper-button-plus'),
+      ).not.toBeNull(),
+    );
 
-    // Stepper tăng/giảm số buổi tập trong profile sheet
-    const stepperPlus = container.querySelector('.stepper-button-plus');
+    // Stepper tăng/giảm số buổi tập trong BodyProfilePage
+    const stepperPlus = container.querySelector('.page[data-name="body-profile"] .stepper-button-plus');
     expect(stepperPlus).not.toBeNull();
     fireEvent.click(stepperPlus!);
-    const stepperMinus = container.querySelector('.stepper-button-minus');
+    const stepperMinus = container.querySelector('.page[data-name="body-profile"] .stepper-button-minus');
     expect(stepperMinus).not.toBeNull();
+
+    const profileBackBtn = container.querySelector('.page[data-name="body-profile"] button.fm-back-btn');
+    expect(profileBackBtn).not.toBeNull();
+    fireEvent.click(profileBackBtn!);
 
     // Metric sheet từ nút Ghi cân (mini-tile is-weight, không phải nút đóng sheet)
     const metricBtn = container.querySelector('button.fm-mini-tile.is-weight');

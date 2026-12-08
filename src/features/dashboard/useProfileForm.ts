@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { NUTRITION_CONSTANTS } from '../../config/constants';
-import { calculateNutritionPlan, clamp } from '../../core/calculator';
+import {
+  BMI_CATEGORY_LABELS,
+  calculateMacroCalorieSplit,
+  calculateNutritionPlan,
+  clamp,
+} from '../../core/calculator';
 import { formatCalorieDelta } from '../../core/recalibration';
 import type {
   BaselineCheckpoint,
@@ -12,7 +17,7 @@ import type {
 } from '../../types/domain';
 
 export interface UseProfileFormParams {
-  opened: boolean;
+  opened?: boolean;
   profile: BodyProfileInput;
   baselineCheckpoint: BaselineCheckpoint | null;
   metabolicAdjustment: MetabolicAdjustment;
@@ -21,7 +26,7 @@ export interface UseProfileFormParams {
 }
 
 export function useProfileForm({
-  opened,
+  opened = true,
   profile,
   baselineCheckpoint,
   metabolicAdjustment,
@@ -151,6 +156,17 @@ export function useProfileForm({
       : '';
 
   const isAtCalorieFloor = previewPlan.targetCalories === NUTRITION_CONSTANTS.MIN_SAFE_CALORIES;
+  const macroSplit = useMemo(
+    () =>
+      calculateMacroCalorieSplit(
+        previewPlan.proteinGrams,
+        previewPlan.carbsGrams,
+        previewPlan.fatGrams,
+      ),
+    [previewPlan],
+  );
+  const bmiCategoryLabel = BMI_CATEGORY_LABELS[previewPlan.bmiCategory];
+  const selectDailyStepPreset = (steps: number) => setDailySteps(String(steps));
 
   return {
     sex,
@@ -167,11 +183,14 @@ export function useProfileForm({
     setBodyFatPct,
     dailySteps,
     setDailySteps,
+    selectDailyStepPreset,
     workoutsPerWeek,
     setWorkoutsPerWeek,
     goal,
     setGoal,
     previewPlan,
+    macroSplit,
+    bmiCategoryLabel,
     isCheckpointLocked,
     isAtCalorieFloor,
     deltaBadge,

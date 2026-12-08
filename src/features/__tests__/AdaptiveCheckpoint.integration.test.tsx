@@ -44,7 +44,7 @@ describe('Adaptive Profile Checkpoint & Weekly Recalibration UI Integration', ()
     // 2. Mở sheet Hồ sơ cơ thể từ nút Thiết lập trên banner và lưu lần đầu để chốt Mốc khởi điểm
     fireEvent.click(screen.getByRole('button', { name: 'Thiết lập' }));
     await waitFor(() => expect(screen.getByText('Hồ sơ cơ thể')).toBeInTheDocument());
-    expect(screen.getByText('Đang ở chế độ thông số mẫu')).toBeInTheDocument();
+    expect(await screen.findByText('Đang ở chế độ thông số mẫu')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText(/Lưu hồ sơ & Chốt Mốc khởi điểm/i));
     await waitFor(() => {
@@ -57,9 +57,13 @@ describe('Adaptive Profile Checkpoint & Weekly Recalibration UI Integration', ()
     expect(screen.queryByLabelText('Cân nặng gốc (kg)')).not.toBeInTheDocument();
     expect(screen.getByText(/Còn thiếu 7 ngày để đủ chu kỳ 7 ngày/i)).toBeInTheDocument();
     expect(screen.getByText(/Còn thiếu 3 lần cân/i)).toBeInTheDocument();
+    expect(screen.getByText('0/7 ngày')).toBeInTheDocument();
+    expect(screen.getByText('0/3 lần cân')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hiệu chỉnh sinh học' })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Đóng hồ sơ' }));
+    const backBtn = container.querySelector('.page[data-name="body-profile"] button.fm-back-btn') as HTMLElement;
+    expect(backBtn).not.toBeNull();
+    fireEvent.click(backBtn);
 
     // 4. Ghi cân buổi sáng -> cập nhật thẻ cân trên Hôm nay mà giữ nguyên calo mục tiêu
     const initialHeroFoot = container.querySelector('.fm-hero-foot-minimal')?.textContent;
@@ -130,6 +134,8 @@ describe('Adaptive Profile Checkpoint & Weekly Recalibration UI Integration', ()
 
     fireEvent.click(screen.getByRole('button', { name: /Cài đặt hồ sơ sinh học/i }));
     await waitFor(() => expect(screen.getByText('Sẵn sàng')).toBeInTheDocument());
+    expect(screen.getByText('7/7 ngày')).toBeInTheDocument();
+    expect(screen.getByText('3/3 lần cân')).toBeInTheDocument();
     expect(screen.getByText('80.2 kg')).toBeInTheDocument();
 
     const recalBtn = screen.getByRole('button', { name: 'Hiệu chỉnh sinh học' });

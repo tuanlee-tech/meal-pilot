@@ -87,6 +87,7 @@ describe('useProfileForm headless hook', () => {
       },
       nextPlan: {
         bmi: 26.7,
+        bmiCategory: 'obese',
         bodyFatEstimated: false,
         clampedBodyFatPct: 24.5,
         lbmKg: 59.7,

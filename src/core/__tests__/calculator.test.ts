@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { NUTRITION_CONSTANTS } from '../../config/constants';
 import type { BodyProfileInput } from '../../types/domain';
 import {
+  calculateGanpuleBmr,
+  calculateKatchMcArdleBmr,
+  calculateMacroCalorieSplit,
   calculateNutritionPlan,
   calculateWeightMilestones,
   clampUnitRatio,
+  classifyBmi,
   recalculateOnMilestoneCheck,
 } from '../calculator';
 
@@ -201,5 +205,125 @@ describe('clampUnitRatio', () => {
     expect(clampUnitRatio(30, 100)).toBe(0.3);
     expect(clampUnitRatio(150, 100)).toBe(1);
     expect(clampUnitRatio(-10, 100)).toBe(0);
+  });
+});
+
+describe('Ganpule (2007) / Katch-McArdle auto-switch & BMI classification', () => {
+  it('tính BMR theo Ganpule et al. (2007) khi bodyFatPct === 0 cho Nam và Nữ', () => {
+    expect(calculateGanpuleBmr(70, 172, 28, 'male')).toBe(1572);
+    expect(calculateGanpuleBmr(55, 160, 28, 'female')).toBe(1202);
+
+    const malePlan = calculateNutritionPlan({
+      sex: 'male',
+      ageYears: 28,
+      heightCm: 172,
+      weightKg: 70,
+      bodyFatPct: 0,
+      dailySteps: 7000,
+      workoutsPerWeek: 3,
+      goal: 'maintain',
+    });
+    expect(malePlan.bodyFatEstimated).toBe(true);
+    expect(malePlan.bmr).toBe(1572);
+
+    const femalePlan = calculateNutritionPlan({
+      sex: 'female',
+      ageYears: 28,
+      heightCm: 160,
+      weightKg: 55,
+      bodyFatPct: 0,
+      dailySteps: 7000,
+      workoutsPerWeek: 3,
+      goal: 'maintain',
+    });
+    expect(femalePlan.bodyFatEstimated).toBe(true);
+    expect(femalePlan.bmr).toBe(1202);
+  });
+
+  it('tự động chuyển sang Katch-McArdle khi bodyFatPct > 0', () => {
+    const plan = calculateNutritionPlan({
+      sex: 'male',
+      ageYears: 28,
+      heightCm: 172,
+      weightKg: 70,
+      bodyFatPct: 18,
+      dailySteps: 7000,
+      workoutsPerWeek: 3,
+      goal: 'maintain',
+    });
+
+    expect(plan.bodyFatEstimated).toBe(false);
+    expect(plan.bmr).toBe(calculateKatchMcArdleBmr(plan.lbmKg));
+    expect(plan.bmr).toBe(Math.round(370 + 21.6 * plan.lbmKg));
+    expect(plan.bmr).not.toBe(1572);
+  });
+
+  it('phân loại BMI theo ngưỡng 18.5 / 23.0 / 25.0 và cập nhật theo referenceWeightKg', () => {
+    expect(classifyBmi(18.4)).toBe('underweight');
+    expect(classifyBmi(18.5)).toBe('normal');
+    expect(classifyBmi(22.9)).toBe('normal');
+    expect(classifyBmi(23.0)).toBe('overweight');
+    expect(classifyBmi(24.9)).toBe('overweight');
+    expect(classifyBmi(25.0)).toBe('obese');
+
+    const baseProfile: BodyProfileInput = {
+      sex: 'male',
+      ageYears: 28,
+      heightCm: 170,
+      weightKg: 74,
+      bodyFatPct: 0,
+      dailySteps: 7000,
+      workoutsPerWeek: 3,
+      goal: 'cut',
+    };
+    expect(calculateNutritionPlan(baseProfile).bmiCategory).toBe('obese');
+
+    const adjustedPlan = calculateNutritionPlan(baseProfile, {
+      deltaCalories: -100,
+      lastRecalibratedAt: '2026-12-08',
+      referenceWeightKg: 65,
+      referenceBodyFatPct: 0,
+    });
+    expect(adjustedPlan.bmi).toBe(22.5);
+    expect(adjustedPlan.bmiCategory).toBe('normal');
+  });
+
+  it('giữ khóa sàn an toàn 1200 kcal trên nhánh Ganpule (bodyFatPct === 0) kể cả khi có delta âm', () => {
+    const lightFemale: BodyProfileInput = {
+      sex: 'female',
+      ageYears: 30,
+      heightCm: 155,
+      weightKg: 44,
+      bodyFatPct: 0,
+      dailySteps: 1000,
+      workoutsPerWeek: 0,
+      goal: 'cut',
+    };
+
+    expect(calculateNutritionPlan(lightFemale).targetCalories).toBe(
+      NUTRITION_CONSTANTS.MIN_SAFE_CALORIES,
+    );
+    expect(
+      calculateNutritionPlan(lightFemale, {
+        deltaCalories: -300,
+        lastRecalibratedAt: '2026-12-08',
+        referenceWeightKg: 44,
+        referenceBodyFatPct: 0,
+      }).targetCalories,
+    ).toBe(NUTRITION_CONSTANTS.MIN_SAFE_CALORIES);
+  });
+
+  it('calculateMacroCalorieSplit tính tỷ lệ % năng lượng Đạm/Tinh bột/Béo chuẩn xác', () => {
+    const split = calculateMacroCalorieSplit(150, 200, 60);
+    expect(split.proteinPct + split.carbsPct + split.fatPct).toBe(100);
+    expect(split.proteinPct).toBe(31);
+    expect(split.fatPct).toBe(28);
+    expect(split.carbsPct).toBe(41);
+
+    expect(calculateMacroCalorieSplit(0, 0, 0)).toEqual({
+      proteinPct: 0,
+      carbsPct: 0,
+      fatPct: 0,
+    });
   });
 });

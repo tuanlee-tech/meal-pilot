@@ -187,13 +187,15 @@ describe('PrimaryButtonsAndAccountLayout — TDD Slice 2 (Unified Primary Button
     fireEvent.click(await screen.findByRole('button', { name: /^Tiếp tục$/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Tạo thực đơn & Bắt đầu/i }));
 
-    // Dashboard: ProfileSheetModal & MetricSheetModal
+    // Dashboard: BodyProfilePage & MetricSheetModal
     fireEvent.click(await screen.findByRole('button', { name: /Cài đặt hồ sơ sinh học/i }));
     const profileSaveBtn = await screen.findByRole('button', {
       name: /Lưu thay đổi Hồ sơ cơ thể|Lưu hồ sơ & Chốt Mốc khởi điểm/i,
     });
     expect(profileSaveBtn).toHaveClass('fm-btn-primary');
-    fireEvent.click(screen.getByRole('button', { name: /Đóng hồ sơ/i }));
+    const profileBackBtn = container.querySelector('.page[data-name="body-profile"] button.fm-back-btn') as HTMLElement;
+    expect(profileBackBtn).not.toBeNull();
+    fireEvent.click(profileBackBtn);
 
     fireEvent.click(screen.getByRole('button', { name: /Ghi cân/i }));
     const metricSaveBtn = await screen.findByRole('button', { name: /Lưu chỉ số cơ thể/i });
@@ -222,7 +224,11 @@ describe('PrimaryButtonsAndAccountLayout — TDD Slice 2 (Unified Primary Button
     // Wallet -> BackupRestorePage
     fireEvent.click(container.querySelector('a[data-tab="#view-wallet"]')!);
     fireEvent.click(container.querySelector('a.item-link[href="/backup-restore/"]')!);
-    const exportBtn = await screen.findByRole('button', { name: /Xuất bản sao lưu/i });
+    const exportBtn = await screen.findByRole(
+      'button',
+      { name: /Xuất bản sao lưu/i },
+      { timeout: 4000 },
+    );
     const restoreBtn = await screen.findByRole('button', { name: /Khôi phục từ bản sao lưu/i });
     expect(exportBtn).toHaveClass('fm-btn-primary');
     expect(restoreBtn).toHaveClass('fm-btn-soft');

@@ -10,6 +10,7 @@ import {
   PassCardIcon,
   PlayMediaIcon,
   SparklesStarIcon,
+  TuneSlidersIcon,
 } from '../../components/ui';
 import { QUOTA_CONSTANTS } from '../../config/constants';
 import {
@@ -57,6 +58,7 @@ function WalletTabContent({
     earlyBirdFreeMode,
     themeMode,
     catalogFoodsCount,
+    targetCalories,
     watchAdForPoints,
     claimReferralBonus,
     unlockProWithPoints,
@@ -274,6 +276,16 @@ function WalletTabContent({
               checked={earlyBirdFreeMode}
               onToggleChange={() => toggleEarlyBirdPreview()}
             />
+          </ListItem>
+
+          <ListItem
+            link="/body-profile/"
+            title="Hồ sơ cơ thể"
+            after={`${targetCalories.toLocaleString('vi-VN')} kcal`}
+          >
+            <div slot="media" className="fm-ios-icon-box" style={{ background: '#0ea5e9' }}>
+              <TuneSlidersIcon size={16} />
+            </div>
           </ListItem>
 
           <ListItem

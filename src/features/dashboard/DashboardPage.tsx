@@ -26,7 +26,6 @@ import { MealThumbnail } from '../meal-plan/MealThumbnail';
 import { useDashboard } from './useDashboard';
 
 const LazyMetricSheetModal = lazy(() => import('./MetricSheetModal'));
-const LazyProfileSheetModal = lazy(() => import('./ProfileSheetModal'));
 
 interface DashboardPageProps {
   isActive?: boolean;
@@ -59,10 +58,6 @@ function DashboardTabContent({
     checkpointWeightKg,
     currentWeightKg,
     isSampleProfile,
-    baselineCheckpoint,
-    metabolicAdjustment,
-    recalibrationEligibility,
-    recalibrationPreview,
     targetWeightKg,
     profile,
     plan,
@@ -74,19 +69,12 @@ function DashboardTabContent({
     themeMode,
     setThemeMode,
     toggleMealEaten,
-    profileSheetOpen,
-    setProfileSheetOpen,
     metricSheetOpen,
     setMetricSheetOpen,
-    updateProfileAndRecalculate,
-    runMetabolicRecalibration,
-    resetBaselineCheckpoint,
     addBodyMetric,
   } = useDashboard({ isActive });
 
-  const [profileSheetMounted, setProfileSheetMounted] = useState(false);
   const [metricSheetMounted, setMetricSheetMounted] = useState(false);
-  if (profileSheetOpen && !profileSheetMounted) setProfileSheetMounted(true);
   if (metricSheetOpen && !metricSheetMounted) setMetricSheetMounted(true);
 
   const remainingCalories = Math.max(0, plan.targetCalories - eatenStats.calories);
@@ -116,6 +104,14 @@ function DashboardTabContent({
     }
   };
 
+  const navigateBodyProfile = () => {
+    try {
+      f7?.views?.current?.router?.navigate('/body-profile/');
+    } catch {
+      // Fallback
+    }
+  };
+
   return (
     <>
       <header className="fm-topbar">
@@ -135,7 +131,7 @@ function DashboardTabContent({
             aria-label="Cài đặt hồ sơ sinh học"
             className="fm-icon-btn"
             whileTap={{ scale: 0.9 }}
-            onClick={() => setProfileSheetOpen(true)}
+            onClick={navigateBodyProfile}
           >
             <TuneSlidersIcon />
           </motion.button>
@@ -168,7 +164,7 @@ function DashboardTabContent({
             <button
               type="button"
               className="fm-sample-banner-btn"
-              onClick={() => setProfileSheetOpen(true)}
+              onClick={navigateBodyProfile}
             >
               Thiết lập
             </button>
@@ -259,7 +255,7 @@ function DashboardTabContent({
               className="fm-mini-tile is-steps"
               variants={widgetItemVariants}
               whileTap={WIDGET_TAP}
-              onClick={() => setProfileSheetOpen(true)}
+              onClick={navigateBodyProfile}
             >
               <div className="fm-mini-head">
                 <span
@@ -500,23 +496,6 @@ function DashboardTabContent({
           </div>
         </motion.section>
       </motion.div>
-
-      {profileSheetMounted && (
-        <Suspense fallback={null}>
-          <LazyProfileSheetModal
-            opened={profileSheetOpen}
-            onClose={() => setProfileSheetOpen(false)}
-            profile={profile}
-            baselineCheckpoint={baselineCheckpoint}
-            metabolicAdjustment={metabolicAdjustment}
-            recalibrationEligibility={recalibrationEligibility}
-            recalibrationPreview={recalibrationPreview}
-            onSave={updateProfileAndRecalculate}
-            onRecalibrate={runMetabolicRecalibration}
-            onResetCheckpoint={resetBaselineCheckpoint}
-          />
-        </Suspense>
-      )}
 
       {metricSheetMounted && (
         <Suspense fallback={null}>

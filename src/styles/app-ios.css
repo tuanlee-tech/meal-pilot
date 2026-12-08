@@ -3,6 +3,7 @@
 @import './shell.css';
 @import './components.css';
 @import './features/dashboard.css';
+@import './features/body-profile.css';
 @import './features/meal-plan.css';
 @import './features/grocery.css';
 @import './features/wallet.css';

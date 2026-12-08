@@ -1,38 +1,18 @@
 import React from 'react';
-import {
-  List,
-  ListInput,
-  ListItem,
-  Page,
-  Stepper,
-  View,
-} from 'framework7-react';
+import { Page, View } from 'framework7-react';
 import {
   ChevronLeftIcon,
   FlamePulseIcon,
   MenuPlateIcon,
-  SegmentedTabs,
   SparkRingIcon,
 } from '../../components/ui';
-import { NUTRITION_CONSTANTS } from '../../config/constants';
-import type { BiologicalSex, GoalType } from '../../types/domain';
+import { BodyProfileEditor } from '../dashboard/BodyProfileEditor';
 import { COOKING_FILTERS, MEAL_STRUCTURE_OPTIONS } from '../meal-plan/constants';
 import { useOnboarding } from './useOnboarding';
 
 interface OnboardingFlowProps {
   onRequestAuth?: () => void;
 }
-
-const SEX_OPTIONS: ReadonlyArray<{ id: BiologicalSex; label: string }> = [
-  { id: 'male', label: 'Nam' },
-  { id: 'female', label: 'Nữ' },
-];
-
-const GOAL_OPTIONS: ReadonlyArray<{ id: GoalType; label: string }> = [
-  { id: 'cut', label: 'Giảm mỡ' },
-  { id: 'maintain', label: 'Giữ cân' },
-  { id: 'bulk', label: 'Tăng cơ' },
-];
 
 export function OnboardingFlow({ onRequestAuth }: OnboardingFlowProps) {
   const {
@@ -51,6 +31,7 @@ export function OnboardingFlow({ onRequestAuth }: OnboardingFlowProps) {
     setBodyFatPct,
     dailySteps,
     setDailySteps,
+    selectDailyStepPreset,
     workoutsPerWeek,
     setWorkoutsPerWeek,
     goal,
@@ -60,6 +41,8 @@ export function OnboardingFlow({ onRequestAuth }: OnboardingFlowProps) {
     cookingStyle,
     setCookingStyle,
     previewPlan,
+    macroSplit,
+    bmiCategoryLabel,
     errorMessage,
     goNextFromStep1,
     goNextFromStep2,
@@ -183,126 +166,51 @@ export function OnboardingFlow({ onRequestAuth }: OnboardingFlowProps) {
                 </div>
               </div>
 
-              <div className="fm-profile-preview-card" style={{ margin: '0 0 12px' }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: '8px',
-                    fontWeight: 600,
-                    fontSize: '14px',
-                  }}
-                >
-                  <span>Kế hoạch dinh dưỡng dự kiến</span>
-                  <span style={{ color: 'var(--f7-theme-color)', fontWeight: 700 }} className="tabular-nums">
-                    {previewPlan.targetCalories} kcal/ngày
-                  </span>
-                </div>
-                <div style={{ marginTop: '4px', fontSize: '12px', opacity: 0.85 }} className="tabular-nums">
-                  TDEE {previewPlan.tdee} / LBM {previewPlan.lbmKg}kg / {previewPlan.proteinGrams}P - {previewPlan.carbsGrams}C - {previewPlan.fatGrams}F
-                </div>
-              </div>
-
-              {errorMessage && (
-                <div
-                  role="alert"
-                  style={{
-                    marginBottom: '12px',
-                    padding: '10px 14px',
-                    borderRadius: '12px',
-                    background: 'rgba(239, 68, 68, 0.14)',
-                    color: '#ef4444',
-                    fontSize: 'var(--fm-text-caption)',
-                    fontWeight: 600,
-                  }}
-                >
-                  {errorMessage}
-                </div>
-              )}
-
-              <div className="fm-onboarding-seg-block">
-                <div className="fm-onboarding-field-label">Giới tính sinh học</div>
-                <SegmentedTabs
-                  options={SEX_OPTIONS}
-                  value={sex}
-                  onChange={setSex}
-                  layoutGroupId="onboarding-sex-tabs"
-                  compact
-                  ariaLabel="Giới tính sinh học"
-                />
-              </div>
-
-              <div className="fm-onboarding-seg-block">
-                <div className="fm-onboarding-field-label">Mục tiêu</div>
-                <SegmentedTabs
-                  options={GOAL_OPTIONS}
-                  value={goal}
-                  onChange={setGoal}
-                  layoutGroupId="onboarding-goal-tabs"
-                  ariaLabel="Mục tiêu dinh dưỡng"
-                />
-              </div>
-
-              <List strongIos insetIos dividersIos style={{ margin: '8px 0 16px' }}>
-                <ListInput
-                  inputId="onboarding-age-years"
-                  label="Tuổi (năm)"
-                  type="number"
-                  value={ageYears}
-                  onInput={(e) => setAgeYears((e.target as HTMLInputElement).value)}
-                />
-                <ListInput
-                  inputId="onboarding-height-cm"
-                  label="Chiều cao (cm)"
-                  type="number"
-                  value={heightCm}
-                  onInput={(e) => setHeightCm((e.target as HTMLInputElement).value)}
-                />
-                <ListInput
-                  inputId="onboarding-weight-kg"
-                  label="Cân nặng hiện tại (kg)"
-                  type="number"
-                  step="0.1"
-                  value={weightKg}
-                  onInput={(e) => setWeightKg((e.target as HTMLInputElement).value)}
-                />
-                <ListInput
-                  inputId="onboarding-target-weight-kg"
-                  label="Cân nặng mục tiêu (kg)"
-                  type="number"
-                  step="0.1"
-                  value={targetWeightKg}
-                  onInput={(e) => setTargetWeightKg((e.target as HTMLInputElement).value)}
-                />
-                <ListInput
-                  inputId="onboarding-body-fat"
-                  label="Body Fat % (0 nếu chưa đo)"
-                  type="number"
-                  step="0.5"
-                  placeholder="Để trống để tự ước tính"
-                  value={bodyFatPct}
-                  onInput={(e) => setBodyFatPct((e.target as HTMLInputElement).value)}
-                />
-                <ListInput
-                  inputId="onboarding-daily-steps"
-                  label="Bước đi bộ / ngày"
-                  type="number"
-                  step="500"
-                  value={dailySteps}
-                  onInput={(e) => setDailySteps((e.target as HTMLInputElement).value)}
-                />
-                <ListItem title="Số buổi tập / tuần">
-                  <Stepper
-                    slot="after"
-                    value={workoutsPerWeek}
-                    min={0}
-                    max={NUTRITION_CONSTANTS.MAX_WORKOUTS_PER_WEEK}
-                    round
-                    onStepperChange={(val) => setWorkoutsPerWeek(Number(val))}
-                  />
-                </ListItem>
-              </List>
+              <BodyProfileEditor
+                idPrefix="onboarding-"
+                heroLabel="Kế hoạch dinh dưỡng dự kiến"
+                layoutGroupPrefix="onboarding"
+                sex={sex}
+                onSexChange={setSex}
+                goal={goal}
+                onGoalChange={setGoal}
+                ageYears={ageYears}
+                onAgeYearsChange={setAgeYears}
+                heightCm={heightCm}
+                onHeightCmChange={setHeightCm}
+                weightKg={weightKg}
+                onWeightKgChange={setWeightKg}
+                weightLabel="Cân nặng hiện tại (kg)"
+                targetWeightKg={targetWeightKg}
+                onTargetWeightKgChange={setTargetWeightKg}
+                bodyFatPct={bodyFatPct}
+                onBodyFatPctChange={setBodyFatPct}
+                dailySteps={dailySteps}
+                onDailyStepsChange={setDailySteps}
+                onSelectStepPreset={selectDailyStepPreset}
+                workoutsPerWeek={workoutsPerWeek}
+                onWorkoutsPerWeekChange={setWorkoutsPerWeek}
+                previewPlan={previewPlan}
+                macroSplit={macroSplit}
+                bmiCategoryLabel={bmiCategoryLabel}
+                afterHeroSlot={
+                  errorMessage ? (
+                    <div
+                      role="alert"
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: '12px',
+                        background: 'rgba(239, 68, 68, 0.14)',
+                        color: '#ef4444',
+                        fontSize: 'var(--fm-text-caption)',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {errorMessage}
+                    </div>
+                  ) : null
+                }
+              />
 
               <div className="fm-onboarding-actions">
                 <button type="button" className="fm-btn-primary" onClick={goNextFromStep2}>

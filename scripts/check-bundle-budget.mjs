@@ -19,6 +19,7 @@ export const BUNDLE_BUDGET_CONSTANTS = Object.freeze({
     'MealDetailPage-',
     'BackupRestorePage-',
     'CustomFoodsPage-',
+    'BodyProfilePage-',
   ],
 });
 

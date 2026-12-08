@@ -1,12 +1,75 @@
 import { NUTRITION_CONSTANTS } from '../config/constants';
 import type {
   BiologicalSex,
+  BmiCategory,
   BodyProfileInput,
+  MacroCalorieSplit,
   MetabolicAdjustment,
   MilestoneCheckResult,
   NutritionPlanResult,
   WeightMilestone,
 } from '../types/domain';
+
+export const BMI_CATEGORY_LABELS: Record<BmiCategory, string> = {
+  underweight: 'Thiếu cân',
+  normal: 'Bình thường',
+  overweight: 'Thừa cân',
+  obese: 'Béo phì',
+};
+
+export function classifyBmi(bmi: number): BmiCategory {
+  if (bmi < NUTRITION_CONSTANTS.BMI_UNDERWEIGHT_MAX) return 'underweight';
+  if (bmi < NUTRITION_CONSTANTS.BMI_NORMAL_MAX) return 'normal';
+  if (bmi < NUTRITION_CONSTANTS.BMI_OVERWEIGHT_MAX) return 'overweight';
+  return 'obese';
+}
+
+export function calculateGanpuleBmr(
+  weightKg: number,
+  heightCm: number,
+  ageYears: number,
+  sex: BiologicalSex,
+): number {
+  const sexFactor =
+    sex === 'male'
+      ? NUTRITION_CONSTANTS.GANPULE_SEX_MALE
+      : NUTRITION_CONSTANTS.GANPULE_SEX_FEMALE;
+  const mjPerDay =
+    NUTRITION_CONSTANTS.GANPULE_INTERCEPT +
+    NUTRITION_CONSTANTS.GANPULE_WEIGHT_COEFF * weightKg +
+    NUTRITION_CONSTANTS.GANPULE_HEIGHT_COEFF * heightCm -
+    NUTRITION_CONSTANTS.GANPULE_AGE_COEFF * ageYears -
+    sexFactor;
+  return Math.max(0, Math.round((mjPerDay * 1000) / NUTRITION_CONSTANTS.MJ_TO_KCAL_DIVISOR));
+}
+
+export function calculateKatchMcArdleBmr(lbmKg: number): number {
+  return Math.max(
+    0,
+    Math.round(
+      NUTRITION_CONSTANTS.KATCH_MCARDLE_BASE +
+        NUTRITION_CONSTANTS.KATCH_MCARDLE_LBM_COEFF * lbmKg,
+    ),
+  );
+}
+
+export function calculateMacroCalorieSplit(
+  proteinGrams: number,
+  carbsGrams: number,
+  fatGrams: number,
+): MacroCalorieSplit {
+  const proteinKcal = Math.max(0, proteinGrams) * 4;
+  const carbsKcal = Math.max(0, carbsGrams) * 4;
+  const fatKcal = Math.max(0, fatGrams) * 9;
+  const totalKcal = proteinKcal + carbsKcal + fatKcal;
+  if (totalKcal <= 0) {
+    return { proteinPct: 0, carbsPct: 0, fatPct: 0 };
+  }
+  const proteinPct = Math.round((proteinKcal / totalKcal) * 100);
+  const fatPct = Math.round((fatKcal / totalKcal) * 100);
+  const carbsPct = Math.max(0, 100 - proteinPct - fatPct);
+  return { proteinPct, carbsPct, fatPct };
+}
 
 export function round1(value: number): number {
   return Math.round(value * 10) / 10;
@@ -94,7 +157,9 @@ function computeBaseEnergyMetrics(profile: BodyProfileInput) {
     heightCm,
     sex,
   );
-  const bmr = Math.round(370 + 21.6 * baseComposition.lbmKg);
+  const bmr = baseComposition.bodyFatEstimated
+    ? calculateGanpuleBmr(profile.weightKg, heightCm, ageYears, sex)
+    : calculateKatchMcArdleBmr(baseComposition.lbmKg);
 
   const stepsBonus = Math.min(
     NUTRITION_CONSTANTS.PAL_MAX_STEPS_BONUS,
@@ -170,6 +235,7 @@ export function calculateNutritionPlan(
 
   return {
     bmi: effectiveComposition.bmi,
+    bmiCategory: classifyBmi(effectiveComposition.bmi),
     bodyFatEstimated: effectiveComposition.bodyFatEstimated,
     clampedBodyFatPct: effectiveComposition.clampedBodyFatPct,
     lbmKg: effectiveComposition.lbmKg,

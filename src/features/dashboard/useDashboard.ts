@@ -26,7 +26,6 @@ export function useDashboard({ isActive = true }: { isActive?: boolean } = {}) {
   const addBodyMetric = useActiveAppStore((s) => s.addBodyMetric, isActive);
   const deleteBodyMetric = useActiveAppStore((s) => s.deleteBodyMetric, isActive);
 
-  const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [metricSheetOpen, setMetricSheetOpen] = useState(false);
 
   const isSampleProfile = baselineCheckpoint === null;
@@ -141,8 +140,6 @@ export function useDashboard({ isActive = true }: { isActive?: boolean } = {}) {
     themeMode,
     setThemeMode,
     toggleMealEaten,
-    profileSheetOpen,
-    setProfileSheetOpen,
     metricSheetOpen,
     setMetricSheetOpen,
     updateProfileAndRecalculate,

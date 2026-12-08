@@ -5,6 +5,14 @@ export type GoalType = 'cut' | 'maintain' | 'bulk';
 
 export type BiologicalSex = 'male' | 'female';
 
+export type BmiCategory = 'underweight' | 'normal' | 'overweight' | 'obese';
+
+export interface MacroCalorieSplit {
+  proteinPct: number;
+  carbsPct: number;
+  fatPct: number;
+}
+
 export interface BodyProfileInput {
   /** Giới tính sinh học — dùng để ước tính body fat khi chưa đo. */
   sex?: BiologicalSex;
@@ -21,6 +29,7 @@ export interface BodyProfileInput {
 
 export interface NutritionPlanResult {
   bmi: number;
+  bmiCategory: BmiCategory;
   bodyFatEstimated: boolean;
   clampedBodyFatPct: number;
   lbmKg: number;
