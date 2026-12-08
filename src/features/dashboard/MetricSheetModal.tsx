@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Block, Button, f7, List, ListInput, PageContent, Sheet } from 'framework7-react';
+import { Block, f7, List, ListInput, PageContent, Sheet } from 'framework7-react';
 import { CloseXIcon, SheetPortal } from '../../components/ui';
 import type { BodyMetricEntry } from '../../storage/app-storage';
 
@@ -177,9 +177,9 @@ export function MetricSheetModal({
         </List>
 
         <Block>
-          <Button fill round large onClick={handleSave}>
+          <button type="button" className="fm-btn-primary" onClick={handleSave}>
             {isBackfill ? `Lưu vào lịch sử ngày ${date}` : 'Lưu chỉ số cơ thể'}
-          </Button>
+          </button>
         </Block>
       </PageContent>
       </Sheet>

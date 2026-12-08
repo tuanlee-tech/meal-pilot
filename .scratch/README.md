@@ -1,9 +1,27 @@
 # Danh Mục Spec & Ticket MealPilot
 
 Quy ước quản lý issue cục bộ xem tại [docs/agents/issue-tracker.md](../docs/agents/issue-tracker.md).
-Các quyết định thiết kế đã chốt của đợt này lưu tại [phase-2-design/design-tree.md](phase-2-design/design-tree.md).
+Các quyết định thiết kế đã chốt của các đợt lưu tại [phase-2-design/design-tree.md](phase-2-design/design-tree.md) và [phase-4-design/design-tree.md](phase-4-design/design-tree.md).
 
 > **Nguyên tắc thực thi**: Mỗi ticket triển khai trong **1 phiên chat mới sạch bối cảnh** bằng skill `/implement`, chọn model theo cột `Model` (tra tên model tại [docs/agents/model-routing.md](../docs/agents/model-routing.md)).
+
+## Phase 4 (Đang triển khai)
+
+Hợp nhất **Kho nguyên liệu** làm nguồn sự thật duy nhất (kèm ảnh thumbnail & Tab Mua sắm 2 chế độ), chuyển **Kho món** sang phi phân loại, nâng cấp **Tab Thực đơn** sang đa món mỗi Bữa kiểu MyFitnessPal, làm mới trang con **Hồ sơ cơ thể** với động cơ TDEE/BMI ngầm trên thiết bị, chuẩn hóa nút Primary và sửa tràn khung thẻ Tài khoản.
+
+### Đặc tả Phase 4 (Specs)
+
+- [Kho nguyên liệu hợp nhất, Thực đơn đa món kiểu MyFitnessPal, Hồ sơ cơ thể mới & Chuẩn hóa UI](ingredient-catalog-mfp-profile/spec.md)
+
+### Thứ tự thực hiện đề xuất (Frontier) — Phase 4
+
+| Đợt | Ticket | Blocked by | Trạng thái | Model |
+| --- | --- | --- | --- | --- |
+| 1 | [ingredient-catalog-mfp-profile/01 — Chuẩn hóa hệ nút Primary toàn ứng dụng và sửa tràn khung thẻ Tài khoản sau đăng nhập](ingredient-catalog-mfp-profile/issues/01-chuan-hoa-nut-primary-va-sua-tran-khung-tai-khoan.md) | None | `resolved` | Vừa |
+| 2a *(song song được với 2b)* | [ingredient-catalog-mfp-profile/02 — Động cơ tính TDEE/BMI ngầm trên thiết bị và màn hình trang con Hồ sơ cơ thể mới](ingredient-catalog-mfp-profile/issues/02-dong-co-tdee-ngam-va-man-hinh-ho-so-co-the-moi.md) | `ingredient-catalog-mfp-profile/01` | `ready-for-agent` | Mạnh |
+| 2b *(song song được với 2a)* | [ingredient-catalog-mfp-profile/03 — Kho nguyên liệu hợp nhất kèm ảnh thumbnail và Tab Mua sắm hai chế độ](ingredient-catalog-mfp-profile/issues/03-kho-nguyen-lieu-hop-nhat-thumbnail-va-tab-mua-sam.md) | `ingredient-catalog-mfp-profile/01` | `ready-for-agent` | Mạnh |
+| 3 | [ingredient-catalog-mfp-profile/04 — Kho món phi phân loại liên kết hai chiều với Kho nguyên liệu và tự tính 100% Macro](ingredient-catalog-mfp-profile/issues/04-kho-mon-phi-phan-loai-dong-bo-hai-chieu-kho-nguyen-lieu.md) | `ingredient-catalog-mfp-profile/03` | `ready-for-agent` | Mạnh |
+| 4 | [ingredient-catalog-mfp-profile/05 — Thực đơn đa món mỗi Bữa kiểu MyFitnessPal và chỉnh trực tiếp khối lượng Nguyên liệu](ingredient-catalog-mfp-profile/issues/05-thuc-don-da-mon-kieu-myfitnesspal-va-chinh-khoi-luong-nguyen-lieu.md) | `ingredient-catalog-mfp-profile/04` | `ready-for-agent` | Mạnh |
 
 ## Phase 3 (Đã hoàn thành)
 

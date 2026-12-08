@@ -72,6 +72,9 @@ function WalletTabContent({
     wallet.pointsBalance,
     QUOTA_CONSTANTS.PRO_UNLOCK_COST_POINTS,
   );
+  const identityLabel = authUser
+    ? authUser.email || authUser.displayName || 'Đã đăng nhập'
+    : 'Chế độ Khách';
 
   return (
     <>
@@ -99,8 +102,8 @@ function WalletTabContent({
             </div>
             <div className="fm-account-meta">
               <div className="fm-account-kicker">Tài khoản người dùng</div>
-              <div className="fm-account-identity">
-                {authUser ? authUser.email || authUser.displayName || 'Đã đăng nhập' : 'Chế độ Khách'}
+              <div className="fm-account-identity" title={identityLabel}>
+                {identityLabel}
               </div>
               <div className="fm-account-sub">
                 {authUser

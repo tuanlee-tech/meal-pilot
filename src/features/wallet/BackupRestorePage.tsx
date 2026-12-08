@@ -157,7 +157,7 @@ export function BackupRestorePage({ f7router }: BackupRestorePageProps) {
           <Block style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' }}>
             <button
               type="button"
-              className="button button-fill button-round button-large"
+              className="fm-btn-primary"
               disabled={isExporting}
               onClick={() => void handleExportBackup()}
             >
@@ -177,7 +177,7 @@ export function BackupRestorePage({ f7router }: BackupRestorePageProps) {
 
             <button
               type="button"
-              className="button button-outline button-round button-large"
+              className="fm-btn-soft"
               disabled={isRestoring}
               onClick={() => fileInputRef.current?.click()}
             >

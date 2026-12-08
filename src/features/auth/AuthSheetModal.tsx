@@ -1,5 +1,5 @@
 import React from 'react';
-import { Block, Button, f7, List, ListInput, PageContent, Sheet } from 'framework7-react';
+import { Block, f7, List, ListInput, PageContent, Sheet } from 'framework7-react';
 import { CloseXIcon, SegmentedTabs, SheetPortal } from '../../components/ui';
 import { AUTH_CONSTANTS } from '../../config/constants';
 import { useAuthSheet, type AuthSheetMode } from './useAuthSheet';
@@ -157,10 +157,9 @@ export function AuthSheetModal({ opened, onClose }: AuthSheetModalProps) {
           </List>
 
           <Block style={{ marginTop: '8px' }}>
-            <Button
-              fill
-              round
-              large
+            <button
+              type="button"
+              className="fm-btn-primary"
               data-auth-submit="true"
               disabled={authBusy}
               onClick={() => void submitEmail()}
@@ -170,7 +169,7 @@ export function AuthSheetModal({ opened, onClose }: AuthSheetModalProps) {
                 : mode === 'signin'
                   ? 'Đăng nhập bằng Email'
                   : 'Đăng ký tài khoản'}
-            </Button>
+            </button>
           </Block>
         </PageContent>
       </Sheet>

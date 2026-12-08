@@ -676,7 +676,7 @@ export function CustomFoodsPage({
               <Block style={{ marginTop: '12px' }}>
                 <button
                   type="button"
-                  className="button button-fill button-round button-large"
+                  className="fm-btn-primary"
                   onClick={handleOpenSheet}
                 >
                   Thêm món mới
@@ -1106,7 +1106,7 @@ export function CustomFoodsPage({
             <Block style={{ marginTop: '16px' }}>
               <button
                 type="button"
-                className="button button-fill button-round button-large"
+                className="fm-btn-primary"
                 onClick={handleSave}
               >
                 Lưu món ăn

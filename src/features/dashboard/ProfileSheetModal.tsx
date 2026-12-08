@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Block,
   BlockTitle,
-  Button,
   f7,
   List,
   ListInput,
@@ -373,9 +372,9 @@ export function ProfileSheetModal({
         </section>
 
         <Block style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <Button fill round large onClick={handleSave}>
+          <button type="button" className="fm-btn-primary" onClick={handleSave}>
             {isCheckpointLocked ? 'Lưu thay đổi Hồ sơ cơ thể' : 'Lưu hồ sơ & Chốt Mốc khởi điểm'}
-          </Button>
+          </button>
           {isCheckpointLocked && (
             <button type="button" className="fm-btn-danger-soft" onClick={handleResetConfirm}>
               Đặt lại Checkpoint mới

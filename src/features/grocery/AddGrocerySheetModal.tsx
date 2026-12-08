@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Block, BlockTitle, Button, f7, List, ListInput, PageContent, Sheet } from 'framework7-react';
+import { Block, BlockTitle, f7, List, ListInput, PageContent, Sheet } from 'framework7-react';
 import { CloseXIcon, SheetPortal } from '../../components/ui';
 import type { GroceryCategory } from '../../types/domain';
 
@@ -98,9 +98,9 @@ export function AddGrocerySheetModal({ opened, onClose, onAdd }: AddGrocerySheet
         </div>
 
         <Block style={{ marginTop: '16px' }}>
-          <Button fill round large onClick={handleAdd}>
+          <button type="button" className="fm-btn-primary" onClick={handleAdd}>
             Thêm vào danh sách mua
-          </Button>
+          </button>
         </Block>
       </PageContent>
       </Sheet>

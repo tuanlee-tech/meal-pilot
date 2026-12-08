@@ -328,18 +328,21 @@ button.fm-sheet-close {
   --f7-toggle-knob-tx: calc(var(--f7-toggle-width) - var(--f7-toggle-height));
 }
 
-/* Unified Editorial Action Buttons (Ảnh 2) */
+/* Unified Editorial Action Buttons */
 button.fm-btn-primary,
 .fm-btn-primary {
-  width: 100% !important;
+  box-sizing: border-box;
+  width: 100%;
   height: 48px;
   padding: 0 18px;
   border-radius: 9999px;
   border: none;
   background: var(--fm-cta-bg);
   color: var(--fm-cta-ink);
-  font-size: var(--fm-text-body);
+  font-family: var(--f7-font-family);
+  font-size: 14px;
   font-weight: 600;
+  line-height: 1.2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -349,22 +352,30 @@ button.fm-btn-primary,
 
 button.fm-btn-primary.is-done,
 .fm-btn-primary.is-done {
-  background: var(--f7-theme-color);
+  background: #067647;
   color: #ffffff;
+}
+
+.dark button.fm-btn-primary.is-done,
+.dark .fm-btn-primary.is-done {
+  background: var(--fm-cta-bg);
+  color: var(--fm-cta-ink);
 }
 
 button.fm-btn-soft,
 .fm-btn-soft {
   box-sizing: border-box;
-  width: 100% !important;
+  width: 100%;
   height: 42px;
   padding: 0 14px;
   border-radius: 9999px;
   border: 1px solid var(--fm-border);
   background: var(--fm-surface);
   color: var(--fm-text-primary);
-  font-size: var(--fm-text-body-sm);
+  font-family: var(--f7-font-family);
+  font-size: 13.5px;
   font-weight: 600;
+  line-height: 1.2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -374,15 +385,18 @@ button.fm-btn-soft,
 
 button.fm-btn-danger-soft,
 .fm-btn-danger-soft {
-  width: 100% !important;
+  box-sizing: border-box;
+  width: 100%;
   height: 42px;
   padding: 0 14px;
   border-radius: 9999px;
   border: 1px solid rgba(255, 59, 48, 0.22);
   background: rgba(255, 59, 48, 0.08);
   color: #e5484d;
-  font-size: var(--fm-text-body-sm);
+  font-family: var(--f7-font-family);
+  font-size: 13.5px;
   font-weight: 600;
+  line-height: 1.2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -394,6 +408,16 @@ button.fm-btn-danger-soft,
 .dark .fm-btn-danger-soft {
   color: #ff6b6b;
   background: rgba(255, 69, 58, 0.14);
+}
+
+button.fm-btn-primary:disabled,
+.fm-btn-primary:disabled,
+button.fm-btn-soft:disabled,
+.fm-btn-soft:disabled,
+button.fm-btn-danger-soft:disabled,
+.fm-btn-danger-soft:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 /* Floating Toast above BottomDock & open SheetModals (z-index 12500), below Dialog (13500) */

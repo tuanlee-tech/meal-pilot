@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Block, Button, f7, List, ListInput, PageContent, Sheet } from 'framework7-react';
+import { Block, f7, List, ListInput, PageContent, Sheet } from 'framework7-react';
 import { CloseXIcon } from '../../components/ui/ModernIcons';
 import { SheetPortal } from '../../components/ui/SheetPortal';
 import type { GroceryItem } from '../../types/domain';
@@ -166,9 +166,9 @@ export function PriceSheetModal({ item, onClose, onSavePrice }: PriceSheetModalP
             </List>
 
             <Block>
-              <Button fill round large onClick={handleSave}>
+              <button type="button" className="fm-btn-primary" onClick={handleSave}>
                 Lưu giá {marketNumeric.toLocaleString('vi-VN')}đ / {meta.unitSuffix}
-              </Button>
+              </button>
             </Block>
           </>
         )}

@@ -1,7 +1,6 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   Block,
-  Button,
   f7,
   Link,
   List,
@@ -329,9 +328,9 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
             <p style={{ margin: '0 0 16px', fontSize: '13px', opacity: 0.72 }}>
               Bộ lọc hiện tại hoặc danh sách món đã ẩn không còn lựa chọn nào phù hợp.
             </p>
-            <Button fill round large onClick={restoreDefaultFoodPool}>
+            <button type="button" className="fm-btn-primary" onClick={restoreDefaultFoodPool}>
               Khôi phục món ăn mặc định
-            </Button>
+            </button>
           </Block>
         ) : (
           <>
