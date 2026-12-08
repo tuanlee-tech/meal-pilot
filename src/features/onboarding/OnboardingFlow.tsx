@@ -80,7 +80,7 @@ export function OnboardingFlow({ onRequestAuth }: OnboardingFlowProps) {
                 </div>
                 <h1 className="fm-onboarding-title">Chào mừng đến với MealPilot</h1>
                 <p className="fm-onboarding-subtitle">
-                  Chế độ lái tự động cho dinh dưỡng thể hình hằng tuần: tính calo chuẩn xác, tự động co giãn khẩu phần và gom danh sách đi chợ.
+                  Chế độ lái tự động cho dinh dưỡng thể hình hằng tuần: tính calo chuẩn xác, tự động cân chỉnh khẩu phần và gom danh sách đi chợ.
                 </p>
               </div>
 

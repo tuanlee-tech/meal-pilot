@@ -107,7 +107,7 @@ describe('Kho món (CustomFoodsPage & useCustomFoods — Wave 4a)', () => {
       updateDefaultFoodOverride: updateOverrideSpy,
     });
 
-    // Bấm vào món mặc định "Viên Ức Gà Khoai Tây" để sửa và tắt scalable của Ức gà
+    // Bấm vào món mặc định "Viên Ức Gà Khoai Tây" để sửa định lượng Ức gà (không hiển thị toggle Co giãn cho end-user)
     fireEvent.click(screen.getByText('Viên Ức Gà Khoai Tây'));
 
     // Xác nhận hàng nguyên liệu nằm trong .fm-food-selected-ing-row (ngoài .list .item-after) với tên hiển thị rõ ràng
@@ -115,28 +115,21 @@ describe('Kho món (CustomFoodsPage & useCustomFoods — Wave 4a)', () => {
     expect(ingRows.length).toBeGreaterThan(0);
     expect(ingRows[0].closest('.item-after')).toBeNull();
     expect(ingRows[0].textContent).toContain('Ức gà phi lê');
+    expect(container.querySelector('[data-ing-scalable-id]')).toBeNull();
+    expect(screen.queryByText(/Co giãn/i)).toBeNull();
 
-    const chickenToggleEl = container.querySelector(
-      '[data-ing-scalable-id="ing_chicken_breast"]',
-    ) as HTMLElement;
-    expect(chickenToggleEl).not.toBeNull();
-    const chickenToggleInstance = f7.toggle.get(chickenToggleEl);
-    expect(chickenToggleInstance.checked).toBe(true);
+    const amountInput = screen.getByLabelText(/Định lượng Ức gà phi lê/i) as HTMLInputElement;
+    fireEvent.change(amountInput, { target: { value: '200' } });
 
-    // Gạt tắt co giãn cho ức gà qua F7 Toggle instance
-    act(() => {
-      chickenToggleInstance.toggle();
-    });
-    expect(chickenToggleInstance.checked).toBe(false);
-
-    // Lưu bản ghi đè món mặc định
+    // Lưu bản ghi đè món mặc định -> vẫn tự động bảo toàn scalable: true ở tầng lõi
     fireEvent.click(screen.getByRole('button', { name: /Lưu món ăn/i }));
 
     expect(updateOverrideSpy).toHaveBeenCalledTimes(1);
     const [calledFoodId, calledDraft] = updateOverrideSpy.mock.calls[0];
     expect(calledFoodId).toBe('food_bf_vien_uc_ga_khoai_tay');
     expect(calledDraft.ingredients[0].ingredientId).toBe('ing_chicken_breast');
-    expect(calledDraft.ingredients[0].scalable).toBe(false);
+    expect(calledDraft.ingredients[0].baseAmount).toBe(200);
+    expect(calledDraft.ingredients[0].scalable).toBe(true);
   });
 
   it('cho phép sửa/xóa món mặc định qua lớp ghi đè cục bộ, hiển thị nút Khôi phục mặc định từng món và Khôi phục toàn bộ mặc định', async () => {

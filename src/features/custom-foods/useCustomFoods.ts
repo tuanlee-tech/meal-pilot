@@ -91,7 +91,7 @@ export function computeSelectedIngredientsPreview(
   selectedIngredients: ReadonlyArray<{
     ingredientId: string;
     amountInput: string;
-    scalable: boolean;
+    scalable?: boolean;
     portionNote?: string;
   }>,
   catalogById: ReadonlyMap<string, CatalogIngredient>,
@@ -100,7 +100,7 @@ export function computeSelectedIngredientsPreview(
     ingredient: CatalogIngredient;
     amount: number;
     nutrition: ReturnType<typeof computeIngredientNutritionForAmount>;
-    scalable: boolean;
+    scalable?: boolean;
     unitLabel: string;
   }> = [];
   const resolved = [];
@@ -141,7 +141,7 @@ export function buildQuickIngredientDraft(params: {
   priceDigits: string;
   unitCategory: IngredientUnitCategory;
   groceryCategory: GroceryCategory;
-  scalable: boolean;
+  scalable?: boolean;
 }): CatalogIngredientDraft {
   const parseNum = (raw: string) => {
     const n = Number(raw.trim().replace(',', '.'));

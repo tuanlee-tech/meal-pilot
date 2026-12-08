@@ -8,7 +8,6 @@ import {
   ListItem,
   PageContent,
   Sheet,
-  Toggle,
 } from 'framework7-react';
 import { m } from 'motion/react';
 import { processMealImageFile } from '../../adapters/web-meal-image-processor';
@@ -156,7 +155,6 @@ export function CustomFoodsPage({
   const [newIngPriceDigits, setNewIngPriceDigits] = useState('');
   const [newIngGroceryCat, setNewIngGroceryCat] = useState<GroceryCategory>('meat_seafood');
   const [newIngUnitCat, setNewIngUnitCat] = useState<IngredientUnitCategory>('protein_meat');
-  const [newIngScalable, setNewIngScalable] = useState(true);
   const [newIngUsedAmount, setNewIngUsedAmount] = useState('100');
   const [newIngPendingImg, setNewIngPendingImg] = useState<{ blob: Blob; previewUrl: string } | null>(null);
   const [newIngError, setNewIngError] = useState<string | null>(null);
@@ -192,7 +190,6 @@ export function CustomFoodsPage({
     setNewIngPriceDigits('');
     setNewIngGroceryCat('meat_seafood');
     setNewIngUnitCat('protein_meat');
-    setNewIngScalable(true);
     setNewIngUsedAmount('100');
     setNewIngPendingImg((prev) => {
       if (prev) safeRevokeObjectUrl(prev.previewUrl);
@@ -280,12 +277,6 @@ export function CustomFoodsPage({
     );
   };
 
-  const handleToggleIngredientScalable = (index: number, nextScalable: boolean) => {
-    setSelectedIngredients((prev) =>
-      prev.map((ing, idx) => (idx === index ? { ...ing, scalable: nextScalable } : ing)),
-    );
-  };
-
   const handleRemoveIngredient = (index: number) => {
     setSelectedIngredients((prev) => prev.filter((_, idx) => idx !== index));
   };
@@ -348,7 +339,6 @@ export function CustomFoodsPage({
       priceDigits: newIngPriceDigits,
       unitCategory: newIngUnitCat,
       groceryCategory: newIngGroceryCat,
-      scalable: newIngScalable,
     });
 
     const res = addCatalogIngredient(draft);
@@ -914,16 +904,6 @@ export function CustomFoodsPage({
                 ))}
               </div>
 
-              <List strongIos outlineIos insetIos style={{ marginTop: '10px' }}>
-                <ListItem title="Cho phép co giãn khẩu phần tự động">
-                  <Toggle
-                    slot="after"
-                    checked={newIngScalable}
-                    onToggleChange={(checked) => setNewIngScalable(checked)}
-                  />
-                </ListItem>
-              </List>
-
               {newIngError && (
                 <div className="fm-ing-form-error" role="alert">
                   {newIngError}
@@ -1153,6 +1133,7 @@ export function CustomFoodsPage({
                         </div>
 
                         <div className="fm-food-selected-ing-controls">
+                          <span className="fm-food-ing-scale-label">Định lượng</span>
                           <div className="fm-food-ing-amount-group">
                             <input
                               type="text"
@@ -1163,18 +1144,6 @@ export function CustomFoodsPage({
                               onChange={(e) => handleChangeSelectedAmount(idx, e.target.value)}
                             />
                             <span className="fm-food-ing-unit-label">{row.unitLabel}</span>
-                          </div>
-
-                          <div className="fm-food-ing-scale-group">
-                            <span className="fm-food-ing-scale-label">Co giãn</span>
-                            <Toggle
-                              data-ing-scalable-id={cat.id}
-                              aria-label={`Co giãn nguyên liệu ${cat.name}`}
-                              checked={row.scalable}
-                              onToggleChange={(checked: boolean) =>
-                                handleToggleIngredientScalable(idx, checked)
-                              }
-                            />
                           </div>
                         </div>
                       </div>

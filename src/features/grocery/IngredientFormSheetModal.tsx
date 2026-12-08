@@ -113,7 +113,6 @@ export function IngredientFormSheetModal({
   const [marketPriceDigits, setMarketPriceDigits] = useState('');
   const [groceryCategory, setGroceryCategory] = useState<GroceryCategory>('meat_seafood');
   const [unitCategory, setUnitCategory] = useState<IngredientUnitCategory>('protein_meat');
-  const [scalable, setScalable] = useState(true);
   const [buyThisWeek, setBuyThisWeek] = useState(defaultBuyThisWeek);
   const [buyAmountInput, setBuyAmountInput] = useState(
     String(INGREDIENT_CATALOG_CONSTANTS.DEFAULT_BUY_AMOUNT_G),
@@ -143,7 +142,6 @@ export function IngredientFormSheetModal({
       setMarketPriceDigits(marketVal > 0 ? String(marketVal) : '');
       setGroceryCategory(editingIngredient.groceryCategory);
       setUnitCategory(editingIngredient.unitCategory);
-      setScalable(editingIngredient.scalable);
       setBuyThisWeek(false);
     } else {
       setName('');
@@ -155,7 +153,6 @@ export function IngredientFormSheetModal({
       setMarketPriceDigits('');
       setGroceryCategory('meat_seafood');
       setUnitCategory('protein_meat');
-      setScalable(true);
       setBuyThisWeek(defaultBuyThisWeek);
       setBuyAmountInput(String(INGREDIENT_CATALOG_CONSTANTS.DEFAULT_BUY_AMOUNT_G));
       setBuyBatch(1);
@@ -226,7 +223,7 @@ export function IngredientFormSheetModal({
       unitCategory,
       groceryCategory,
       pricePerUnitVnd: marketPrice / multiplier,
-      scalable,
+      scalable: editingIngredient ? editingIngredient.scalable : undefined,
     };
 
     if (editingIngredient) {
@@ -452,15 +449,8 @@ export function IngredientFormSheetModal({
             ))}
           </div>
 
-          <List strongIos outlineIos insetIos style={{ marginTop: '12px' }}>
-            <ListItem title="Cho phép co giãn khẩu phần tự động">
-              <Toggle
-                slot="after"
-                checked={scalable}
-                onToggleChange={(checked) => setScalable(checked)}
-              />
-            </ListItem>
-            {!editingIngredient && (
+          {!editingIngredient && (
+            <List strongIos outlineIos insetIos style={{ marginTop: '12px' }}>
               <ListItem title="Cần mua ngay tuần này">
                 <Toggle
                   slot="after"
@@ -468,18 +458,18 @@ export function IngredientFormSheetModal({
                   onToggleChange={(checked) => setBuyThisWeek(checked)}
                 />
               </ListItem>
-            )}
-            {!editingIngredient && buyThisWeek && (
-              <ListInput
-                label={`Khối lượng cần mua (${unit === 'piece' ? 'quả/đơn vị' : unit})`}
-                type="text"
-                inputmode="decimal"
-                placeholder="500"
-                value={buyAmountInput}
-                onInput={(e) => setBuyAmountInput((e.target as HTMLInputElement).value)}
-              />
-            )}
-          </List>
+              {buyThisWeek && (
+                <ListInput
+                  label={`Khối lượng cần mua (${unit === 'piece' ? 'quả/đơn vị' : unit})`}
+                  type="text"
+                  inputmode="decimal"
+                  placeholder="500"
+                  value={buyAmountInput}
+                  onInput={(e) => setBuyAmountInput((e.target as HTMLInputElement).value)}
+                />
+              )}
+            </List>
+          )}
 
           {!editingIngredient && buyThisWeek && splitMode && (
             <div className="fm-cat-chip-grid" style={{ marginBottom: '8px' }}>

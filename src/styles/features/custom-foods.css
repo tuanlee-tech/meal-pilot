@@ -196,13 +196,6 @@ button.fm-catalog-restore-all-btn,
   color: var(--f7-theme-color);
 }
 
-.fm-ing-item-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-}
-
 .fm-food-image-picker-card {
   margin: 0 16px 12px;
   padding: 12px;
@@ -409,13 +402,6 @@ button.fm-food-image-action-btn.is-danger,
   font-size: 12px;
   font-weight: 500;
   color: var(--fm-text-muted);
-}
-
-.fm-food-ing-scale-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
 }
 
 .fm-food-ing-scale-label {
