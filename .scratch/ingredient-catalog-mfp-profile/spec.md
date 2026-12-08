@@ -1,4 +1,4 @@
-**Status:** ready-for-agent
+**Status:** resolved
 
 # Kho nguyên liệu hợp nhất, Thực đơn đa món kiểu MyFitnessPal, Hồ sơ cơ thể mới & Chuẩn hóa UI
 

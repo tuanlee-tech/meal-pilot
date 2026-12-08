@@ -42,11 +42,46 @@ describe('TabIsolation & Stagger De-Replay', () => {
 
     fireEvent.click(container.querySelector('a[data-tab="#view-dashboard"]')!);
 
-    // Đợi các animation mount đầu tiên của Motion kết thúc hoàn toàn trước khi đo mutation
-    await new Promise((resolve) => setTimeout(resolve, 600));
-
     const groceryView = container.querySelector('#view-grocery')!;
     const mealPlanView = container.querySelector('#view-mealplan')!;
+
+    // Đợi các animation mount đầu tiên của Motion kết thúc hoàn toàn trước khi đo mutation
+    const groceryPageEnd = groceryView.querySelector('.fm-page-end') as HTMLElement | null;
+    const mealPlanPageEnd = mealPlanView.querySelector('.fm-page-end') as HTMLElement | null;
+    await waitFor(() => {
+      expect(groceryPageEnd?.style.opacity).toBe('1');
+      expect(mealPlanPageEnd?.style.opacity).toBe('1');
+    });
+
+    await new Promise<void>((resolve) => {
+      let idleTimer: ReturnType<typeof setTimeout> | undefined;
+      let maxTimer: ReturnType<typeof setTimeout> | undefined;
+      const done = () => {
+        if (idleTimer) clearTimeout(idleTimer);
+        if (maxTimer) clearTimeout(maxTimer);
+        settleObserver.disconnect();
+        resolve();
+      };
+      const resetIdle = () => {
+        if (idleTimer) clearTimeout(idleTimer);
+        idleTimer = setTimeout(done, 150);
+      };
+      const settleObserver = new MutationObserver(() => resetIdle());
+      settleObserver.observe(groceryView, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+      });
+      settleObserver.observe(mealPlanView, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+      });
+      maxTimer = setTimeout(done, 2000);
+      resetIdle();
+    });
 
     const groceryMutations: MutationRecord[] = [];
     const mealPlanMutations: MutationRecord[] = [];
