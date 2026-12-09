@@ -10,14 +10,14 @@ Thêm nút *"Báo cáo"* trên thẻ **Món cộng đồng** và **Nguyên liệ
 
 **Blocked by:** community-sharing/issues/05-nguyen-lieu-cong-dong.md
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Model tier:** Vừa — thêm bảng báo cáo, trigger tự ẩn trên Supabase và nút báo cáo trên UI.
 
 ## Acceptance criteria
 
-- [ ] Migration SQL tạo bảng `community_reports` với ràng buộc unique `(target_type, target_id, reporter_id)` và trigger tự động ẩn mục khi đạt 3 báo cáo từ 3 tài khoản khác nhau.
-- [ ] Thẻ **Món cộng đồng** và **Nguyên liệu cộng đồng** có nút *"Báo cáo"* (trừ món/nguyên liệu của chính mình); báo cáo thành công hiển thị phản hồi rõ ràng và không cho báo cáo lại cùng một mục.
-- [ ] Mục bị tự ẩn biến mất khỏi danh sách duyệt *"Cộng đồng"*, nhưng người đã thêm trước đó vẫn sử dụng bình thường trong kho cá nhân.
-- [ ] Khi trạng thái chuyển sang `removed` (quản trị viên xác nhận vi phạm), người đã thêm thấy nhãn *"Tác giả đã gỡ"*.
-- [ ] Viết test trước (TDD red-green), `npm run verify` xanh 100%.
+- [x] Migration SQL tạo bảng `community_reports` với ràng buộc unique `(target_type, target_id, reporter_id)` và trigger tự động ẩn mục khi đạt 3 báo cáo từ 3 tài khoản khác nhau.
+- [x] Thẻ **Món cộng đồng** và **Nguyên liệu cộng đồng** có nút *"Báo cáo"* (trừ món/nguyên liệu của chính mình); báo cáo thành công hiển thị phản hồi rõ ràng và không cho báo cáo lại cùng một mục.
+- [x] Mục bị tự ẩn biến mất khỏi danh sách duyệt *"Cộng đồng"*, nhưng người đã thêm trước đó vẫn sử dụng bình thường trong kho cá nhân.
+- [x] Khi trạng thái chuyển sang `removed` (quản trị viên xác nhận vi phạm), người đã thêm thấy nhãn *"Tác giả đã gỡ"*.
+- [x] Viết test trước (TDD red-green), `npm run verify` xanh 100%.

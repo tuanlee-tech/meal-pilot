@@ -20,6 +20,7 @@ import {
   ChevronLeftIcon,
   CloseXIcon,
   EditPenIcon,
+  FlagReportIcon,
   MenuPlateIcon,
   PlusTinyIcon,
   RefreshIcon,
@@ -73,6 +74,7 @@ import {
   type FoodCatalogStoreActions,
 } from './useCustomFoods';
 import { ContributorByline } from './ContributorByline';
+import { CommunityReportSheet, type CommunityReportTarget } from './CommunityReportSheet';
 
 interface CustomFoodsPageProps {
   f7router?: SubpageRouterLike;
@@ -170,6 +172,7 @@ export function CustomFoodsPage({
     communityQuery,
     setCommunityQuery,
     addedCommunityIdSet,
+    reportedCommunityFoodIdSet,
     hasCheckableCommunityRefs,
     getCommunityLifecycleStatus,
     getCommunityLatestVersion,
@@ -180,6 +183,7 @@ export function CustomFoodsPage({
     applyCommunityFoodUpdate,
     addCommunityFoodToPool,
     removeCommunityFoodFromPool,
+    reportCommunityItem,
     showToast,
     requestAuthPrompt,
     catalogById,
@@ -225,6 +229,8 @@ export function CustomFoodsPage({
   const [displayNameDialogOpen, setDisplayNameDialogOpen] = useState(false);
   const [displayNameDraft, setDisplayNameDraft] = useState('');
   const [displayNameError, setDisplayNameError] = useState<string | null>(null);
+  const [reportTarget, setReportTarget] = useState<CommunityReportTarget | null>(null);
+  const [reportSubmitting, setReportSubmitting] = useState(false);
 
   const isGuestMode = !authUser || authScope === AUTH_CONSTANTS.GUEST_SCOPE;
 
@@ -782,6 +788,7 @@ export function CustomFoodsPage({
                       {filteredCommunityFoods.map((item) => {
                         const isMine = Boolean(authUser && item.ownerId === authUser.id);
                         const isAdded = addedCommunityIdSet.has(item.communityId);
+                        const isReported = reportedCommunityFoodIdSet.has(item.communityId);
                         const macroLine = `Đạm ${item.payload.baseProtein}g | Tinh bột ${item.payload.baseCarbs}g | Béo ${item.payload.baseFat}g`;
                         return (
                           <ListItem
@@ -802,29 +809,65 @@ export function CustomFoodsPage({
                                 displayName={item.contributorName}
                                 avatarUrl={item.contributorAvatarUrl}
                               />
-                              {isMine ? (
-                                <span className="fm-catalog-tag is-yours">Của bạn</span>
-                              ) : isAdded ? (
-                                <button
-                                  type="button"
-                                  disabled
-                                  className="fm-community-add-btn is-added"
-                                  aria-label={`Đã có trong kho: ${item.payload.name}`}
-                                >
-                                  <CheckPopIcon size={12} />
-                                  <span>Đã có trong kho</span>
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="fm-community-add-btn is-primary"
-                                  aria-label={`Thêm vào Kho món: ${item.payload.name}`}
-                                  onClick={() => addCommunityFoodToPool(item)}
-                                >
-                                  <PlusTinyIcon size={12} />
-                                  <span>Thêm vào Kho món</span>
-                                </button>
-                              )}
+                              <div className="fm-community-card-actions">
+                                {isMine ? (
+                                  <span className="fm-catalog-tag is-yours">Của bạn</span>
+                                ) : (
+                                  <>
+                                    {isAdded ? (
+                                      <button
+                                        type="button"
+                                        disabled
+                                        className="fm-community-add-btn is-added"
+                                        aria-label={`Đã có trong kho: ${item.payload.name}`}
+                                      >
+                                        <CheckPopIcon size={12} />
+                                        <span>Đã có trong kho</span>
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        className="fm-community-add-btn is-primary"
+                                        aria-label={`Thêm vào Kho món: ${item.payload.name}`}
+                                        onClick={() => addCommunityFoodToPool(item)}
+                                      >
+                                        <PlusTinyIcon size={12} />
+                                        <span>Thêm vào Kho món</span>
+                                      </button>
+                                    )}
+                                    {isReported ? (
+                                      <button
+                                        type="button"
+                                        disabled
+                                        className="fm-community-report-btn is-reported"
+                                        aria-label={`Đã báo cáo: ${item.payload.name}`}
+                                      >
+                                        <FlagReportIcon size={12} />
+                                        <span>Đã báo cáo</span>
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        className="fm-community-report-btn"
+                                        aria-label={`Báo cáo: ${item.payload.name}`}
+                                        onClick={() =>
+                                          setReportTarget({
+                                            targetType: 'food',
+                                            targetId: item.communityId,
+                                            ownerId: item.ownerId,
+                                            name: item.payload.name,
+                                            contributorName: item.contributorName,
+                                            contributorAvatarUrl: item.contributorAvatarUrl,
+                                          })
+                                        }
+                                      >
+                                        <FlagReportIcon size={12} />
+                                        <span>Báo cáo</span>
+                                      </button>
+                                    )}
+                                  </>
+                                )}
+                              </div>
                             </div>
                           </ListItem>
                         );
@@ -2153,6 +2196,34 @@ export function CustomFoodsPage({
           )}
         </Sheet>
       </SheetPortal>
+
+      <CommunityReportSheet
+        target={reportTarget}
+        submitting={reportSubmitting}
+        onClose={() => setReportTarget(null)}
+        onSubmit={async (reason) => {
+          if (!reportTarget || reportSubmitting) return;
+          setReportSubmitting(true);
+          try {
+            const res = await reportCommunityItem({
+              targetType: reportTarget.targetType,
+              targetId: reportTarget.targetId,
+              ownerId: reportTarget.ownerId,
+              reason,
+            });
+            if (res.ok) {
+              try {
+                f7?.sheet?.close('.fm-community-report-sheet');
+              } catch {
+                // Ignore in test environment
+              }
+              setReportTarget(null);
+            }
+          } finally {
+            setReportSubmitting(false);
+          }
+        }}
+      />
     </>
   );
 }

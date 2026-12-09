@@ -5,6 +5,7 @@ import {
   CheckPopIcon,
   CloseXIcon,
   EditPenIcon,
+  FlagReportIcon,
   PlusTinyIcon,
   RefreshIcon,
   SearchGlassIcon,
@@ -28,6 +29,10 @@ import type {
   GroceryItem,
 } from '../../types/domain';
 import { ContributorByline } from '../custom-foods/ContributorByline';
+import {
+  CommunityReportSheet,
+  type CommunityReportTarget,
+} from '../custom-foods/CommunityReportSheet';
 import { IngredientThumbnail } from './IngredientThumbnail';
 
 const CATALOG_SECTION_OPTIONS: ReadonlyArray<{ id: 'personal' | 'community'; label: string }> = [
@@ -80,6 +85,7 @@ interface IngredientCatalogPanelProps {
   communityIngredientsLoading: boolean;
   communityIngredientsStatus: CommunityBrowseStatus;
   addedCommunityIngredientIdSet: ReadonlySet<string>;
+  reportedCommunityIngredientIdSet: ReadonlySet<string>;
   communityIngredientRefById: ReadonlyMap<string, CommunityIngredientReference>;
   hasCheckableCommunityIngredientRefs: boolean;
   getCommunityIngredientLifecycleStatus: (
@@ -103,6 +109,11 @@ interface IngredientCatalogPanelProps {
   onAddCommunityIngredient: (
     item: CommunityIngredientItem,
   ) => { ok: true } | { ok: false; error: string };
+  onReportCommunityIngredient: (params: {
+    targetId: string;
+    ownerId: string;
+    reason?: string;
+  }) => Promise<{ ok: true; alreadyReported?: boolean } | { ok: false; error: string }>;
   onRequestAuthPrompt: () => void;
   onShowToast: (text: string, tone?: 'success' | 'info' | 'error') => void;
   externalUpdateTarget?: {
@@ -135,6 +146,7 @@ export function IngredientCatalogPanel({
   communityIngredientsLoading,
   communityIngredientsStatus,
   addedCommunityIngredientIdSet,
+  reportedCommunityIngredientIdSet,
   communityIngredientRefById,
   hasCheckableCommunityIngredientRefs,
   getCommunityIngredientLifecycleStatus,
@@ -144,6 +156,7 @@ export function IngredientCatalogPanel({
   onFetchCommunityIngredientVersion,
   onApplyCommunityIngredientUpdate,
   onAddCommunityIngredient,
+  onReportCommunityIngredient,
   onRequestAuthPrompt,
   onShowToast,
   externalUpdateTarget,
@@ -157,6 +170,8 @@ export function IngredientCatalogPanel({
     nextPayload?: CommunityIngredientPayload;
     error?: string;
   } | null>(null);
+  const [reportTarget, setReportTarget] = useState<CommunityReportTarget | null>(null);
+  const [reportSubmitting, setReportSubmitting] = useState(false);
 
   useEffect(() => {
     if (catalogSection === 'community' && !isGuestMode) {
@@ -321,6 +336,7 @@ export function IngredientCatalogPanel({
                     {filteredCommunityIngredients.map((item) => {
                       const isMine = Boolean(authUser && item.ownerId === authUser.id);
                       const isAdded = addedCommunityIngredientIdSet.has(item.communityId);
+                      const isReported = reportedCommunityIngredientIdSet.has(item.communityId);
                       const p = item.payload;
                       return (
                         <div key={item.communityId} className="fm-grocery-item-block">
@@ -344,29 +360,65 @@ export function IngredientCatalogPanel({
                                   displayName={item.contributorName}
                                   avatarUrl={item.contributorAvatarUrl}
                                 />
-                                {isMine ? (
-                                  <span className="fm-catalog-tag is-yours">Của bạn</span>
-                                ) : isAdded ? (
-                                  <button
-                                    type="button"
-                                    disabled
-                                    className="fm-community-add-btn is-added"
-                                    aria-label={`Đã có trong kho: ${p.name}`}
-                                  >
-                                    <CheckPopIcon size={12} />
-                                    <span>Đã có trong kho</span>
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    className="fm-community-add-btn is-primary"
-                                    aria-label={`Thêm vào Kho nguyên liệu: ${p.name}`}
-                                    onClick={() => onAddCommunityIngredient(item)}
-                                  >
-                                    <PlusTinyIcon size={12} />
-                                    <span>Thêm vào Kho nguyên liệu</span>
-                                  </button>
-                                )}
+                                <div className="fm-community-card-actions">
+                                  {isMine ? (
+                                    <span className="fm-catalog-tag is-yours">Của bạn</span>
+                                  ) : (
+                                    <>
+                                      {isAdded ? (
+                                        <button
+                                          type="button"
+                                          disabled
+                                          className="fm-community-add-btn is-added"
+                                          aria-label={`Đã có trong kho: ${p.name}`}
+                                        >
+                                          <CheckPopIcon size={12} />
+                                          <span>Đã có trong kho</span>
+                                        </button>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          className="fm-community-add-btn is-primary"
+                                          aria-label={`Thêm vào Kho nguyên liệu: ${p.name}`}
+                                          onClick={() => onAddCommunityIngredient(item)}
+                                        >
+                                          <PlusTinyIcon size={12} />
+                                          <span>Thêm vào Kho nguyên liệu</span>
+                                        </button>
+                                      )}
+                                      {isReported ? (
+                                        <button
+                                          type="button"
+                                          disabled
+                                          className="fm-community-report-btn is-reported"
+                                          aria-label={`Đã báo cáo: ${p.name}`}
+                                        >
+                                          <FlagReportIcon size={12} />
+                                          <span>Đã báo cáo</span>
+                                        </button>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          className="fm-community-report-btn"
+                                          aria-label={`Báo cáo: ${p.name}`}
+                                          onClick={() =>
+                                            setReportTarget({
+                                              targetType: 'ingredient',
+                                              targetId: item.communityId,
+                                              ownerId: item.ownerId,
+                                              name: p.name,
+                                              contributorName: item.contributorName,
+                                              contributorAvatarUrl: item.contributorAvatarUrl,
+                                            })
+                                          }
+                                        >
+                                          <FlagReportIcon size={12} />
+                                          <span>Báo cáo</span>
+                                        </button>
+                                      )}
+                                    </>
+                                  )}
+                                </div>
                               </div>
                             </div>
                           </div>
@@ -704,6 +756,33 @@ export function IngredientCatalogPanel({
           )}
         </Sheet>
       </SheetPortal>
+
+      <CommunityReportSheet
+        target={reportTarget}
+        submitting={reportSubmitting}
+        onClose={() => setReportTarget(null)}
+        onSubmit={async (reason) => {
+          if (!reportTarget || reportSubmitting) return;
+          setReportSubmitting(true);
+          try {
+            const res = await onReportCommunityIngredient({
+              targetId: reportTarget.targetId,
+              ownerId: reportTarget.ownerId,
+              reason,
+            });
+            if (res.ok) {
+              try {
+                f7?.sheet?.close('.fm-community-report-sheet');
+              } catch {
+                // Ignore in test environment
+              }
+              setReportTarget(null);
+            }
+          } finally {
+            setReportSubmitting(false);
+          }
+        }}
+      />
     </div>
   );
 }

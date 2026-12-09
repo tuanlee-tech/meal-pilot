@@ -50,6 +50,7 @@ import {
   type CommunityIngredientItem,
   type CommunityIngredientPayload,
   type CommunityIngredientReference,
+  type CommunityReportTargetType,
   type PublicProfile,
 } from '../core/community-catalog';
 import { calculateNutritionPlan } from '../core/calculator';
@@ -169,6 +170,8 @@ interface AppStore extends PersistedAppState {
   communityIngredientsStatus: 'idle' | 'loading' | 'ready' | 'offline' | 'error';
   communityIngredientCache: Record<string, CachedCommunityIngredient>;
   communityIngredientStatuses: Record<string, CommunityFoodStatusSummary | null>;
+  reportedCommunityFoodIds: string[];
+  reportedCommunityIngredientIds: string[];
   authPromptRequestedAt: number;
   passwordRecoveryPending: boolean;
   passwordModalRequestedAt: number;
@@ -222,6 +225,12 @@ interface AppStore extends PersistedAppState {
     item: CommunityIngredientItem,
   ) => { ok: true } | { ok: false; error: string };
   removeCommunityIngredientFromCatalog: (communityId: string) => void;
+  reportCommunityItem: (params: {
+    targetType: CommunityReportTargetType;
+    targetId: string;
+    ownerId: string;
+    reason?: string;
+  }) => Promise<{ ok: true; alreadyReported?: boolean } | { ok: false; error: string }>;
   setStorageAdapter: (adapter?: AsyncStorageAdapter) => void;
   setAuthAdapter: (adapter?: AuthAdapter) => void;
   setCloudSyncAdapter: (adapter?: CloudSyncAdapter) => void;
@@ -801,6 +810,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
   communityIngredientsStatus: 'idle',
   communityIngredientCache: {},
   communityIngredientStatuses: {},
+  reportedCommunityFoodIds: [],
+  reportedCommunityIngredientIds: [],
   authPromptRequestedAt: 0,
   passwordRecoveryPending: false,
   passwordModalRequestedAt: 0,
@@ -861,6 +872,24 @@ export const useAppStore = create<AppStore>((set, get) => ({
       communityId,
       version,
     );
+  },
+
+  reportCommunityItem: async (params) => {
+    const runtime = await loadCommunitySyncRuntime();
+    const res = await runtime.reportCommunityItemRuntime(
+      buildCommunityRuntimeContext(set, get),
+      params,
+    );
+    if (!res.ok) {
+      get().showToast(res.error, 'error');
+      return res;
+    }
+    if (res.alreadyReported) {
+      get().showToast(COMMUNITY_CATALOG_CONSTANTS.REPORT_DUPLICATE_MESSAGE, 'info');
+      return res;
+    }
+    get().showToast(COMMUNITY_CATALOG_CONSTANTS.REPORT_SUCCESS_MESSAGE, 'success');
+    return res;
   },
 
   applyCommunityFoodUpdate: (communityId, nextVersion, nextPayload) => {
@@ -1506,8 +1535,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
         communityIngredientsStatus: 'idle',
         communityIngredientCache: {},
         communityIngredientStatuses: {},
+        reportedCommunityFoodIds: [],
+        reportedCommunityIngredientIds: [],
       });
     } else {
+      set({
+        reportedCommunityFoodIds: [],
+        reportedCommunityIngredientIds: [],
+      });
       const runtime = await loadCommunitySyncRuntime();
       const [loadedCache, loadedIngCache] = await Promise.all([
         runtime.loadCommunityFoodCacheRuntime(get().authScope),

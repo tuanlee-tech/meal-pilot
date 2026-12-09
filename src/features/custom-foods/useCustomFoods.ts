@@ -237,6 +237,7 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
   const communityFoodRefs = useAppStore((s) => s.communityFoodRefs);
   const communityFoodCache = useAppStore((s) => s.communityFoodCache);
   const communityFoodStatuses = useAppStore((s) => s.communityFoodStatuses);
+  const reportedCommunityFoodIds = useAppStore((s) => s.reportedCommunityFoodIds);
   const savePublicProfile = useAppStore((s) => s.savePublicProfile);
   const refreshCommunityFoods = useAppStore((s) => s.refreshCommunityFoods);
   const checkCommunityFoodUpdates = useAppStore((s) => s.checkCommunityFoodUpdates);
@@ -245,6 +246,7 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
   const forkCommunityFood = useAppStore((s) => s.forkCommunityFood);
   const addCommunityFoodToPool = useAppStore((s) => s.addCommunityFoodToPool);
   const removeCommunityFoodFromPool = useAppStore((s) => s.removeCommunityFoodFromPool);
+  const reportCommunityItem = useAppStore((s) => s.reportCommunityItem);
   const showToast = useAppStore((s) => s.showToast);
   const requestAuthPrompt = useAppStore((s) => s.requestAuthPrompt);
   const addCustomFoodStore = useAppStore((s) => s.addCustomFood);
@@ -308,6 +310,11 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
   const addedCommunityIdSet = useMemo(
     () => new Set(communityFoodRefs.map((r) => r.communityId)),
     [communityFoodRefs],
+  );
+
+  const reportedCommunityFoodIdSet = useMemo(
+    () => new Set(reportedCommunityFoodIds),
+    [reportedCommunityFoodIds],
   );
 
   const filteredCommunityFoods = useMemo(
@@ -564,6 +571,7 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
     communityQuery,
     setCommunityQuery,
     addedCommunityIdSet,
+    reportedCommunityFoodIdSet,
     hasCheckableCommunityRefs,
     getCommunityLifecycleStatus,
     getCommunityLatestVersion,
@@ -575,6 +583,7 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
     forkCommunityFood,
     addCommunityFoodToPool,
     removeCommunityFoodFromPool,
+    reportCommunityItem,
     showToast,
     requestAuthPrompt,
     catalogById,

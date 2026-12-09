@@ -52,6 +52,7 @@ function createInMemoryCommunityAdapter(options?: { isOnline?: () => boolean }) 
   >();
   const ingredientVersions = new Map<string, CommunityIngredientPayload>();
   const publicImages = new Map<string, Blob>();
+  const reports = new Map<string, Set<string>>();
   let seq = 0;
 
   const adapter: CommunityCatalogAdapter = {
@@ -197,9 +198,44 @@ function createInMemoryCommunityAdapter(options?: { isOnline?: () => boolean }) 
         publicUrl: `https://cdn.example.test/storage/v1/object/public/community-images/${path}`,
       };
     }),
+    reportCommunityItem: vi.fn(async ({ targetType, targetId, reporterId }) => {
+      if (options?.isOnline && !options.isOnline()) {
+        return { ok: false as const, reason: 'offline' as const, error: 'offline' };
+      }
+      const key = `${targetType}::${targetId}`;
+      const set = reports.get(key) ?? new Set<string>();
+      if (set.has(reporterId)) {
+        return { ok: true as const, alreadyReported: true };
+      }
+      set.add(reporterId);
+      reports.set(key, set);
+      if (targetType === 'ingredient' && set.size >= 3) {
+        const existing = ingredients.get(targetId);
+        if (existing && existing.status === 'active') {
+          ingredients.set(targetId, {
+            ...existing,
+            status: 'hidden',
+            updatedAt: `2026-12-09T13:15:0${seq++}.000Z`,
+          });
+        }
+      }
+      return { ok: true as const };
+    }),
+    listMyCommunityReports: vi.fn(async ({ reporterId, targetType }) => {
+      if (options?.isOnline && !options.isOnline()) {
+        return { ok: false as const, reason: 'offline' as const, error: 'offline' };
+      }
+      const targetIds: string[] = [];
+      for (const [key, set] of reports.entries()) {
+        if (key.startsWith(`${targetType}::`) && set.has(reporterId)) {
+          targetIds.push(key.slice(`${targetType}::`.length));
+        }
+      }
+      return { ok: true as const, targetIds };
+    }),
   };
 
-  return { adapter, profiles, ingredients, ingredientVersions, publicImages };
+  return { adapter, profiles, ingredients, ingredientVersions, publicImages, reports };
 }
 
 async function openGroceryCatalog(container: HTMLElement) {
@@ -486,5 +522,91 @@ describe('Community Ingredients — Nguyên liệu cộng đồng (Ticket 05)', 
       expect(useAppStore.getState().communityIngredientRefs[0].forked).toBe(true);
     });
     expect(await screen.findByText('dựa trên nguyên liệu của Bếp Xanh')).toBeInTheDocument();
+  });
+
+  it('báo cáo Nguyên liệu cộng đồng, tự ẩn sau 3 báo cáo và hiện "Tác giả đã gỡ" khi status = removed (Ticket 06)', async () => {
+    const { adapter, profiles, ingredients } = createInMemoryCommunityAdapter();
+    profiles.set('author-ing', { displayName: 'Chợ Quê' });
+    profiles.set('user-3', { displayName: 'Tuấn Lê' });
+
+    await adapter.publishCommunityIngredient({
+      communityId: 'ci-bad-1',
+      ownerId: 'author-ing',
+      payload: {
+        name: 'Bột protein nghi vấn',
+        unit: 'g',
+        referenceAmount: 100,
+        caloriesPerRef: 380,
+        proteinPerRef: 80,
+        carbsPerRef: 5,
+        fatPerRef: 3,
+        unitCategory: 'protein_meat',
+        groceryCategory: 'eggs_dairy_tofu',
+        pricePerUnitVnd: 500,
+        scalable: true,
+      },
+    });
+
+    await adapter.reportCommunityItem({
+      targetType: 'ingredient',
+      targetId: 'ci-bad-1',
+      reporterId: 'r-1',
+    });
+    await adapter.reportCommunityItem({
+      targetType: 'ingredient',
+      targetId: 'ci-bad-1',
+      reporterId: 'r-2',
+    });
+
+    const fresh = createDefaultAppState(new Date('2026-12-09T00:00:00.000Z'));
+    useAppStore.setState({
+      ...fresh,
+      hydrated: true,
+      onboardingCompleted: true,
+      authScope: 'user:user-3',
+      authUser: {
+        id: 'user-3',
+        email: 'u3@example.com',
+        displayName: 'Tuấn Lê',
+        provider: 'email',
+      },
+      publicProfile: { displayName: 'Tuấn Lê' },
+      reportedCommunityIngredientIds: [],
+    });
+    useAppStore.getState().setCommunityCatalogAdapter(adapter);
+
+    const { container } = render(<App />);
+    await openGroceryCatalog(container);
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Cộng đồng/i }, { timeout: 4000 }));
+    expect(await screen.findByText('Bột protein nghi vấn', {}, { timeout: 4000 })).toBeInTheDocument();
+
+    // Thêm về Kho nguyên liệu trước khi báo cáo
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm vào Kho nguyên liệu: Bột protein nghi vấn' }));
+    expect(
+      await screen.findByRole('button', { name: 'Đã có trong kho: Bột protein nghi vấn' }),
+    ).toBeDisabled();
+
+    // Báo cáo lần thứ 3 -> tự ẩn khỏi mục Cộng đồng
+    fireEvent.click(screen.getByRole('button', { name: 'Báo cáo: Bột protein nghi vấn' }));
+    expect(await screen.findByText('Báo cáo nguyên liệu cộng đồng')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Gửi báo cáo$/i }));
+
+    await waitFor(() => {
+      expect(ingredients.get('ci-bad-1')?.status).toBe('hidden');
+      expect(screen.queryByText('Bột protein nghi vấn')).toBeNull();
+    });
+
+    // Kho cá nhân vẫn giữ nguyên sử dụng bình thường
+    fireEvent.click(screen.getByRole('tab', { name: /Kho cá nhân/i }));
+    expect(await screen.findByText('Bột protein nghi vấn')).toBeInTheDocument();
+    expect(screen.queryByText('Tác giả đã gỡ')).toBeNull();
+
+    // Quản trị viên xác nhận vi phạm -> status = 'removed'
+    const row = ingredients.get('ci-bad-1')!;
+    ingredients.set('ci-bad-1', { ...row, status: 'removed' });
+    await useAppStore.getState().checkCommunityIngredientUpdates();
+
+    expect(await screen.findByText('Tác giả đã gỡ')).toBeInTheDocument();
   });
 });

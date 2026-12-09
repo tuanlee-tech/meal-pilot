@@ -65,6 +65,10 @@ export function useGrocery({ isActive = true }: { isActive?: boolean } = {}) {
     (s) => s.communityIngredientStatuses,
     isActive,
   );
+  const reportedCommunityIngredientIds = useActiveAppStore(
+    (s) => s.reportedCommunityIngredientIds,
+    isActive,
+  );
 
   const setGroceryMode = useActiveAppStore((s) => s.setGroceryMode, isActive);
   const toggleCustomGroceryDay = useActiveAppStore((s) => s.toggleCustomGroceryDay, isActive);
@@ -111,6 +115,7 @@ export function useGrocery({ isActive = true }: { isActive?: boolean } = {}) {
     (s) => s.removeCommunityIngredientFromCatalog,
     isActive,
   );
+  const reportCommunityItem = useActiveAppStore((s) => s.reportCommunityItem, isActive);
 
   const [viewMode, setViewMode] = useState<GroceryTabViewMode>('shopping');
   const [catalogSection, setCatalogSection] = useState<'personal' | 'community'>('personal');
@@ -145,6 +150,11 @@ export function useGrocery({ isActive = true }: { isActive?: boolean } = {}) {
   const addedCommunityIngredientIdSet = useMemo(
     () => new Set(communityIngredientRefs.map((r) => r.communityId)),
     [communityIngredientRefs],
+  );
+
+  const reportedCommunityIngredientIdSet = useMemo(
+    () => new Set(reportedCommunityIngredientIds),
+    [reportedCommunityIngredientIds],
   );
 
   const hasCheckableCommunityIngredientRefs = useMemo(
@@ -261,6 +271,7 @@ export function useGrocery({ isActive = true }: { isActive?: boolean } = {}) {
     communityIngredientsStatus,
     communityIngredientRefById,
     addedCommunityIngredientIdSet,
+    reportedCommunityIngredientIdSet,
     hasCheckableCommunityIngredientRefs,
     getCommunityIngredientLifecycleStatus,
     getCommunityIngredientLatestVersion,
@@ -274,6 +285,7 @@ export function useGrocery({ isActive = true }: { isActive?: boolean } = {}) {
     forkCommunityIngredient,
     addCommunityIngredientToCatalog,
     removeCommunityIngredientFromCatalog,
+    reportCommunityItem,
     items,
     groupedCategories,
     stats,

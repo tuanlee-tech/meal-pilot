@@ -729,4 +729,155 @@ describe('supabase-community-catalog adapter', () => {
       });
     });
   });
+
+  describe('Báo cáo nội dung cộng đồng (Ticket 06)', () => {
+    it('trả về unconfigured hoặc offline khi chưa cấu hình hoặc ngoại tuyến', async () => {
+      const clientFactory = vi.fn();
+      const unconfigured = createSupabaseCommunityCatalogAdapter({
+        url: '',
+        anonKey: '',
+        clientFactory,
+      });
+      expect(
+        await unconfigured.reportCommunityItem({
+          targetType: 'food',
+          targetId: 'comm-1',
+          reporterId: 'u2',
+        }),
+      ).toEqual({
+        ok: false,
+        reason: 'unconfigured',
+        error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+      });
+      expect(
+        await unconfigured.listMyCommunityReports({
+          reporterId: 'u2',
+          targetType: 'food',
+        }),
+      ).toEqual({
+        ok: false,
+        reason: 'unconfigured',
+        error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+      });
+
+      const offline = createSupabaseCommunityCatalogAdapter({
+        url: 'https://example.supabase.co',
+        anonKey: 'anon-key',
+        isOnline: () => false,
+        clientFactory,
+      });
+      expect(
+        await offline.reportCommunityItem({
+          targetType: 'ingredient',
+          targetId: 'ci-1',
+          reporterId: 'u2',
+        }),
+      ).toEqual({
+        ok: false,
+        reason: 'offline',
+        error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE,
+      });
+      expect(
+        await offline.listMyCommunityReports({
+          reporterId: 'u2',
+          targetType: 'ingredient',
+        }),
+      ).toEqual({
+        ok: false,
+        reason: 'offline',
+        error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE,
+      });
+      expect(clientFactory).not.toHaveBeenCalled();
+    });
+
+    it('reportCommunityItem ghi báo cáo, xử lý trùng lặp (23505) và listMyCommunityReports trả về danh sách đã báo cáo', async () => {
+      const reportRows: Array<{
+        target_type: string;
+        target_id: string;
+        reporter_id: string;
+        reason: string | null;
+      }> = [];
+
+      const mockClient: SupabaseCommunityClientLike = {
+        from: (table: string) => {
+          expect(table).toBe(COMMUNITY_CATALOG_CONSTANTS.REPORTS_TABLE);
+          return {
+            insert: async (row: {
+              target_type: string;
+              target_id: string;
+              reporter_id: string;
+              reason: string | null;
+            }) => {
+              const dup = reportRows.some(
+                (r) =>
+                  r.target_type === row.target_type &&
+                  r.target_id === row.target_id &&
+                  r.reporter_id === row.reporter_id,
+              );
+              if (dup) {
+                return {
+                  error: {
+                    code: '23505',
+                    message: 'duplicate key value violates unique constraint',
+                  },
+                };
+              }
+              reportRows.push(row);
+              return { error: null };
+            },
+            select: () => ({
+              eq: (col1: string, val1: string) => ({
+                eq: async (col2: string, val2: string) => {
+                  const matched = reportRows.filter((r) => {
+                    const m1 = col1 === 'reporter_id' ? r.reporter_id === val1 : r.target_type === val1;
+                    const m2 = col2 === 'target_type' ? r.target_type === val2 : r.reporter_id === val2;
+                    return m1 && m2;
+                  });
+                  return {
+                    data: matched.map((r) => ({ target_id: r.target_id })),
+                    error: null,
+                  };
+                },
+              }),
+            }),
+          } as unknown as ReturnType<SupabaseCommunityClientLike['from']>;
+        },
+      };
+
+      const adapter = createSupabaseCommunityCatalogAdapter({
+        url: 'https://example.supabase.co',
+        anonKey: 'anon-key',
+        isOnline: () => true,
+        clientFactory: async () => mockClient,
+      });
+
+      const first = await adapter.reportCommunityItem({
+        targetType: 'food',
+        targetId: 'comm-1',
+        reporterId: 'u2',
+        reason: '  Thông tin   sai lệch  ',
+      });
+      expect(first).toEqual({ ok: true });
+      expect(reportRows[0]).toEqual({
+        target_type: 'food',
+        target_id: 'comm-1',
+        reporter_id: 'u2',
+        reason: 'Thông tin sai lệch',
+      });
+
+      const duplicate = await adapter.reportCommunityItem({
+        targetType: 'food',
+        targetId: 'comm-1',
+        reporterId: 'u2',
+        reason: 'Báo cáo lại',
+      });
+      expect(duplicate).toEqual({ ok: true, alreadyReported: true });
+
+      const listed = await adapter.listMyCommunityReports({
+        reporterId: 'u2',
+        targetType: 'food',
+      });
+      expect(listed).toEqual({ ok: true, targetIds: ['comm-1'] });
+    });
+  });
 });

@@ -165,6 +165,7 @@ function GroceryTabContent({
     communityIngredientsStatus,
     communityIngredientRefById,
     addedCommunityIngredientIdSet,
+    reportedCommunityIngredientIdSet,
     hasCheckableCommunityIngredientRefs,
     getCommunityIngredientLifecycleStatus,
     getCommunityIngredientLatestVersion,
@@ -178,6 +179,7 @@ function GroceryTabContent({
     forkCommunityIngredient,
     addCommunityIngredientToCatalog,
     removeCommunityIngredientFromCatalog,
+    reportCommunityItem,
     items,
     groupedCategories,
     stats,
@@ -617,6 +619,7 @@ function GroceryTabContent({
             communityIngredientsLoading={communityIngredientsLoading}
             communityIngredientsStatus={communityIngredientsStatus}
             addedCommunityIngredientIdSet={addedCommunityIngredientIdSet}
+            reportedCommunityIngredientIdSet={reportedCommunityIngredientIdSet}
             communityIngredientRefById={communityIngredientRefById}
             hasCheckableCommunityIngredientRefs={hasCheckableCommunityIngredientRefs}
             getCommunityIngredientLifecycleStatus={getCommunityIngredientLifecycleStatus}
@@ -626,6 +629,12 @@ function GroceryTabContent({
             onFetchCommunityIngredientVersion={fetchCommunityIngredientVersion}
             onApplyCommunityIngredientUpdate={applyCommunityIngredientUpdate}
             onAddCommunityIngredient={addCommunityIngredientToCatalog}
+            onReportCommunityIngredient={(params) =>
+              reportCommunityItem({
+                targetType: 'ingredient',
+                ...params,
+              })
+            }
             onRequestAuthPrompt={requestAuthPrompt}
             onShowToast={showToast}
             externalUpdateTarget={externalUpdateTarget}

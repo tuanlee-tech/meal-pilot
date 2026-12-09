@@ -3,6 +3,7 @@ import type { AuthScope, AuthUser } from '../core/auth-scope';
 import {
   attachPublicImageToCommunityIngredientPayload,
   attachPublicImageToCommunityPayload,
+  canReportCommunityItem,
   dequeueCommunityFoodOp,
   dequeueCommunityIngredientOp,
   enqueueCommunityFoodArchive,
@@ -34,6 +35,7 @@ import {
   type CommunityIngredientItem,
   type CommunityIngredientPayload,
   type CommunityIngredientReference,
+  type CommunityReportTargetType,
   type PublicProfile,
   type PublishedCommunityFoodMeta,
   type PublishedCommunityIngredientMeta,
@@ -61,6 +63,8 @@ export interface CommunityStoreSlice {
   communityIngredientRefs: CommunityIngredientReference[];
   communityIngredientCache: Record<string, CachedCommunityIngredient>;
   communityIngredientStatuses: Record<string, CommunityFoodStatusSummary | null>;
+  reportedCommunityFoodIds: string[];
+  reportedCommunityIngredientIds: string[];
 }
 
 export interface CommunityRuntimeContext {
@@ -477,13 +481,17 @@ export async function refreshCommunityFoodsRuntime(ctx: CommunityRuntimeContext)
       }
     }
 
-    const listRes = await adapter.listCommunityFoods();
+    const [listRes, reportsRes] = await Promise.all([
+      adapter.listCommunityFoods(),
+      adapter.listMyCommunityReports({ reporterId: targetUserId, targetType: 'food' }),
+    ]);
     if (ctx.getState().authScope !== targetScope || ctx.getState().authUser?.id !== targetUserId) {
       return;
     }
     if (listRes.ok) {
       ctx.setState({
         communityFoods: listRes.items,
+        ...(reportsRes.ok ? { reportedCommunityFoodIds: reportsRes.targetIds } : {}),
         communityLoading: false,
         communityStatus: 'ready',
       });
@@ -752,13 +760,17 @@ export async function refreshCommunityIngredientsRuntime(
       }
     }
 
-    const listRes = await adapter.listCommunityIngredients();
+    const [listRes, reportsRes] = await Promise.all([
+      adapter.listCommunityIngredients(),
+      adapter.listMyCommunityReports({ reporterId: targetUserId, targetType: 'ingredient' }),
+    ]);
     if (ctx.getState().authScope !== targetScope || ctx.getState().authUser?.id !== targetUserId) {
       return;
     }
     if (listRes.ok) {
       ctx.setState({
         communityIngredients: listRes.items,
+        ...(reportsRes.ok ? { reportedCommunityIngredientIds: reportsRes.targetIds } : {}),
         communityIngredientsLoading: false,
         communityIngredientsStatus: 'ready',
       });
@@ -980,4 +992,90 @@ export async function fetchCommunityIngredientVersionRuntime(
     payload: res.item.payload,
     version: res.item.version,
   };
+}
+
+export async function reportCommunityItemRuntime(
+  ctx: CommunityRuntimeContext,
+  params: {
+    targetType: CommunityReportTargetType;
+    targetId: string;
+    ownerId: string;
+    reason?: string;
+  },
+): Promise<{ ok: true; alreadyReported?: boolean } | { ok: false; error: string }> {
+  const state = ctx.getState();
+  const reportedList =
+    params.targetType === 'food'
+      ? state.reportedCommunityFoodIds
+      : state.reportedCommunityIngredientIds;
+
+  const check = canReportCommunityItem({
+    currentUserId:
+      state.authUser && state.authScope !== AUTH_CONSTANTS.GUEST_SCOPE ? state.authUser.id : null,
+    ownerId: params.ownerId,
+    targetId: params.targetId,
+    reportedIds: reportedList,
+  });
+
+  if (!check.allowed) {
+    if (check.reason === 'guest') {
+      return { ok: false, error: 'Vui lòng đăng nhập để báo cáo nội dung.' };
+    }
+    if (check.reason === 'own') {
+      return { ok: false, error: 'Bạn không thể tự báo cáo mục của chính mình.' };
+    }
+    return { ok: true, alreadyReported: true };
+  }
+
+  if (!ctx.isOnline()) {
+    return { ok: false, error: 'Không có kết nối mạng. Vui lòng thử lại khi có mạng.' };
+  }
+
+  const adapter = await ctx.resolveAdapter();
+  if (!adapter.isConfigured()) {
+    return { ok: false, error: 'Tính năng cộng đồng hiện chưa sẵn sàng.' };
+  }
+
+  const targetUserId = state.authUser!.id;
+  const targetScope = state.authScope;
+
+  const res = await adapter.reportCommunityItem({
+    targetType: params.targetType,
+    targetId: params.targetId,
+    reporterId: targetUserId,
+    reason: params.reason,
+  });
+
+  if (ctx.getState().authScope !== targetScope || ctx.getState().authUser?.id !== targetUserId) {
+    return { ok: false, error: 'Phiên đăng nhập đã thay đổi.' };
+  }
+
+  if (!res.ok) {
+    return {
+      ok: false,
+      error: res.reason === 'offline' ? res.error : 'Không thể gửi báo cáo lúc này. Vui lòng thử lại sau.',
+    };
+  }
+
+  const latestState = ctx.getState();
+  if (params.targetType === 'food') {
+    if (!latestState.reportedCommunityFoodIds.includes(params.targetId)) {
+      ctx.setState({
+        reportedCommunityFoodIds: [...latestState.reportedCommunityFoodIds, params.targetId],
+      });
+    }
+    await refreshCommunityFoodsRuntime(ctx);
+  } else {
+    if (!latestState.reportedCommunityIngredientIds.includes(params.targetId)) {
+      ctx.setState({
+        reportedCommunityIngredientIds: [
+          ...latestState.reportedCommunityIngredientIds,
+          params.targetId,
+        ],
+      });
+    }
+    await refreshCommunityIngredientsRuntime(ctx);
+  }
+
+  return { ok: true, ...(res.alreadyReported ? { alreadyReported: true } : {}) };
 }

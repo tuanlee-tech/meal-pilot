@@ -120,6 +120,16 @@ export type CommunityImageUploadResult =
   | { ok: true; path: string; publicUrl: string }
   | CommunityAdapterFailure;
 
+export type CommunityReportTargetType = 'food' | 'ingredient';
+
+export type CommunityReportResult =
+  | { ok: true; alreadyReported?: boolean }
+  | CommunityAdapterFailure;
+
+export type CommunityReportedIdsFetchResult =
+  | { ok: true; targetIds: string[] }
+  | CommunityAdapterFailure;
+
 export interface NutritionMetricDiff {
   before: number;
   after: number;
@@ -188,6 +198,16 @@ export interface CommunityCatalogAdapter {
     blob: Blob;
     version?: number;
   }) => Promise<CommunityImageUploadResult>;
+  reportCommunityItem: (params: {
+    targetType: CommunityReportTargetType;
+    targetId: string;
+    reporterId: string;
+    reason?: string;
+  }) => Promise<CommunityReportResult>;
+  listMyCommunityReports: (params: {
+    reporterId: string;
+    targetType: CommunityReportTargetType;
+  }) => Promise<CommunityReportedIdsFetchResult>;
 }
 
 export type PublishedCommunityIngredientMeta = PublishedCommunityFoodMeta;
@@ -1413,4 +1433,36 @@ export async function writeCommunityIngredientCache(
   } catch {
     // Bỏ qua lỗi ghi cache cục bộ để không gián đoạn luồng chính
   }
+}
+
+export function normalizeCommunityReportReason(rawReason?: string): string | undefined {
+  if (typeof rawReason !== 'string') {
+    return undefined;
+  }
+  const collapsed = rawReason.trim().replace(/\s+/g, ' ');
+  if (!collapsed) {
+    return undefined;
+  }
+  return collapsed.slice(0, COMMUNITY_CATALOG_CONSTANTS.MAX_REPORT_REASON_LENGTH);
+}
+
+export function canReportCommunityItem(params: {
+  currentUserId?: string | null;
+  ownerId: string;
+  targetId: string;
+  reportedIds: readonly string[];
+}):
+  | { allowed: true }
+  | { allowed: false; reason: 'guest' | 'own' | 'already-reported' } {
+  const userId = params.currentUserId?.trim();
+  if (!userId) {
+    return { allowed: false, reason: 'guest' };
+  }
+  if (params.ownerId === userId) {
+    return { allowed: false, reason: 'own' };
+  }
+  if (params.reportedIds.includes(params.targetId)) {
+    return { allowed: false, reason: 'already-reported' };
+  }
+  return { allowed: true };
 }

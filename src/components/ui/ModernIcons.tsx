@@ -516,3 +516,17 @@ export function ArrowRightIcon({ size = 14, className }: IconProps) {
     </svg>
   );
 }
+
+export function FlagReportIcon({ size = 14, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M5 20V4.5m0 0h11.2c.9 0 1.4 1 .8 1.7L14.8 9l2.2 2.8c.6.7.1 1.7-.8 1.7H5"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

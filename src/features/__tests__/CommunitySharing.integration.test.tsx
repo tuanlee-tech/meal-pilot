@@ -52,6 +52,7 @@ function createInMemoryCommunityAdapter(options?: { isOnline?: () => boolean }) 
   >();
   const versions = new Map<string, CommunityFoodPayload>();
   const publicImages = new Map<string, Blob>();
+  const reports = new Map<string, Set<string>>();
   let seq = 0;
 
   const adapter: CommunityCatalogAdapter = {
@@ -202,9 +203,44 @@ function createInMemoryCommunityAdapter(options?: { isOnline?: () => boolean }) 
       path: `${ownerId}/ing-${communityId}-v${version ?? 1}.webp`,
       publicUrl: `https://cdn.example.test/storage/v1/object/public/community-images/${ownerId}/ing-${communityId}-v${version ?? 1}.webp`,
     })),
+    reportCommunityItem: vi.fn(async ({ targetType, targetId, reporterId }) => {
+      if (options?.isOnline && !options.isOnline()) {
+        return { ok: false as const, reason: 'offline' as const, error: 'offline' };
+      }
+      const key = `${targetType}::${targetId}`;
+      const set = reports.get(key) ?? new Set<string>();
+      if (set.has(reporterId)) {
+        return { ok: true as const, alreadyReported: true };
+      }
+      set.add(reporterId);
+      reports.set(key, set);
+      if (targetType === 'food' && set.size >= 3) {
+        const existing = foods.get(targetId);
+        if (existing && existing.status === 'active') {
+          foods.set(targetId, {
+            ...existing,
+            status: 'hidden',
+            updatedAt: `2026-12-09T12:15:0${seq++}.000Z`,
+          });
+        }
+      }
+      return { ok: true as const };
+    }),
+    listMyCommunityReports: vi.fn(async ({ reporterId, targetType }) => {
+      if (options?.isOnline && !options.isOnline()) {
+        return { ok: false as const, reason: 'offline' as const, error: 'offline' };
+      }
+      const targetIds: string[] = [];
+      for (const [key, set] of reports.entries()) {
+        if (key.startsWith(`${targetType}::`) && set.has(reporterId)) {
+          targetIds.push(key.slice(`${targetType}::`.length));
+        }
+      }
+      return { ok: true as const, targetIds };
+    }),
   };
 
-  return { adapter, profiles, foods, versions, publicImages };
+  return { adapter, profiles, foods, versions, publicImages, reports };
 }
 
 async function openCustomFoodsSubpage(container: HTMLElement) {
@@ -1747,5 +1783,238 @@ describe('Community Sharing Ticket 03 (Lifecycle: Update, Fork, Removed)', () =>
       onLineSpy.mockRestore();
       setActiveLocalMealMediaStore(undefined);
     }
+  });
+});
+
+describe('Community Reporting & Auto-Hide Ticket 06 (UI Integration)', () => {
+  beforeEach(async () => {
+    await flushPendingAppState();
+    setActiveStorageScope(AUTH_CONSTANTS.GUEST_SCOPE);
+    setActiveAsyncStorageAdapter(createMemoryAsyncAdapter());
+    useAppStore.getState().setCloudSyncRuntimeOptions({ isOnline: () => true });
+    useAppStore.setState({
+      communityFoods: [],
+      communityStatus: 'idle',
+      communityLoading: false,
+      communityFoodRefs: [],
+      communityFoodCache: {},
+      communityFoodStatuses: {},
+      publishedCommunityFoods: {},
+      reportedCommunityFoodIds: [],
+      publicProfile: null,
+      toast: null,
+    });
+  });
+
+  afterEach(async () => {
+    await flushPendingAppState();
+    useAppStore.getState().setCommunityCatalogAdapter(undefined);
+    useAppStore.getState().setCloudSyncRuntimeOptions(undefined);
+    setActiveStorageScope(AUTH_CONSTANTS.GUEST_SCOPE);
+    cleanup();
+  });
+
+  it('hiển thị nút Báo cáo trên món của người khác (không hiện trên món của bạn), gửi báo cáo thành công và chặn báo cáo trùng', async () => {
+    const { adapter, profiles } = createInMemoryCommunityAdapter();
+    profiles.set('author-other', { displayName: 'Bếp Cô Ba' });
+    profiles.set('user-viewer', { displayName: 'Tuấn Lê' });
+
+    await adapter.publishCommunityFood({
+      communityId: 'comm-other-1',
+      ownerId: 'author-other',
+      payload: {
+        name: 'Bún cá cay',
+        baseCalories: 420,
+        baseProtein: 28,
+        baseCarbs: 52,
+        baseFat: 9,
+        prepNote: 'Nấu nước dùng cá',
+        ingredients: [
+          {
+            ingredientId: 'ing_chicken_breast',
+            name: 'Ức gà phi lê',
+            baseAmount: 150,
+            unit: 'g',
+            unitCategory: 'protein_meat',
+            groceryCategory: 'meat_seafood',
+            pricePerUnitVnd: 120,
+            calories: 200,
+            proteinGrams: 30,
+            carbsGrams: 0,
+            fatGrams: 3,
+          },
+        ],
+      },
+    });
+    await adapter.publishCommunityFood({
+      communityId: 'comm-mine-1',
+      ownerId: 'user-viewer',
+      payload: {
+        name: 'Cơm gà của tôi',
+        baseCalories: 500,
+        baseProtein: 38,
+        baseCarbs: 58,
+        baseFat: 10,
+        prepNote: 'Luộc gà',
+        ingredients: [
+          {
+            ingredientId: 'ing_chicken_breast',
+            name: 'Ức gà phi lê',
+            baseAmount: 180,
+            unit: 'g',
+            unitCategory: 'protein_meat',
+            groceryCategory: 'meat_seafood',
+            pricePerUnitVnd: 120,
+            calories: 250,
+            proteinGrams: 35,
+            carbsGrams: 0,
+            fatGrams: 4,
+          },
+        ],
+      },
+    });
+
+    const fresh = createDefaultAppState(new Date('2026-12-09T00:00:00.000Z'));
+    useAppStore.setState({
+      ...fresh,
+      hydrated: true,
+      onboardingCompleted: true,
+      authScope: 'user:user-viewer',
+      authUser: {
+        id: 'user-viewer',
+        email: 'viewer@example.com',
+        displayName: 'Tuấn Lê',
+        provider: 'email',
+      },
+      publicProfile: { displayName: 'Tuấn Lê' },
+    });
+    useAppStore.getState().setCommunityCatalogAdapter(adapter);
+
+    const { container } = render(<App />);
+    await openCustomFoodsSubpage(container);
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Cộng đồng/i }));
+    expect(await screen.findByText('Bún cá cay')).toBeInTheDocument();
+    expect(await screen.findByText('Cơm gà của tôi')).toBeInTheDocument();
+
+    // Món của mình không có nút Báo cáo
+    expect(screen.queryByRole('button', { name: 'Báo cáo: Cơm gà của tôi' })).toBeNull();
+
+    // Món của người khác có nút Báo cáo
+    const reportBtn = await screen.findByRole('button', { name: 'Báo cáo: Bún cá cay' });
+    fireEvent.click(reportBtn);
+
+    expect(await screen.findByText('Báo cáo món cộng đồng')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Gửi báo cáo$/i }));
+
+    await waitFor(() => {
+      expect(adapter.reportCommunityItem).toHaveBeenCalledWith({
+        targetType: 'food',
+        targetId: 'comm-other-1',
+        reporterId: 'user-viewer',
+        reason: 'Thông tin dinh dưỡng sai lệch',
+      });
+    });
+
+    // Nút đổi sang "Đã báo cáo" và bị vô hiệu hóa
+    const reportedBtn = await screen.findByRole('button', { name: 'Đã báo cáo: Bún cá cay' });
+    expect(reportedBtn).toBeDisabled();
+  });
+
+  it('tự ẩn món khỏi Cộng đồng khi đạt 3 báo cáo từ 3 tài khoản khác nhau, nhưng người đã thêm vẫn dùng bình thường và chỉ thấy "Tác giả đã gỡ" khi status = removed', async () => {
+    const { adapter, profiles, foods } = createInMemoryCommunityAdapter();
+    profiles.set('author-x', { displayName: 'Bếp Lạ' });
+    profiles.set('user-3', { displayName: 'Người Dùng 3' });
+
+    await adapter.publishCommunityFood({
+      communityId: 'comm-bad-food',
+      ownerId: 'author-x',
+      payload: {
+        name: 'Món nghi vấn calo',
+        baseCalories: 350,
+        baseProtein: 25,
+        baseCarbs: 40,
+        baseFat: 8,
+        prepNote: 'Trộn đều',
+        ingredients: [
+          {
+            ingredientId: 'ing_chicken_breast',
+            name: 'Ức gà phi lê',
+            baseAmount: 150,
+            unit: 'g',
+            unitCategory: 'protein_meat',
+            groceryCategory: 'meat_seafood',
+            pricePerUnitVnd: 120,
+            calories: 200,
+            proteinGrams: 30,
+            carbsGrams: 0,
+            fatGrams: 3,
+          },
+        ],
+      },
+    });
+
+    // 2 tài khoản khác đã báo cáo trước đó
+    await adapter.reportCommunityItem({
+      targetType: 'food',
+      targetId: 'comm-bad-food',
+      reporterId: 'reporter-1',
+      reason: 'Thông tin dinh dưỡng sai lệch',
+    });
+    await adapter.reportCommunityItem({
+      targetType: 'food',
+      targetId: 'comm-bad-food',
+      reporterId: 'reporter-2',
+      reason: 'Nội dung không phù hợp',
+    });
+
+    const fresh = createDefaultAppState(new Date('2026-12-09T00:00:00.000Z'));
+    useAppStore.setState({
+      ...fresh,
+      hydrated: true,
+      onboardingCompleted: true,
+      authScope: 'user:user-3',
+      authUser: {
+        id: 'user-3',
+        email: 'u3@example.com',
+        displayName: 'Người Dùng 3',
+        provider: 'email',
+      },
+      publicProfile: { displayName: 'Người Dùng 3' },
+    });
+    useAppStore.getState().setCommunityCatalogAdapter(adapter);
+
+    const { container } = render(<App />);
+    await openCustomFoodsSubpage(container);
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Cộng đồng/i }));
+    expect(await screen.findByText('Món nghi vấn calo')).toBeInTheDocument();
+
+    // Người dùng 3 thêm món về Kho món trước khi báo cáo
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm vào Kho món: Món nghi vấn calo' }));
+    expect(await screen.findByRole('button', { name: 'Đã có trong kho: Món nghi vấn calo' })).toBeDisabled();
+
+    // Người dùng 3 gửi báo cáo thứ 3 -> món tự ẩn khỏi mục Cộng đồng
+    fireEvent.click(screen.getByRole('button', { name: 'Báo cáo: Món nghi vấn calo' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Gửi báo cáo$/i }));
+
+    await waitFor(() => {
+      expect(foods.get('comm-bad-food')?.status).toBe('hidden');
+      expect(screen.queryByText('Món nghi vấn calo')).toBeNull();
+    });
+
+    // Quay lại Kho cá nhân -> món vẫn dùng bình thường, chưa hiện "Tác giả đã gỡ"
+    fireEvent.click(screen.getByRole('tab', { name: /Kho cá nhân/i }));
+    expect(await screen.findByText('Món nghi vấn calo')).toBeInTheDocument();
+    expect(screen.queryByText('Tác giả đã gỡ')).toBeNull();
+
+    // Quản trị viên xác nhận vi phạm trên dashboard -> chuyển sang 'removed'
+    const currentRow = foods.get('comm-bad-food')!;
+    foods.set('comm-bad-food', { ...currentRow, status: 'removed' });
+    await act(async () => {
+      await useAppStore.getState().checkCommunityFoodUpdates();
+    });
+
+    expect(await screen.findByText('Tác giả đã gỡ')).toBeInTheDocument();
   });
 });

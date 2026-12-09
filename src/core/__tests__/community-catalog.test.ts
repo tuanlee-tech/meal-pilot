@@ -7,6 +7,7 @@ import {
   buildCommunityFoodPayload,
   buildForkedCommunityFood,
   buildUpdatedCommunityFoodCacheEntry,
+  canReportCommunityItem,
   computeCommunityFoodNutritionDiff,
   createCachedCommunityFood,
   createCommunityFoodReference,
@@ -24,6 +25,7 @@ import {
   markCommunityFoodRefsRemoved,
   markCommunityProfileSynced,
   materializeCommunityFoodItem,
+  normalizeCommunityReportReason,
   readCommunityFoodCache,
   readPendingCommunityQueue,
   resolveAddedCommunityFoodItems,
@@ -955,6 +957,94 @@ describe('community-catalog core', () => {
 
       loaded = dequeueCommunityIngredientOp(loaded, 'ci-q1');
       expect(loaded.ingredientOps).toHaveLength(0);
+    });
+  });
+
+  describe('Báo cáo nội dung cộng đồng (Ticket 06)', () => {
+    it('normalizeCommunityReportReason chuẩn hóa khoảng trắng, bỏ rỗng và giới hạn độ dài tối đa', () => {
+      expect(normalizeCommunityReportReason(undefined)).toBeUndefined();
+      expect(normalizeCommunityReportReason('   \n\t  ')).toBeUndefined();
+      expect(normalizeCommunityReportReason('  Thông   tin   sai  ')).toBe('Thông tin sai');
+      const longReason = 'a'.repeat(250);
+      expect(normalizeCommunityReportReason(longReason)?.length).toBe(200);
+    });
+
+    it('canReportCommunityItem kiểm tra đúng điều kiện khách, tự báo cáo, báo cáo trùng và hợp lệ', () => {
+      expect(
+        canReportCommunityItem({
+          currentUserId: null,
+          ownerId: 'u2',
+          targetId: 'comm-1',
+          reportedIds: [],
+        }),
+      ).toEqual({ allowed: false, reason: 'guest' });
+
+      expect(
+        canReportCommunityItem({
+          currentUserId: 'u1',
+          ownerId: 'u1',
+          targetId: 'comm-1',
+          reportedIds: [],
+        }),
+      ).toEqual({ allowed: false, reason: 'own' });
+
+      expect(
+        canReportCommunityItem({
+          currentUserId: 'u1',
+          ownerId: 'u2',
+          targetId: 'comm-1',
+          reportedIds: ['comm-1'],
+        }),
+      ).toEqual({ allowed: false, reason: 'already-reported' });
+
+      expect(
+        canReportCommunityItem({
+          currentUserId: 'u1',
+          ownerId: 'u2',
+          targetId: 'comm-1',
+          reportedIds: ['comm-2'],
+        }),
+      ).toEqual({ allowed: true });
+    });
+
+    it('Nguyên liệu bị tự ẩn (hidden) giữ nguyên sử dụng bình thường, chỉ chuyển sang removed khi quản trị viên xác nhận vi phạm', () => {
+      const ref = {
+        communityId: 'ci-1',
+        pinnedVersion: 1,
+        contributorName: 'Minh Anh',
+        addedAt: '2026-12-09T09:00:00.000Z',
+      };
+      expect(
+        resolveCommunityIngredientLifecycleStatus(ref, {
+          communityId: 'ci-1',
+          status: 'hidden',
+          latestVersion: 1,
+          updatedAt: '2026-12-09T10:00:00.000Z',
+        }),
+      ).toBe('latest');
+
+      const markedHidden = markCommunityIngredientRefsRemoved([ref], ['ci-1'], {
+        'ci-1': {
+          communityId: 'ci-1',
+          status: 'hidden',
+          latestVersion: 1,
+          updatedAt: '2026-12-09T10:00:00.000Z',
+        },
+      });
+      expect(markedHidden.changed).toBe(false);
+      expect(markedHidden.refs[0].removed).toBeUndefined();
+
+      const markedRemoved = markCommunityIngredientRefsRemoved([ref], ['ci-1'], {
+        'ci-1': {
+          communityId: 'ci-1',
+          status: 'removed',
+          latestVersion: 1,
+          updatedAt: '2026-12-09T11:00:00.000Z',
+        },
+      });
+      expect(markedRemoved.changed).toBe(true);
+      expect(markedRemoved.refs[0].removed).toBe(true);
+      expect(resolveCommunityIngredientLifecycleStatus(markedRemoved.refs[0])).toBe('removed');
     });
   });
 });

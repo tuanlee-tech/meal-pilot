@@ -4,6 +4,7 @@ import { isLikelyNetworkOfflineError } from '../core/cloud-sync';
 import {
   buildCommunityFoodImageStoragePath,
   buildCommunityIngredientImageStoragePath,
+  normalizeCommunityReportReason,
   validateCommunityDisplayName,
   type CommunityAdapterFailure,
   type CommunityCatalogAdapter,
@@ -22,6 +23,8 @@ import {
   type CommunityIngredientVersionFetchResult,
   type CommunityProfileFetchResult,
   type CommunityProfileUpsertResult,
+  type CommunityReportResult,
+  type CommunityReportedIdsFetchResult,
   type PublicProfile,
 } from '../core/community-catalog';
 import { getSharedSupabaseClient } from './supabase-client';
@@ -64,7 +67,8 @@ export interface SupabaseCommunityClientLike {
       eq: (column: string, value: string | number) => {
         maybeSingle: () => Promise<{ data: unknown; error: { message: string } | null }>;
         eq: (column2: string, value2: string | number) => {
-          maybeSingle: () => Promise<{ data: unknown; error: { message: string } | null }>;
+          maybeSingle: () => Promise<{ data: unknown; error: { message: string; code?: string } | null }>;
+          then?: Promise<{ data: unknown[] | null; error: { message: string; code?: string } | null }>['then'];
         };
         order: (
           column: string,
@@ -87,10 +91,10 @@ export interface SupabaseCommunityClientLike {
       };
     };
     insert: (values: Record<string, unknown>) =>
-      | Promise<{ error: { message: string } | null }>
+      | Promise<{ error: { message: string; code?: string } | null }>
       | {
           select: (columns: string) => {
-            single: () => Promise<{ data: unknown; error: { message: string } | null }>;
+            single: () => Promise<{ data: unknown; error: { message: string; code?: string } | null }>;
           };
         };
     update: (values: Record<string, unknown>) => {
@@ -141,6 +145,13 @@ function mapFailure(
     return { ok: false, reason: 'offline', error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE };
   }
   return { ok: false, reason: 'error', error: message || fallbackMessage };
+}
+
+function isUniqueConstraintError(error: { message?: string; code?: string } | null | undefined): boolean {
+  if (!error) return false;
+  if (error.code === '23505') return true;
+  const msg = error.message ?? '';
+  return /duplicate key|unique constraint/i.test(msg);
 }
 
 function sanitizeContributorName(rawName: string | undefined | null): string {
@@ -1126,6 +1137,99 @@ export function createSupabaseCommunityCatalogAdapter(
         };
       } catch (err) {
         return mapFailure(err, isOnline, 'Không thể tải ảnh nguyên liệu cộng đồng lên đám mây.');
+      }
+    },
+
+    async reportCommunityItem(params): Promise<CommunityReportResult> {
+      if (!isConfigured()) {
+        return {
+          ok: false,
+          reason: 'unconfigured',
+          error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+        };
+      }
+      if (!isOnline()) {
+        return { ok: false, reason: 'offline', error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE };
+      }
+
+      try {
+        const client = await getClient();
+        if (!client) {
+          return {
+            ok: false,
+            reason: 'unconfigured',
+            error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+          };
+        }
+
+        const cleanReason = normalizeCommunityReportReason(params.reason) ?? null;
+        const { error } = await (client
+          .from(COMMUNITY_CATALOG_CONSTANTS.REPORTS_TABLE)
+          .insert({
+            target_type: params.targetType,
+            target_id: params.targetId,
+            reporter_id: params.reporterId,
+            reason: cleanReason,
+          }) as Promise<{ error: { message: string; code?: string } | null }>);
+
+        if (error) {
+          if (isUniqueConstraintError(error)) {
+            return { ok: true, alreadyReported: true };
+          }
+          return mapFailure(error, isOnline, 'Không thể gửi báo cáo lúc này.');
+        }
+
+        return { ok: true };
+      } catch (err) {
+        return mapFailure(err, isOnline, 'Không thể gửi báo cáo lúc này.');
+      }
+    },
+
+    async listMyCommunityReports(params): Promise<CommunityReportedIdsFetchResult> {
+      if (!isConfigured()) {
+        return {
+          ok: false,
+          reason: 'unconfigured',
+          error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+        };
+      }
+      if (!isOnline()) {
+        return { ok: false, reason: 'offline', error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE };
+      }
+
+      try {
+        const client = await getClient();
+        if (!client) {
+          return {
+            ok: false,
+            reason: 'unconfigured',
+            error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+          };
+        }
+
+        const { data, error } = await (client
+          .from(COMMUNITY_CATALOG_CONSTANTS.REPORTS_TABLE)
+          .select('target_id')
+          .eq('reporter_id', params.reporterId)
+          .eq('target_type', params.targetType) as unknown as Promise<{
+          data: Array<{ target_id?: string }> | null;
+          error: { message: string; code?: string } | null;
+        }>);
+
+        if (error) {
+          return mapFailure(error, isOnline, 'Không thể tải danh sách báo cáo.');
+        }
+
+        const targetIds = Array.from(
+          new Set(
+            (data ?? [])
+              .map((row) => (typeof row.target_id === 'string' ? row.target_id.trim() : ''))
+              .filter((id) => id.length > 0),
+          ),
+        );
+        return { ok: true, targetIds };
+      } catch (err) {
+        return mapFailure(err, isOnline, 'Không thể tải danh sách báo cáo.');
       }
     },
   };
