@@ -396,17 +396,29 @@ describe('AuthSheetModal & Thẻ Tài khoản người dùng (Google & Email)', 
     expect(container.textContent ?? '').not.toMatch(/[•·→↗✓]/);
   });
 
-  it('tự động mở PasswordSheetModal khi initAuthAndHydrate nhận sự kiện PASSWORD_RECOVERY', async () => {
+  it('tự động mở màn hình Đặt mật khẩu mới toàn màn hình (không lộ Trang chủ) khi nhận sự kiện PASSWORD_RECOVERY', async () => {
     const reactiveAdapter: AuthAdapter = {
       ...createMockAuthAdapter(true),
       onPasswordRecovery: (cb) => {
         cb();
         return () => {};
       },
+      updatePassword: vi.fn(async (): Promise<AuthResult> => ({
+        ok: true,
+        user: {
+          id: 'usr-rec-1',
+          email: 'rec@example.com',
+          provider: 'email',
+          providers: ['email'],
+        },
+        message: AUTH_CONSTANTS.PASSWORD_UPDATED_MESSAGE,
+      })),
     };
     useAppStore.getState().setAuthAdapter(reactiveAdapter);
+    const state = createDefaultAppState(new Date('2026-12-07T00:00:00.000Z'));
+    state.onboardingCompleted = true;
     useAppStore.setState({
-      ...createDefaultAppState(new Date('2026-12-07T00:00:00.000Z')),
+      ...state,
       hydrated: false,
       authInitialized: false,
       passwordRecoveryPending: false,
@@ -415,11 +427,25 @@ describe('AuthSheetModal & Thẻ Tài khoản người dùng (Google & Email)', 
     const { container } = render(<App />);
     await waitFor(() => expect(useAppStore.getState().hydrated).toBe(true));
 
-    expect(await screen.findByRole('heading', { name: 'Đặt lại mật khẩu' })).toBeInTheDocument();
-    expect(container.querySelector('.fm-password-sheet')).not.toBeNull();
+    expect(await screen.findByTestId('password-recovery-screen')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Đặt mật khẩu mới' })).toBeInTheDocument();
+    expect(container.querySelector('#view-dashboard')).toBeNull();
+    expect(container.querySelector('.fm-dock')).toBeNull();
+
+    const newPw = container.querySelector('#auth-new-password-input') as HTMLInputElement;
+    const confirmPw = container.querySelector('#auth-confirm-password-input') as HTMLInputElement;
+    fireEvent.change(newPw, { target: { value: 'secret123' } });
+    fireEvent.change(confirmPw, { target: { value: 'secret123' } });
+    fireEvent.submit(container.querySelector('[data-testid="password-recovery-screen"] form') as HTMLFormElement);
+
+    await waitFor(() => {
+      expect(reactiveAdapter.updatePassword).toHaveBeenCalledWith('secret123');
+      expect(useAppStore.getState().passwordRecoveryPending).toBe(false);
+    });
+    expect(screen.queryByTestId('password-recovery-screen')).toBeNull();
   });
 
-  it('tự động đóng AuthSheetModal khi PasswordSheetModal mở để không bị chồng 2 sheet', async () => {
+  it('tự động đóng AuthSheetModal và chuyển sang màn hình Đặt mật khẩu mới khi passwordRecoveryPending bật', async () => {
     const { container } = render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: /Đăng nhập với Google \/ Email/i }));
     await screen.findByRole('button', { name: /Tiếp tục với Google/i });
@@ -428,7 +454,8 @@ describe('AuthSheetModal & Thẻ Tài khoản người dùng (Google & Email)', 
     useAppStore.setState({ passwordRecoveryPending: true });
 
     await waitFor(() => {
-      expect(container.querySelector('.fm-password-sheet')).not.toBeNull();
+      expect(screen.queryByTestId('password-recovery-screen')).not.toBeNull();
     });
+    expect(container.querySelector('#view-dashboard')).toBeNull();
   });
 });

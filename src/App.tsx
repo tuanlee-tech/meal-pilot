@@ -19,6 +19,7 @@ import type { MealSlotType } from './types/domain';
 const LazyOnboardingFlow = lazy(() => import('./features/onboarding/OnboardingFlow'));
 const LazyAuthSheetModal = lazy(() => import('./features/auth/AuthSheetModal'));
 const LazyPasswordSheetModal = lazy(() => import('./features/auth/PasswordSheetModal'));
+const LazyPasswordRecoveryPage = lazy(() => import('./features/auth/PasswordRecoveryPage'));
 
 export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
   const themeMode = useAppStore((s) => s.themeMode);
@@ -48,7 +49,20 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
   }, [authPromptRequestedAt]);
 
   useEffect(() => {
-    if (hydrated && (passwordRecoveryPending || passwordModalRequestedAt > 0)) {
+    if (passwordRecoveryPending) {
+      try {
+        f7?.sheet?.close('.fm-auth-sheet');
+        f7?.sheet?.close('.fm-password-sheet');
+      } catch {
+        // Ignore in jsdom test environment
+      }
+      setAuthSheetOpen(false);
+      setPasswordSheetOpen(false);
+    }
+  }, [passwordRecoveryPending]);
+
+  useEffect(() => {
+    if (hydrated && !passwordRecoveryPending && passwordModalRequestedAt > 0) {
       try {
         f7?.sheet?.close('.fm-auth-sheet');
       } catch {
@@ -146,14 +160,14 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
   );
 
   useEffect(() => {
-    if (!hydrated || showOnboarding) return;
+    if (!hydrated || showOnboarding || passwordRecoveryPending) return;
     const href = `#view-${activeTab}`;
     try {
       f7?.tab?.show(href);
     } catch {
       // Fallback an toàn trong test jsdom
     }
-  }, [hydrated, showOnboarding, activeTab]);
+  }, [hydrated, showOnboarding, passwordRecoveryPending, activeTab]);
 
   if (!hydrated) {
     return (
@@ -174,7 +188,11 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
     <LazyMotion features={loadMotionFeatures}>
       <MotionConfig reducedMotion="user">
         <F7App theme="ios" dark={isDark} name="MealPilot" routes={appRoutes}>
-          {showOnboarding ? (
+          {passwordRecoveryPending ? (
+            <Suspense fallback={null}>
+              <LazyPasswordRecoveryPage />
+            </Suspense>
+          ) : showOnboarding ? (
             <Suspense fallback={null}>
               <LazyOnboardingFlow onRequestAuth={handleRequestAuth} />
             </Suspense>
