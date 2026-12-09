@@ -165,3 +165,7 @@ _Avoid_: tài khoản ẩn danh, dùng thử không lưu
 **Luồng khởi tạo ban đầu (Onboarding Flow)**:
 Trải nghiệm hướng dẫn một lần duy nhất cho người dùng mới chưa có **Mốc khởi điểm** (chọn đăng nhập hoặc dùng **Chế độ Khách**, thiết lập **Hồ sơ cơ thể** để chốt **Mốc khởi điểm**, và chọn **Cấu trúc bữa ăn** trước khi vào màn hình chính).
 _Avoid_: tutorial, màn hình giới thiệu chung
+
+**Tour làm quen (Welcome Tour)**:
+Phần giới thiệu nhanh 4 khu vực chính của ứng dụng, hiện một lần sau **Luồng khởi tạo ban đầu** và có thể xem lại từ tab Tài khoản.
+_Avoid_: tutorial, onboarding
