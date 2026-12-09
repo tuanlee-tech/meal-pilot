@@ -1,18 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogIngredient, FoodItem } from '../../types/domain';
 import {
+  buildCommunityFoodLocalId,
   buildCommunityFoodPayload,
+  createCachedCommunityFood,
+  createCommunityFoodReference,
   dequeueCommunityFoodOp,
   enqueueCommunityFoodArchive,
   enqueueCommunityFoodPublish,
   enqueueCommunityProfileSync,
+  filterAndSortCommunityFoods,
+  findMissingCommunityFoodRefs,
   generateCommunityId,
   getContributorInitial,
+  hasAddedCommunityFood,
+  isCommunityFoodLocalId,
   markCommunityProfileSynced,
+  materializeCommunityFoodItem,
+  readCommunityFoodCache,
   readPendingCommunityQueue,
+  resolveAddedCommunityFoodItems,
+  resolveCommunityFoodCacheStorageKey,
   resolveEffectivePublicProfile,
   validateCommunityDisplayName,
+  writeCommunityFoodCache,
   writePendingCommunityQueue,
+  type CommunityFoodItem,
   type CommunityQueueStorageLike,
 } from '../community-catalog';
 
@@ -280,6 +293,147 @@ describe('community-catalog core', () => {
         'comm-1',
       );
       expect(afterDequeue).toEqual({ profilePending: false, foodOps: [] });
+    });
+  });
+
+  describe('Tham chiếu cố định phiên bản, cache cục bộ & tìm kiếm Cộng đồng (Ticket 02)', () => {
+    const sampleCommunityItem: CommunityFoodItem = {
+      communityId: 'comm-uuid-1',
+      ownerId: 'owner-1',
+      status: 'active',
+      latestVersion: 2,
+      contributorName: 'Bếp Nhà Minh',
+      contributorAvatarUrl: 'https://example.com/minh.jpg',
+      updatedAt: '2026-12-09T10:00:00.000Z',
+      payload: {
+        name: 'Bò sốt tiêu đen',
+        baseCalories: 420,
+        baseProtein: 38,
+        baseCarbs: 18,
+        baseFat: 21,
+        prepNote: 'Áp chảo lửa lớn 3 phút',
+        videoUrl: 'https://youtube.com/watch?v=bo123',
+        ingredients: [
+          {
+            ingredientId: 'ing_beef',
+            name: 'Thịt bò thăn',
+            baseAmount: 180,
+            unit: 'g',
+            unitCategory: 'protein_meat',
+            groceryCategory: 'meat_seafood',
+            pricePerUnitVnd: 280,
+            calories: 420,
+            proteinGrams: 38,
+            carbsGrams: 18,
+            fatGrams: 21,
+            scalable: true,
+          },
+        ],
+      },
+    };
+
+    it('tạo và nhận diện ID cục bộ comm_<communityId>', () => {
+      expect(buildCommunityFoodLocalId('abc-123')).toBe('comm_abc-123');
+      expect(isCommunityFoodLocalId('comm_abc-123')).toBe(true);
+      expect(isCommunityFoodLocalId('custom_123')).toBe(false);
+    });
+
+    it('createCommunityFoodReference chỉ lưu tham chiếu cố định phiên bản và ảnh chụp tác giả, không lưu payload', () => {
+      const ref = createCommunityFoodReference(sampleCommunityItem, '2026-12-09T11:00:00.000Z');
+      expect(ref).toEqual({
+        communityId: 'comm-uuid-1',
+        pinnedVersion: 2,
+        contributorName: 'Bếp Nhà Minh',
+        contributorAvatarUrl: 'https://example.com/minh.jpg',
+        addedAt: '2026-12-09T11:00:00.000Z',
+      });
+      expect((ref as unknown as Record<string, unknown>).payload).toBeUndefined();
+      expect((ref as unknown as Record<string, unknown>).ingredients).toBeUndefined();
+    });
+
+    it('createCachedCommunityFood sao chép sâu payload và materializeCommunityFoodItem tạo FoodItem đúng phiên bản', () => {
+      const cached = createCachedCommunityFood(sampleCommunityItem, '2026-12-09T11:00:00.000Z');
+      cached.payload.ingredients[0].name = 'Thịt bò đã sửa';
+      expect(sampleCommunityItem.payload.ingredients[0].name).toBe('Thịt bò thăn');
+
+      const freshCached = createCachedCommunityFood(sampleCommunityItem, '2026-12-09T11:00:00.000Z');
+      const ref = createCommunityFoodReference(sampleCommunityItem, '2026-12-09T11:00:00.000Z');
+      const food = materializeCommunityFoodItem(ref, freshCached);
+
+      expect(food.id).toBe('comm_comm-uuid-1');
+      expect(food.name).toBe('Bò sốt tiêu đen');
+      expect(food.baseCalories).toBe(420);
+      expect(food.baseProtein).toBe(38);
+      expect(food.prepNote).toBe('Áp chảo lửa lớn 3 phút');
+      expect(food.videoUrl).toBe('https://youtube.com/watch?v=bo123');
+      expect(food.ingredients).toHaveLength(1);
+      expect(food.ingredients[0].name).toBe('Thịt bò thăn');
+    });
+
+    it('resolveAddedCommunityFoodItems, findMissingCommunityFoodRefs và hasAddedCommunityFood hoạt động chính xác', () => {
+      const ref1 = createCommunityFoodReference(sampleCommunityItem, '2026-12-09T11:00:00.000Z');
+      const ref2 = {
+        communityId: 'comm-uuid-2',
+        pinnedVersion: 3,
+        contributorName: 'Lan Anh',
+        addedAt: '2026-12-09T11:05:00.000Z',
+      };
+      const cache = {
+        'comm-uuid-1': createCachedCommunityFood(sampleCommunityItem, '2026-12-09T11:00:00.000Z'),
+        'comm-uuid-2': {
+          ...createCachedCommunityFood(
+            { ...sampleCommunityItem, communityId: 'comm-uuid-2', latestVersion: 1 },
+            '2026-12-09T10:00:00.000Z',
+          ),
+          pinnedVersion: 1, // Lệch phiên bản đã ghim (3)
+        },
+      };
+
+      const resolved = resolveAddedCommunityFoodItems([ref1, ref2], cache);
+      expect(resolved).toHaveLength(1);
+      expect(resolved[0].id).toBe('comm_comm-uuid-1');
+
+      const missing = findMissingCommunityFoodRefs([ref1, ref2], cache);
+      expect(missing).toEqual([ref2]);
+
+      expect(hasAddedCommunityFood([ref1, ref2], 'comm-uuid-1')).toBe(true);
+      expect(hasAddedCommunityFood([ref1, ref2], 'comm-uuid-999')).toBe(false);
+    });
+
+    it('filterAndSortCommunityFoods sắp xếp Mới nhất trước và tìm kiếm bỏ dấu tiếng Việt', () => {
+      const older: CommunityFoodItem = {
+        ...sampleCommunityItem,
+        communityId: 'older',
+        updatedAt: '2026-12-08T08:00:00.000Z',
+        payload: { ...sampleCommunityItem.payload, name: 'Ức gà luộc' },
+      };
+      const newer: CommunityFoodItem = {
+        ...sampleCommunityItem,
+        communityId: 'newer',
+        updatedAt: '2026-12-09T12:00:00.000Z',
+        payload: { ...sampleCommunityItem.payload, name: 'Bò sốt tiêu đen' },
+      };
+
+      const sorted = filterAndSortCommunityFoods([older, newer], '');
+      expect(sorted.map((i) => i.communityId)).toEqual(['newer', 'older']);
+
+      const searched = filterAndSortCommunityFoods([older, newer], 'bo sot tieu');
+      expect(searched.map((i) => i.communityId)).toEqual(['newer']);
+    });
+
+    it('đọc/ghi cache cục bộ theo scope và chịu lỗi JSON hỏng', async () => {
+      const storage = createMemoryQueueStorage();
+      const key = resolveCommunityFoodCacheStorageKey('user:u1');
+      expect(key).toBe('fitmacro_community_food_cache_v1:user:u1');
+
+      const cached = createCachedCommunityFood(sampleCommunityItem, '2026-12-09T11:00:00.000Z');
+      await writeCommunityFoodCache(storage, 'user:u1', { 'comm-uuid-1': cached });
+
+      const reloaded = await readCommunityFoodCache(storage, 'user:u1');
+      expect(reloaded['comm-uuid-1']?.pinnedVersion).toBe(2);
+
+      await storage.setItem(key, '{bad-json');
+      expect(await readCommunityFoodCache(storage, 'user:u1')).toEqual({});
     });
   });
 });

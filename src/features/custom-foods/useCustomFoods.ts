@@ -1,7 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
+  filterAndSortCommunityFoods,
+  materializeCommunityFoodItem,
+} from '../../core/community-catalog';
+import {
   type CustomFoodDraft,
-  type CustomIngredientDraft,
 } from '../../core/custom-food';
 import {
   buildCatalogEntries,
@@ -174,8 +177,13 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
   const publishedCommunityFoods = useAppStore((s) => s.publishedCommunityFoods);
   const communityFoods = useAppStore((s) => s.communityFoods);
   const communityLoading = useAppStore((s) => s.communityLoading);
+  const communityStatus = useAppStore((s) => s.communityStatus);
+  const communityFoodRefs = useAppStore((s) => s.communityFoodRefs);
+  const communityFoodCache = useAppStore((s) => s.communityFoodCache);
   const savePublicProfile = useAppStore((s) => s.savePublicProfile);
   const refreshCommunityFoods = useAppStore((s) => s.refreshCommunityFoods);
+  const addCommunityFoodToPool = useAppStore((s) => s.addCommunityFoodToPool);
+  const removeCommunityFoodFromPool = useAppStore((s) => s.removeCommunityFoodFromPool);
   const requestAuthPrompt = useAppStore((s) => s.requestAuthPrompt);
   const addCustomFoodStore = useAppStore((s) => s.addCustomFood);
   const updateCustomFoodStore = useAppStore((s) => s.updateCustomFood);
@@ -190,6 +198,7 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
   const setIngredientImageStore = useAppStore((s) => s.setIngredientImage);
 
   const [query, setQuery] = useState('');
+  const [communityQuery, setCommunityQuery] = useState('');
   const [ingSearchQuery, setIngSearchQuery] = useState('');
   const [originFilter, setOriginFilter] = useState<CatalogOriginFilter>('all');
   const [showDeleted, setShowDeleted] = useState(false);
@@ -207,6 +216,32 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
     [ingredientCatalog, ingSearchQuery],
   );
 
+  const addedCommunityFoodsWithRef = useMemo(() => {
+    const result: Array<{
+      item: FoodItem;
+      ref: (typeof communityFoodRefs)[number];
+    }> = [];
+    for (const ref of communityFoodRefs) {
+      const cached = communityFoodCache[ref.communityId];
+      if (!cached || cached.pinnedVersion !== ref.pinnedVersion) continue;
+      result.push({
+        item: materializeCommunityFoodItem(ref, cached),
+        ref,
+      });
+    }
+    return result;
+  }, [communityFoodRefs, communityFoodCache]);
+
+  const addedCommunityIdSet = useMemo(
+    () => new Set(communityFoodRefs.map((r) => r.communityId)),
+    [communityFoodRefs],
+  );
+
+  const filteredCommunityFoods = useMemo(
+    () => filterAndSortCommunityFoods(communityFoods, communityQuery),
+    [communityFoods, communityQuery],
+  );
+
   const allCatalogEntries = useMemo(
     () =>
       buildCatalogEntries(
@@ -215,8 +250,15 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
         defaultFoodOverrides,
         deletedDefaultFoodIds,
         ingredientCatalog,
+        addedCommunityFoodsWithRef,
       ),
-    [customFoods, defaultFoodOverrides, deletedDefaultFoodIds, ingredientCatalog],
+    [
+      customFoods,
+      defaultFoodOverrides,
+      deletedDefaultFoodIds,
+      ingredientCatalog,
+      addedCommunityFoodsWithRef,
+    ],
   );
 
   const filteredEntries = useMemo(
@@ -253,11 +295,12 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
       totalActive,
       defaultActive,
       customCount: customFoods.length,
+      communityCount: addedCommunityFoodsWithRef.length,
       overriddenCount,
       deletedDefaultCount,
       hasDefaultModifications: overriddenCount > 0 || deletedDefaultCount > 0,
     };
-  }, [allCatalogEntries, customFoods.length]);
+  }, [allCatalogEntries, customFoods.length, addedCommunityFoodsWithRef.length]);
 
   const addCustomFood = useCallback(
     (draft: CustomFoodDraft): FoodMutationResult => {
@@ -407,9 +450,16 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
     publicProfile,
     publishedCommunityFoods,
     communityFoods,
+    filteredCommunityFoods,
     communityLoading,
+    communityStatus,
+    communityQuery,
+    setCommunityQuery,
+    addedCommunityIdSet,
     savePublicProfile,
     refreshCommunityFoods,
+    addCommunityFoodToPool,
+    removeCommunityFoodFromPool,
     requestAuthPrompt,
     catalogById,
     filteredCatalogIngredients,

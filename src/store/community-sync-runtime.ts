@@ -5,17 +5,24 @@ import {
   enqueueCommunityFoodArchive,
   enqueueCommunityFoodPublish,
   enqueueCommunityProfileSync,
+  findMissingCommunityFoodRefs,
   markCommunityProfileSynced,
+  readCommunityFoodCache,
   readPendingCommunityQueue,
   resolveEffectivePublicProfile,
+  writeCommunityFoodCache,
   writePendingCommunityQueue,
+  type CachedCommunityFood,
   type CommunityCatalogAdapter,
   type CommunityFoodItem,
   type CommunityFoodPayload,
+  type CommunityFoodReference,
   type PublicProfile,
   type PublishedCommunityFoodMeta,
 } from '../core/community-catalog';
 import { getActiveAsyncStorageAdapter } from '../storage/app-storage';
+
+export type CommunityBrowseStatus = 'idle' | 'loading' | 'ready' | 'offline' | 'error';
 
 export interface CommunityStoreSlice {
   authScope: AuthScope;
@@ -24,6 +31,9 @@ export interface CommunityStoreSlice {
   publishedCommunityFoods: Record<string, PublishedCommunityFoodMeta>;
   communityFoods: CommunityFoodItem[];
   communityLoading: boolean;
+  communityStatus: CommunityBrowseStatus;
+  communityFoodRefs: CommunityFoodReference[];
+  communityFoodCache: Record<string, CachedCommunityFood>;
 }
 
 export interface CommunityRuntimeContext {
@@ -215,23 +225,23 @@ export async function drainPendingCommunityQueue(ctx: CommunityRuntimeContext): 
 export async function refreshCommunityFoodsRuntime(ctx: CommunityRuntimeContext): Promise<void> {
   const state = ctx.getState();
   if (!state.authUser || state.authScope === AUTH_CONSTANTS.GUEST_SCOPE || !ctx.isEnabled()) {
-    ctx.setState({ communityFoods: [], communityLoading: false });
+    ctx.setState({ communityFoods: [], communityLoading: false, communityStatus: 'idle' });
     return;
   }
   if (!ctx.isOnline()) {
-    ctx.setState({ communityLoading: false });
+    ctx.setState({ communityFoods: [], communityLoading: false, communityStatus: 'offline' });
     return;
   }
 
   const adapter = await ctx.resolveAdapter();
   if (!adapter.isConfigured()) {
-    ctx.setState({ communityLoading: false });
+    ctx.setState({ communityLoading: false, communityStatus: 'idle' });
     return;
   }
 
   const targetUserId = state.authUser.id;
   const targetScope = state.authScope;
-  ctx.setState({ communityLoading: true });
+  ctx.setState({ communityLoading: true, communityStatus: 'loading' });
 
   try {
     if (!state.publicProfile) {
@@ -251,13 +261,139 @@ export async function refreshCommunityFoodsRuntime(ctx: CommunityRuntimeContext)
       return;
     }
     if (listRes.ok) {
-      ctx.setState({ communityFoods: listRes.items, communityLoading: false });
+      ctx.setState({
+        communityFoods: listRes.items,
+        communityLoading: false,
+        communityStatus: 'ready',
+      });
+    } else if (listRes.reason === 'offline') {
+      ctx.setState({ communityFoods: [], communityLoading: false, communityStatus: 'offline' });
     } else {
-      ctx.setState({ communityLoading: false });
+      ctx.setState({ communityLoading: false, communityStatus: 'error' });
     }
   } catch {
     if (ctx.getState().authScope === targetScope && ctx.getState().authUser?.id === targetUserId) {
-      ctx.setState({ communityLoading: false });
+      ctx.setState({ communityLoading: false, communityStatus: 'error' });
     }
   }
+}
+
+let cacheWriteChain: Promise<void> = Promise.resolve();
+
+function serializeCacheWrite(task: () => Promise<void>): Promise<void> {
+  const next = cacheWriteChain.then(task, task);
+  cacheWriteChain = next.catch(() => {});
+  return next;
+}
+
+export async function loadCommunityFoodCacheRuntime(
+  scope: AuthScope,
+): Promise<Record<string, CachedCommunityFood>> {
+  const storage = getActiveAsyncStorageAdapter();
+  return readCommunityFoodCache(storage, scope);
+}
+
+export async function saveCommunityFoodCacheEntryRuntime(
+  scope: AuthScope,
+  entry: CachedCommunityFood,
+): Promise<void> {
+  return serializeCacheWrite(async () => {
+    const storage = getActiveAsyncStorageAdapter();
+    const current = await readCommunityFoodCache(storage, scope);
+    await writeCommunityFoodCache(storage, scope, {
+      ...current,
+      [entry.communityId]: entry,
+    });
+  });
+}
+
+export async function removeCommunityFoodCacheEntryRuntime(
+  scope: AuthScope,
+  communityId: string,
+): Promise<void> {
+  return serializeCacheWrite(async () => {
+    const storage = getActiveAsyncStorageAdapter();
+    const current = await readCommunityFoodCache(storage, scope);
+    if (!(communityId in current)) return;
+    const next = { ...current };
+    delete next[communityId];
+    await writeCommunityFoodCache(storage, scope, next);
+  });
+}
+
+export async function clearCommunityFoodCacheRuntime(scope: AuthScope): Promise<void> {
+  return serializeCacheWrite(async () => {
+    const storage = getActiveAsyncStorageAdapter();
+    await writeCommunityFoodCache(storage, scope, {});
+  });
+}
+
+export async function hydratePinnedCommunityFoodsRuntime(
+  ctx: CommunityRuntimeContext,
+): Promise<void> {
+  const state = ctx.getState();
+  if (
+    !state.authUser ||
+    state.authScope === AUTH_CONSTANTS.GUEST_SCOPE ||
+    !ctx.isEnabled() ||
+    !ctx.isOnline()
+  ) {
+    return;
+  }
+
+  const missing = findMissingCommunityFoodRefs(state.communityFoodRefs, state.communityFoodCache);
+  if (missing.length === 0) {
+    return;
+  }
+
+  const adapter = await ctx.resolveAdapter();
+  if (!adapter.isConfigured()) {
+    return;
+  }
+
+  const targetUserId = state.authUser.id;
+  const targetScope = state.authScope;
+
+  const fetched = await Promise.all(
+    missing.map(async (ref) => {
+      const res = await adapter.getCommunityFoodVersion({
+        communityId: ref.communityId,
+        version: ref.pinnedVersion,
+      });
+      if (!res.ok || !res.item) return null;
+      return {
+        communityId: res.item.communityId,
+        pinnedVersion: res.item.version,
+        payload: res.item.payload,
+        cachedAt: new Date().toISOString(),
+      } satisfies CachedCommunityFood;
+    }),
+  );
+
+  if (ctx.getState().authScope !== targetScope || ctx.getState().authUser?.id !== targetUserId) {
+    return;
+  }
+
+  const validEntries = fetched.filter((e): e is CachedCommunityFood => e !== null);
+  if (validEntries.length === 0) {
+    return;
+  }
+
+  const nextCache: Record<string, CachedCommunityFood> = {
+    ...ctx.getState().communityFoodCache,
+  };
+  for (const entry of validEntries) {
+    nextCache[entry.communityId] = entry;
+  }
+  ctx.setState({ communityFoodCache: nextCache });
+
+  await serializeCacheWrite(async () => {
+    const storage = getActiveAsyncStorageAdapter();
+    const persisted = await readCommunityFoodCache(storage, targetScope);
+    const merged = { ...persisted };
+    for (const entry of validEntries) {
+      merged[entry.communityId] = entry;
+    }
+    await writeCommunityFoodCache(storage, targetScope, merged);
+  });
 }

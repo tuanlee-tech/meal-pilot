@@ -1,6 +1,7 @@
 import type {
   CatalogFoodEntry,
   CatalogIngredient,
+  CommunityFoodReference,
   DayMealPlan,
   DefaultFoodOverrides,
   FoodIngredient,
@@ -104,7 +105,8 @@ function resolveDefaultFoodItem(
 
 /**
  * Hợp nhất Kho món hiệu lực đưa vào bộ sinh thực đơn / Đổi món / Chọn món:
- * - Gồm `customFoods` + các món mặc định (đã áp bản ghi đè cục bộ và loại bỏ món đã xóa cục bộ).
+ * - Gồm `customFoods` + các món mặc định (đã áp bản ghi đè cục bộ và loại bỏ món đã xóa cục bộ),
+ *   kèm `addedCommunityFoods` (giữ nguyên dinh dưỡng phiên bản đã ghim).
  */
 export function resolveEffectiveFoodPool(
   defaultFoods: readonly FoodItem[],
@@ -112,6 +114,7 @@ export function resolveEffectiveFoodPool(
   defaultFoodOverrides: DefaultFoodOverrides = {},
   deletedDefaultFoodIds: readonly string[] = [],
   ingredientCatalog?: readonly CatalogIngredient[],
+  addedCommunityFoods: readonly FoodItem[] = [],
 ): FoodItem[] {
   const deletedSet = new Set(deletedDefaultFoodIds);
   const effectiveDefaults: FoodItem[] = [];
@@ -122,21 +125,29 @@ export function resolveEffectiveFoodPool(
     effectiveDefaults.push(item);
   }
 
-  const rawPool = customFoods.length > 0 ? [...customFoods, ...effectiveDefaults] : effectiveDefaults;
-  if (!ingredientCatalog || ingredientCatalog.length === 0) {
-    return rawPool;
+  const rawPersonalPool =
+    customFoods.length > 0 ? [...customFoods, ...effectiveDefaults] : effectiveDefaults;
+  const projectedPersonalPool =
+    !ingredientCatalog || ingredientCatalog.length === 0
+      ? rawPersonalPool
+      : (() => {
+          const defaultCatalogById = new Map(
+            buildDefaultIngredientCatalog(defaultFoods).map((i) => [i.id, i]),
+          );
+          return rawPersonalPool.map((item) =>
+            projectFoodWithCatalog(item, ingredientCatalog, { defaultCatalogById }),
+          );
+        })();
+
+  if (addedCommunityFoods.length === 0) {
+    return projectedPersonalPool;
   }
-  const defaultCatalogById = new Map(
-    buildDefaultIngredientCatalog(defaultFoods).map((i) => [i.id, i]),
-  );
-  return rawPool.map((item) =>
-    projectFoodWithCatalog(item, ingredientCatalog, { defaultCatalogById }),
-  );
+  return [...projectedPersonalPool, ...addedCommunityFoods];
 }
 
 /**
- * Xây dựng danh sách Kho món hợp nhất (Món của tôi + toàn bộ 24 món mặc định)
- * kèm siêu dữ liệu `origin`, `isOverridden`, `isDeleted`.
+ * Xây dựng danh sách Kho món hợp nhất (Món của tôi + Món cộng đồng đã thêm + toàn bộ 24 món mặc định)
+ * kèm siêu dữ liệu `origin`, `isOverridden`, `isDeleted`, `communityRef`.
  */
 export function buildCatalogEntries(
   defaultFoods: readonly FoodItem[],
@@ -144,6 +155,7 @@ export function buildCatalogEntries(
   defaultFoodOverrides: DefaultFoodOverrides = {},
   deletedDefaultFoodIds: readonly string[] = [],
   ingredientCatalog?: readonly CatalogIngredient[],
+  addedCommunityFoods: readonly { item: FoodItem; ref: CommunityFoodReference }[] = [],
 ): CatalogFoodEntry[] {
   const deletedSet = new Set(deletedDefaultFoodIds);
   const defaultCatalogById =
@@ -163,6 +175,14 @@ export function buildCatalogEntries(
     isDeleted: false,
   }));
 
+  const communityEntries: CatalogFoodEntry[] = addedCommunityFoods.map(({ item, ref }) => ({
+    item,
+    origin: 'community',
+    isOverridden: false,
+    isDeleted: false,
+    communityRef: ref,
+  }));
+
   const defaultEntries: CatalogFoodEntry[] = defaultFoods.map((baseFood) => {
     const { item, isOverridden } = resolveDefaultFoodItem(baseFood, defaultFoodOverrides);
     return {
@@ -173,7 +193,7 @@ export function buildCatalogEntries(
     };
   });
 
-  return [...customEntries, ...defaultEntries];
+  return [...customEntries, ...communityEntries, ...defaultEntries];
 }
 
 /**
@@ -489,6 +509,7 @@ export function restoreSingleDefaultFoodState(params: {
   defaultFoodOverrides: DefaultFoodOverrides;
   deletedDefaultFoodIds: readonly string[];
   ingredientCatalog?: readonly CatalogIngredient[];
+  addedCommunityFoods?: readonly FoodItem[];
   days: readonly DayMealPlan[];
   targetCalories: number;
   mealStructure?: MealStructure;
@@ -518,6 +539,7 @@ export function restoreSingleDefaultFoodState(params: {
     nextOverrides,
     nextDeleted,
     params.ingredientCatalog,
+    params.addedCommunityFoods,
   );
   const projectedFood = nextPool.find((f) => f.id === params.foodId) ?? baseFood;
   const nextDays = syncFoodUpdateToWeeklyPlan(params.days, projectedFood, {
@@ -544,6 +566,7 @@ export function restoreAllDefaultFoodsState(params: {
   defaultFoodOverrides: DefaultFoodOverrides;
   deletedDefaultFoodIds: readonly string[];
   ingredientCatalog?: readonly CatalogIngredient[];
+  addedCommunityFoods?: readonly FoodItem[];
   days: readonly DayMealPlan[];
   targetCalories: number;
   mealStructure?: MealStructure;
@@ -559,6 +582,7 @@ export function restoreAllDefaultFoodsState(params: {
     {},
     [],
     params.ingredientCatalog,
+    params.addedCommunityFoods,
   );
 
   let nextDays = [...params.days];

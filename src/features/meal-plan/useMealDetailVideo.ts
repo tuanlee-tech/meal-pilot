@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { resolveAddedCommunityFoodItems } from '../../core/community-catalog';
 import { resolveMealRecipeBookmark } from '../../core/cooking-video';
 import { resolveEffectiveFoodPool } from '../../core/food-catalog';
 import defaultFoodDb from '../../data/food-database.json';
@@ -15,6 +16,8 @@ export function useMealDetailVideo(foodId: string | undefined): string | null {
   const customFoods = useAppStore((s) => s.customFoods);
   const defaultFoodOverrides = useAppStore((s) => s.defaultFoodOverrides);
   const deletedDefaultFoodIds = useAppStore((s) => s.deletedDefaultFoodIds);
+  const communityFoodRefs = useAppStore((s) => s.communityFoodRefs);
+  const communityFoodCache = useAppStore((s) => s.communityFoodCache);
 
   return useMemo(() => {
     if (!foodId) {
@@ -25,7 +28,9 @@ export function useMealDetailVideo(foodId: string | undefined): string | null {
       customFoods,
       defaultFoodOverrides,
       deletedDefaultFoodIds,
+      undefined,
+      resolveAddedCommunityFoodItems(communityFoodRefs, communityFoodCache),
     );
     return resolveMealRecipeBookmark(foodId, mergedPool);
-  }, [customFoods, defaultFoodOverrides, deletedDefaultFoodIds, foodId]);
+  }, [customFoods, defaultFoodOverrides, deletedDefaultFoodIds, communityFoodRefs, communityFoodCache, foodId]);
 }

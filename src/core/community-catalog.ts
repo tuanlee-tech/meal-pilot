@@ -1,8 +1,16 @@
 import { COMMUNITY_CATALOG_CONSTANTS, CUSTOM_FOOD_CONSTANTS } from '../config/constants';
-import type { CatalogIngredient, FoodIngredient, FoodItem } from '../types/domain';
+import type {
+  CatalogIngredient,
+  CommunityFoodReference,
+  FoodIngredient,
+  FoodItem,
+} from '../types/domain';
 import type { AuthScope, AuthUser } from './auth-scope';
+import { normalizeVietnameseSearchText } from './food-catalog';
 import { computeFoodNutritionTotals, projectFoodWithCatalog } from './ingredient-catalog';
 import { isLocalMealMediaRef } from './meal-image';
+
+export type { CommunityFoodReference };
 
 export interface PublicProfile {
   displayName: string;
@@ -65,6 +73,20 @@ export type CommunityFoodListResult =
   | { ok: true; items: CommunityFoodItem[] }
   | CommunityAdapterFailure;
 
+export interface CachedCommunityFood {
+  communityId: string;
+  pinnedVersion: number;
+  payload: CommunityFoodPayload;
+  cachedAt: string;
+}
+
+export type CommunityFoodVersionFetchResult =
+  | {
+      ok: true;
+      item: { communityId: string; version: number; payload: CommunityFoodPayload } | null;
+    }
+  | CommunityAdapterFailure;
+
 export interface CommunityCatalogAdapter {
   isConfigured: () => boolean;
   getPublicProfile: (userId: string) => Promise<CommunityProfileFetchResult>;
@@ -79,6 +101,10 @@ export interface CommunityCatalogAdapter {
     ownerId: string;
   }) => Promise<CommunityFoodArchiveResult>;
   listCommunityFoods: (options?: { limit?: number }) => Promise<CommunityFoodListResult>;
+  getCommunityFoodVersion: (params: {
+    communityId: string;
+    version: number;
+  }) => Promise<CommunityFoodVersionFetchResult>;
 }
 
 export type CommunityQueueFoodOp =
@@ -376,4 +402,172 @@ export function dequeueCommunityFoodOp(
     ...queue,
     foodOps: queue.foodOps.filter((item) => item.communityId !== communityId),
   };
+}
+
+export function buildCommunityFoodLocalId(communityId: string): string {
+  return `${COMMUNITY_CATALOG_CONSTANTS.FOOD_ID_PREFIX}${communityId}`;
+}
+
+export function isCommunityFoodLocalId(foodId: string): boolean {
+  return foodId.startsWith(COMMUNITY_CATALOG_CONSTANTS.FOOD_ID_PREFIX);
+}
+
+function cloneCommunityFoodPayload(payload: CommunityFoodPayload): CommunityFoodPayload {
+  return {
+    name: payload.name,
+    baseCalories: payload.baseCalories,
+    baseProtein: payload.baseProtein,
+    baseCarbs: payload.baseCarbs,
+    baseFat: payload.baseFat,
+    prepNote: payload.prepNote,
+    ...(payload.imageUrl ? { imageUrl: payload.imageUrl } : {}),
+    ...(payload.videoUrl ? { videoUrl: payload.videoUrl } : {}),
+    ingredients: payload.ingredients.map((ing) => ({ ...ing })),
+  };
+}
+
+export function createCommunityFoodReference(
+  item: CommunityFoodItem,
+  addedAt: string = new Date().toISOString(),
+): CommunityFoodReference {
+  const avatarUrl = item.contributorAvatarUrl?.trim() || undefined;
+  return {
+    communityId: item.communityId,
+    pinnedVersion: item.latestVersion,
+    contributorName: item.contributorName,
+    ...(avatarUrl ? { contributorAvatarUrl: avatarUrl } : {}),
+    addedAt,
+  };
+}
+
+export function createCachedCommunityFood(
+  item: CommunityFoodItem,
+  cachedAt: string = new Date().toISOString(),
+): CachedCommunityFood {
+  return {
+    communityId: item.communityId,
+    pinnedVersion: item.latestVersion,
+    payload: cloneCommunityFoodPayload(item.payload),
+    cachedAt,
+  };
+}
+
+export function materializeCommunityFoodItem(
+  ref: CommunityFoodReference,
+  cached: CachedCommunityFood,
+): FoodItem {
+  const payload = cached.payload;
+  return {
+    id: buildCommunityFoodLocalId(ref.communityId),
+    name: payload.name,
+    mealTypes: [],
+    cookingStyles: [],
+    isDryForLunch: false,
+    baseCalories: payload.baseCalories,
+    baseProtein: payload.baseProtein,
+    baseCarbs: payload.baseCarbs,
+    baseFat: payload.baseFat,
+    prepNote: payload.prepNote,
+    ...(payload.imageUrl ? { imageUrl: payload.imageUrl } : {}),
+    ...(payload.videoUrl ? { videoUrl: payload.videoUrl } : {}),
+    ingredients: payload.ingredients.map((ing) => ({ ...ing })),
+  };
+}
+
+export function resolveAddedCommunityFoodItems(
+  refs: readonly CommunityFoodReference[],
+  cache: Readonly<Record<string, CachedCommunityFood>>,
+): FoodItem[] {
+  const items: FoodItem[] = [];
+  for (const ref of refs) {
+    const cached = cache[ref.communityId];
+    if (!cached || cached.pinnedVersion !== ref.pinnedVersion) {
+      continue;
+    }
+    items.push(materializeCommunityFoodItem(ref, cached));
+  }
+  return items;
+}
+
+export function findMissingCommunityFoodRefs(
+  refs: readonly CommunityFoodReference[],
+  cache: Readonly<Record<string, CachedCommunityFood>>,
+): CommunityFoodReference[] {
+  return refs.filter((ref) => {
+    const cached = cache[ref.communityId];
+    return !cached || cached.pinnedVersion !== ref.pinnedVersion;
+  });
+}
+
+export function hasAddedCommunityFood(
+  refs: readonly CommunityFoodReference[],
+  communityId: string,
+): boolean {
+  return refs.some((ref) => ref.communityId === communityId);
+}
+
+export function filterAndSortCommunityFoods(
+  items: readonly CommunityFoodItem[],
+  query: string,
+): CommunityFoodItem[] {
+  const normalizedQuery = normalizeVietnameseSearchText(query);
+  const filtered = normalizedQuery
+    ? items.filter((item) =>
+        normalizeVietnameseSearchText(item.payload.name).includes(normalizedQuery),
+      )
+    : [...items];
+  return filtered.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export function resolveCommunityFoodCacheStorageKey(scope: AuthScope): string {
+  return `${COMMUNITY_CATALOG_CONSTANTS.LOCAL_CACHE_KEY_PREFIX}${scope}`;
+}
+
+export async function readCommunityFoodCache(
+  adapter: CommunityQueueStorageLike,
+  scope: AuthScope,
+): Promise<Record<string, CachedCommunityFood>> {
+  try {
+    const raw = await adapter.getItem(resolveCommunityFoodCacheStorageKey(scope));
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {};
+    }
+    const result: Record<string, CachedCommunityFood> = {};
+    for (const [key, val] of Object.entries(parsed)) {
+      if (!val || typeof val !== 'object') continue;
+      const candidate = val as Partial<CachedCommunityFood>;
+      if (
+        typeof candidate.communityId === 'string' &&
+        typeof candidate.pinnedVersion === 'number' &&
+        candidate.payload &&
+        typeof candidate.payload === 'object' &&
+        typeof candidate.payload.name === 'string' &&
+        Array.isArray(candidate.payload.ingredients)
+      ) {
+        result[key] = {
+          communityId: candidate.communityId,
+          pinnedVersion: candidate.pinnedVersion,
+          payload: cloneCommunityFoodPayload(candidate.payload),
+          cachedAt: typeof candidate.cachedAt === 'string' ? candidate.cachedAt : '',
+        };
+      }
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+export async function writeCommunityFoodCache(
+  adapter: CommunityQueueStorageLike,
+  scope: AuthScope,
+  cache: Readonly<Record<string, CachedCommunityFood>>,
+): Promise<void> {
+  try {
+    await adapter.setItem(resolveCommunityFoodCacheStorageKey(scope), JSON.stringify(cache));
+  } catch {
+    // Bỏ qua lỗi ghi cache cục bộ để không gián đoạn luồng chính
+  }
 }

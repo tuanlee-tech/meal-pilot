@@ -10,6 +10,7 @@ import {
   type CommunityFoodListResult,
   type CommunityFoodPayload,
   type CommunityFoodPublishResult,
+  type CommunityFoodVersionFetchResult,
   type CommunityProfileFetchResult,
   type CommunityProfileUpsertResult,
   type PublicProfile,
@@ -39,8 +40,11 @@ interface SupabaseCommunityFoodVersionRow {
 export interface SupabaseCommunityClientLike {
   from: (table: string) => {
     select: (columns: string) => {
-      eq: (column: string, value: string) => {
+      eq: (column: string, value: string | number) => {
         maybeSingle: () => Promise<{ data: unknown; error: { message: string } | null }>;
+        eq: (column2: string, value2: string | number) => {
+          maybeSingle: () => Promise<{ data: unknown; error: { message: string } | null }>;
+        };
         order: (
           column: string,
           opts: { ascending: boolean },
@@ -506,6 +510,56 @@ export function createSupabaseCommunityCatalogAdapter(
         return { ok: true, items };
       } catch (err) {
         return mapFailure(err, isOnline, 'Không thể tải danh sách cộng đồng.');
+      }
+    },
+
+    async getCommunityFoodVersion(params): Promise<CommunityFoodVersionFetchResult> {
+      if (!isConfigured()) {
+        return {
+          ok: false,
+          reason: 'unconfigured',
+          error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+        };
+      }
+      if (!isOnline()) {
+        return { ok: false, reason: 'offline', error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE };
+      }
+
+      try {
+        const client = await getClient();
+        if (!client) {
+          return {
+            ok: false,
+            reason: 'unconfigured',
+            error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+          };
+        }
+
+        const { data, error } = await client
+          .from(COMMUNITY_CATALOG_CONSTANTS.FOOD_VERSIONS_TABLE)
+          .select('community_id, version, payload')
+          .eq('community_id', params.communityId)
+          .eq('version', params.version)
+          .maybeSingle();
+
+        if (error) {
+          return mapFailure(error, isOnline, 'Không thể tải chi tiết món cộng đồng.');
+        }
+
+        const row = data as SupabaseCommunityFoodVersionRow | null;
+        if (!row?.payload) {
+          return { ok: true, item: null };
+        }
+        return {
+          ok: true,
+          item: {
+            communityId: row.community_id,
+            version: row.version,
+            payload: row.payload,
+          },
+        };
+      } catch (err) {
+        return mapFailure(err, isOnline, 'Không thể tải chi tiết món cộng đồng.');
       }
     },
   };

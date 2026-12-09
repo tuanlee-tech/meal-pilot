@@ -506,5 +506,57 @@ describe('food-catalog pure core module', () => {
       expect(isFoodEqualToDefault({ ...baseFood }, baseFood)).toBe(true);
       expect(isFoodEqualToDefault({ ...baseFood, imageUrl: `media:${baseFood.id}` }, baseFood)).toBe(false);
     });
+    it('merges addedCommunityFoods into resolveEffectiveFoodPool without overriding pinned nutrition and allows same name as default', () => {
+      const defaultFirst = DEFAULT_FOODS[0];
+      const communitySameName: FoodItem = {
+        id: 'comm_same-name-1',
+        name: defaultFirst.name,
+        baseCalories: 555,
+        baseProtein: 44,
+        baseCarbs: 33,
+        baseFat: 22,
+        prepNote: 'Công thức cộng đồng',
+        ingredients: [
+          {
+            ingredientId: 'ing_chicken_breast',
+            name: 'Ức gà phi lê',
+            baseAmount: 250,
+            unit: 'g',
+            unitCategory: 'protein_meat',
+            groceryCategory: 'meat_seafood',
+            pricePerUnitVnd: 120,
+            calories: 555,
+            proteinGrams: 44,
+            carbsGrams: 33,
+            fatGrams: 22,
+            scalable: true,
+          },
+        ],
+      };
+
+      const pool = resolveEffectiveFoodPool(DEFAULT_FOODS, [], {}, [], undefined, [communitySameName]);
+      const matchingByName = pool.filter((f) => f.name === defaultFirst.name);
+      expect(matchingByName).toHaveLength(2);
+      const added = pool.find((f) => f.id === 'comm_same-name-1');
+      expect(added?.baseCalories).toBe(555);
+
+      const entries = buildCatalogEntries(DEFAULT_FOODS, [], {}, [], undefined, [
+        {
+          item: communitySameName,
+          ref: {
+            communityId: 'same-name-1',
+            pinnedVersion: 1,
+            contributorName: 'Minh Anh',
+            addedAt: '2026-12-09T10:00:00.000Z',
+          },
+        },
+      ]);
+      const communityEntries = filterCatalogEntries(entries, {
+        origin: 'community',
+        query: 'vien uc ga',
+      });
+      expect(communityEntries).toHaveLength(1);
+      expect(communityEntries[0].communityRef?.contributorName).toBe('Minh Anh');
+    });
   });
 });

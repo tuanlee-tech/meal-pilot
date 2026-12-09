@@ -10,15 +10,15 @@ Hoàn thiện mục *"Cộng đồng"* trong **Kho món** cho phép người dù
 
 **Blocked by:** community-sharing/issues/01-ho-so-cong-khai-va-chia-se-mon-an.md
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Model tier:** Mạnh — xử lý mô hình tham chiếu cố định phiên bản, tách biệt dữ liệu đồng bộ cloud và cache cục bộ, tích hợp bộ sinh thực đơn.
 
 ## Acceptance criteria
 
-- [ ] Mục *"Cộng đồng"* trong **Kho món** hiển thị danh sách sắp xếp *"Mới nhất"*, tìm kiếm theo tên bỏ dấu tiếng Việt, không có tương tác xã hội hay bộ đếm lượt thêm.
-- [ ] Bấm *"Thêm vào Kho món"* lưu tham chiếu cố định phiên bản vào state đồng bộ và bản đầy đủ vào lưu trữ cục bộ; nút đổi thành *"Đã có trong kho"*.
-- [ ] Món đã thêm hiển thị trong **Kho món** kèm dòng nhỏ *"bởi <tên>"* (ảnh chụp tại thời điểm thêm) và hoạt động bình thường với **Thực đơn tuần** cũng như bộ sinh thực đơn tự động.
-- [ ] Cloud snapshot chỉ chứa tham chiếu, không chứa payload đầy đủ của món cộng đồng; thiết bị mới tự tải lại đúng phiên bản đã ghim.
-- [ ] Dùng được món đã thêm khi offline; mục *"Cộng đồng"* hiện trạng thái trống thân thiện khi không có mạng (không nhắc thuật ngữ kỹ thuật).
-- [ ] Viết test trước (TDD red-green), `npm run verify` xanh 100%.
+- [x] Mục *"Cộng đồng"* trong **Kho món** hiển thị danh sách sắp xếp *"Mới nhất"*, tìm kiếm theo tên bỏ dấu tiếng Việt, không có tương tác xã hội hay bộ đếm lượt thêm.
+- [x] Bấm *"Thêm vào Kho món"* lưu tham chiếu cố định phiên bản vào state đồng bộ và bản đầy đủ vào lưu trữ cục bộ; nút đổi thành *"Đã có trong kho"*.
+- [x] Món đã thêm hiển thị trong **Kho món** kèm dòng nhỏ *"bởi <tên>"* (ảnh chụp tại thời điểm thêm) và hoạt động bình thường với **Thực đơn tuần** cũng như bộ sinh thực đơn tự động.
+- [x] Cloud snapshot chỉ chứa tham chiếu, không chứa payload đầy đủ của món cộng đồng; thiết bị mới tự tải lại đúng phiên bản đã ghim.
+- [x] Dùng được món đã thêm khi offline; mục *"Cộng đồng"* hiện trạng thái trống thân thiện khi không có mạng (không nhắc thuật ngữ kỹ thuật).
+- [x] Viết test trước (TDD red-green), `npm run verify` xanh 100%.

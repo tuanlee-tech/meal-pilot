@@ -301,9 +301,14 @@ export const COMMUNITY_CATALOG_CONSTANTS = {
   FOODS_TABLE: 'community_foods',
   FOOD_VERSIONS_TABLE: 'community_food_versions',
   QUEUE_KEY_PREFIX: 'fitmacro_community_queue_v1:',
+  LOCAL_CACHE_KEY_PREFIX: 'fitmacro_community_food_cache_v1:',
+  FOOD_ID_PREFIX: 'comm_',
   MAX_DISPLAY_NAME_LENGTH: 50,
   DEFAULT_LIST_LIMIT: 50,
   OFFLINE_SHARE_SAVED_MESSAGE: 'Đã lưu món ăn. Sẽ tự đồng bộ lên Cộng đồng khi có mạng.',
+  OFFLINE_BROWSE_TITLE: 'Không có kết nối mạng',
+  OFFLINE_BROWSE_MESSAGE:
+    'Hãy kết nối mạng để duyệt và tìm thêm món từ cộng đồng. Các món bạn đã thêm vào Kho món vẫn dùng được bình thường.',
   UNCONFIGURED_MESSAGE: AUTH_CONSTANTS.UNCONFIGURED_MESSAGE,
 } as const;
 

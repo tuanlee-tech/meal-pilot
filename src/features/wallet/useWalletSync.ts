@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { calculateNutritionPlan } from '../../core/calculator';
+import { resolveAddedCommunityFoodItems } from '../../core/community-catalog';
 import { resolveEffectiveFoodPool } from '../../core/food-catalog';
 import { checkProAccess } from '../../core/quota-engine';
 import defaultFoodDb from '../../data/food-database.json';
@@ -16,6 +17,8 @@ export function useWalletSync({ isActive = true }: { isActive?: boolean } = {}) 
   const customFoods = useActiveAppStore((s) => s.customFoods, isActive);
   const defaultFoodOverrides = useActiveAppStore((s) => s.defaultFoodOverrides, isActive);
   const deletedDefaultFoodIds = useActiveAppStore((s) => s.deletedDefaultFoodIds, isActive);
+  const communityFoodRefs = useActiveAppStore((s) => s.communityFoodRefs, isActive);
+  const communityFoodCache = useActiveAppStore((s) => s.communityFoodCache, isActive);
   const profile = useActiveAppStore((s) => s.profile, isActive);
   const metabolicAdjustment = useActiveAppStore((s) => s.metabolicAdjustment, isActive);
   const targetCalories = useMemo(
@@ -30,8 +33,10 @@ export function useWalletSync({ isActive = true }: { isActive?: boolean } = {}) 
         customFoods,
         defaultFoodOverrides,
         deletedDefaultFoodIds,
+        undefined,
+        resolveAddedCommunityFoodItems(communityFoodRefs, communityFoodCache),
       ).length,
-    [customFoods, defaultFoodOverrides, deletedDefaultFoodIds],
+    [customFoods, defaultFoodOverrides, deletedDefaultFoodIds, communityFoodRefs, communityFoodCache],
   );
 
   const watchAdForPoints = useActiveAppStore((s) => s.watchAdForPoints, isActive);

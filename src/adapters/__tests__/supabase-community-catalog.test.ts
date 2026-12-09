@@ -272,4 +272,63 @@ describe('supabase-community-catalog adapter', () => {
     const listedAfterArchive = await adapter.listCommunityFoods();
     expect(listedAfterArchive).toEqual({ ok: true, items: [] });
   });
+
+  it('getCommunityFoodVersion trả về đúng phiên bản đã ghim kể cả khi có v2 hoặc món đã archived, và xử lý offline/unconfigured', async () => {
+    const unconfigured = createSupabaseCommunityCatalogAdapter({ url: '', anonKey: '' });
+    expect(await unconfigured.getCommunityFoodVersion({ communityId: 'comm-1', version: 1 })).toEqual({
+      ok: false,
+      reason: 'unconfigured',
+      error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+    });
+
+    const offline = createSupabaseCommunityCatalogAdapter({
+      url: 'https://example.supabase.co',
+      anonKey: 'anon-key',
+      isOnline: () => false,
+    });
+    expect(await offline.getCommunityFoodVersion({ communityId: 'comm-1', version: 1 })).toEqual({
+      ok: false,
+      reason: 'offline',
+      error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE,
+    });
+
+    const versionRows = [
+      { community_id: 'comm-1', version: 1, payload: SAMPLE_PAYLOAD },
+      { community_id: 'comm-1', version: 2, payload: { ...SAMPLE_PAYLOAD, name: 'Ức gà v2' } },
+    ];
+
+    const mockClient: SupabaseCommunityClientLike = {
+      from: () =>
+        ({
+          select: () => ({
+            eq: (_col1: string, idVal: string) => ({
+              eq: (_col2: string, verVal: number) => ({
+                maybeSingle: async () => ({
+                  data:
+                    versionRows.find((r) => r.community_id === idVal && r.version === verVal) ??
+                    null,
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        }) as unknown as ReturnType<SupabaseCommunityClientLike['from']>,
+    };
+
+    const adapter = createSupabaseCommunityCatalogAdapter({
+      url: 'https://example.supabase.co',
+      anonKey: 'anon-key',
+      isOnline: () => true,
+      clientFactory: async () => mockClient,
+    });
+
+    const v1 = await adapter.getCommunityFoodVersion({ communityId: 'comm-1', version: 1 });
+    expect(v1).toEqual({
+      ok: true,
+      item: { communityId: 'comm-1', version: 1, payload: SAMPLE_PAYLOAD },
+    });
+
+    const missing = await adapter.getCommunityFoodVersion({ communityId: 'comm-1', version: 99 });
+    expect(missing).toEqual({ ok: true, item: null });
+  });
 });

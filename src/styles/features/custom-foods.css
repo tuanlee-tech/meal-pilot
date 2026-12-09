@@ -572,3 +572,69 @@ button.dialog-button {
   cursor: pointer;
   font-family: inherit;
 }
+
+/* Community Browse & Add (Ticket 02) */
+.fm-community-empty-card {
+  margin: 10px 16px;
+  padding: 24px 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.fm-community-empty-title {
+  font-size: var(--fm-text-body);
+  font-weight: 600;
+  color: var(--fm-text-primary);
+}
+
+.fm-community-empty-sub {
+  margin: 0 0 6px;
+  font-size: var(--fm-text-caption);
+  color: var(--fm-text-muted);
+  line-height: 1.45;
+  max-width: 300px;
+}
+
+.fm-community-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+button.fm-community-add-btn,
+.fm-community-add-btn {
+  width: auto !important;
+  flex: 0 0 auto !important;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--fm-border);
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button.fm-community-add-btn.is-primary,
+.fm-community-add-btn.is-primary {
+  background: rgba(18, 183, 106, 0.14);
+  border-color: rgba(18, 183, 106, 0.34);
+  color: var(--f7-theme-color);
+}
+
+button.fm-community-add-btn.is-added,
+.fm-community-add-btn.is-added {
+  background: var(--fm-surface-subtle);
+  border-color: var(--fm-border);
+  color: var(--fm-text-muted);
+  cursor: default;
+}

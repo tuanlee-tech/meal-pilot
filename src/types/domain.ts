@@ -208,13 +208,22 @@ export type WeeklyPlanResult =
 
 export type DefaultFoodOverrides = Record<string, FoodItem>;
 
-export type FoodOrigin = 'default' | 'custom';
+export interface CommunityFoodReference {
+  communityId: string;
+  pinnedVersion: number;
+  contributorName: string;
+  contributorAvatarUrl?: string;
+  addedAt: string;
+}
+
+export type FoodOrigin = 'default' | 'custom' | 'community';
 
 export interface CatalogFoodEntry {
   item: FoodItem;
   origin: FoodOrigin;
   isOverridden: boolean;
   isDeleted: boolean;
+  communityRef?: CommunityFoodReference;
 }
 
 export interface PendingMealFocus {

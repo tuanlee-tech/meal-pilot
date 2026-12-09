@@ -30,6 +30,7 @@ import type {
   BaselineCheckpoint,
   BodyProfileInput,
   CatalogIngredient,
+  CommunityFoodReference,
   CookingStyleFilter,
   DayMealPlan,
   DefaultFoodOverrides,
@@ -120,6 +121,7 @@ export interface PersistedAppState {
   osTheme: 'ios' | 'material';
   publicProfile: PublicProfile | null;
   publishedCommunityFoods: Record<string, PublishedCommunityFoodMeta>;
+  communityFoodRefs: CommunityFoodReference[];
 }
 
 const CatalogIngredientSchema = z.object({
@@ -272,6 +274,14 @@ const PublishedCommunityFoodMetaSchema = z.object({
   latestVersion: z.number().int().min(1),
 });
 
+const CommunityFoodReferenceSchema = z.object({
+  communityId: z.string().min(1),
+  pinnedVersion: z.number().int().min(1),
+  contributorName: z.string().min(1),
+  contributorAvatarUrl: z.string().optional(),
+  addedAt: z.string(),
+});
+
 export const AppStateSchema = z.object({
   schemaVersion: z.literal(STORAGE_KEYS.SCHEMA_VERSION),
   onboardingCompleted: z.boolean().optional().default(false),
@@ -383,6 +393,18 @@ export const AppStateSchema = z.object({
     .optional()
     .default({})
     .transform((v) => v),
+  communityFoodRefs: z
+    .array(CommunityFoodReferenceSchema)
+    .optional()
+    .default([])
+    .transform((refs) => {
+      const seen = new Set<string>();
+      return refs.filter((ref) => {
+        if (seen.has(ref.communityId)) return false;
+        seen.add(ref.communityId);
+        return true;
+      });
+    }),
 });
 
 const memoryFallback: Record<string, string> = {};
@@ -485,6 +507,7 @@ export function createDefaultAppState(now: Date = new Date()): PersistedAppState
     osTheme: 'ios',
     publicProfile: null,
     publishedCommunityFoods: {},
+    communityFoodRefs: [],
   };
 }
 

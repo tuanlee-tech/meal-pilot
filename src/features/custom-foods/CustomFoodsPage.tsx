@@ -15,6 +15,7 @@ import { SubpageHeader, type SubpageRouterLike } from '../../components/layout/L
 import {
   BanCircleIcon,
   CameraImageIcon,
+  CheckPopIcon,
   ChevronLeftIcon,
   CloseXIcon,
   MenuPlateIcon,
@@ -25,7 +26,12 @@ import {
   SheetPortal,
   TrashIcon,
 } from '../../components/ui';
-import { AUTH_CONSTANTS, CUSTOM_FOOD_CONSTANTS, MEAL_IMAGE_CONSTANTS } from '../../config/constants';
+import {
+  AUTH_CONSTANTS,
+  COMMUNITY_CATALOG_CONSTANTS,
+  CUSTOM_FOOD_CONSTANTS,
+  MEAL_IMAGE_CONSTANTS,
+} from '../../config/constants';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
 import { resolveEffectivePublicProfile } from '../../core/community-catalog';
 import { type CustomFoodIngredientRef } from '../../core/custom-food';
@@ -116,10 +122,16 @@ export function CustomFoodsPage({
     authScope,
     publicProfile,
     publishedCommunityFoods,
-    communityFoods,
+    filteredCommunityFoods,
     communityLoading,
+    communityStatus,
+    communityQuery,
+    setCommunityQuery,
+    addedCommunityIdSet,
     savePublicProfile,
     refreshCommunityFoods,
+    addCommunityFoodToPool,
+    removeCommunityFoodFromPool,
     requestAuthPrompt,
     catalogById,
     filteredCatalogIngredients,
@@ -150,6 +162,7 @@ export function CustomFoodsPage({
 
   const [sheetOpened, setSheetOpened] = useState(false);
   const [editingEntry, setEditingEntry] = useState<CatalogFoodEntry | null>(null);
+  const [communityDetailEntry, setCommunityDetailEntry] = useState<CatalogFoodEntry | null>(null);
   const [sheetMode, setSheetMode] = useState<'dish' | 'quick_ingredient'>('dish');
   const [catalogSection, setCatalogSection] = useState<'personal' | 'community'>('personal');
   const [shareToCommunity, setShareToCommunity] = useState(false);
@@ -520,7 +533,10 @@ export function CustomFoodsPage({
   };
 
   const showEmptyCustomCallout =
-    customFoods.length === 0 && originFilter !== 'default' && query.trim().length === 0;
+    customFoods.length === 0 &&
+    originFilter !== 'default' &&
+    originFilter !== 'community' &&
+    query.trim().length === 0;
 
   return (
     <>
@@ -555,63 +571,149 @@ export function CustomFoodsPage({
 
         {catalogSection === 'community' ? (
           <div>
-            {communityLoading && communityFoods.length === 0 ? (
-              <div
-                className="fm-bento-card"
-                style={{ textAlign: 'center', padding: '24px 18px', color: 'var(--fm-text-muted)' }}
-              >
-                Đang tải món cộng đồng...
+            {isGuestMode ? (
+              <div className="fm-bento-card fm-community-empty-card">
+                <div className="fm-community-empty-title">Đăng nhập để duyệt Cộng đồng</div>
+                <p className="fm-community-empty-sub">
+                  Đăng nhập tài khoản để duyệt, tìm kiếm và thêm món từ cộng đồng về Kho món của bạn.
+                </p>
+                <button
+                  type="button"
+                  className="fm-cta-pill"
+                  onClick={requestAuthPrompt}
+                >
+                  Đăng nhập
+                </button>
               </div>
-            ) : communityFoods.length === 0 ? (
-              <div
-                className="fm-bento-card"
-                style={{ textAlign: 'center', padding: '24px 18px', color: 'var(--fm-text-muted)' }}
-              >
-                Chưa có món ăn nào được chia sẻ trong Cộng đồng.
+            ) : communityStatus === 'offline' ? (
+              <div className="fm-bento-card fm-community-empty-card">
+                <div className="fm-community-empty-title">
+                  {COMMUNITY_CATALOG_CONSTANTS.OFFLINE_BROWSE_TITLE}
+                </div>
+                <p className="fm-community-empty-sub">
+                  {COMMUNITY_CATALOG_CONSTANTS.OFFLINE_BROWSE_MESSAGE}
+                </p>
+                <button
+                  type="button"
+                  className="fm-btn-soft"
+                  onClick={() => void refreshCommunityFoods()}
+                >
+                  <RefreshIcon size={14} />
+                  <span>Thử tải lại</span>
+                </button>
               </div>
             ) : (
               <>
-                <BlockTitle>Cộng đồng ({communityFoods.length})</BlockTitle>
-                <List className="fm-catalog-list" mediaList strongIos outlineIos insetIos dividersIos>
-                  {communityFoods.map((item) => {
-                    const isMine = Boolean(authUser && item.ownerId === authUser.id);
-                    const macroLine = `Đạm ${item.payload.baseProtein}g | Tinh bột ${item.payload.baseCarbs}g | Béo ${item.payload.baseFat}g`;
-                    return (
-                      <ListItem
-                        key={item.communityId}
-                        title={item.payload.name}
-                        subtitle={macroLine}
-                      >
-                        {item.payload.imageUrl ? (
-                          <img
-                            slot="media"
-                            src={item.payload.imageUrl}
-                            alt={item.payload.name}
-                            className="fm-catalog-thumb"
-                          />
-                        ) : (
-                          <span
-                            slot="media"
-                            className="fm-catalog-thumb-fallback"
-                            style={{ background: 'var(--fm-surface-subtle)', color: 'var(--fm-text-muted)' }}
+                <div className="fm-catalog-toolbar">
+                  <div className="fm-search-wrap">
+                    <div className="fm-search-box">
+                      <SearchGlassIcon size={16} />
+                      <input
+                        type="text"
+                        className="fm-search-input"
+                        value={communityQuery}
+                        onChange={(e) => setCommunityQuery(e.target.value)}
+                        placeholder="Tìm tên món cộng đồng..."
+                        aria-label="Tìm món trong Cộng đồng"
+                      />
+                      {communityQuery.length > 0 && (
+                        <button
+                          type="button"
+                          aria-label="Xóa từ khóa tìm món cộng đồng"
+                          className="fm-search-clear"
+                          onClick={() => setCommunityQuery('')}
+                        >
+                          <CloseXIcon size={12} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {communityLoading && filteredCommunityFoods.length === 0 ? (
+                  <div
+                    className="fm-bento-card"
+                    style={{ textAlign: 'center', padding: '24px 18px', color: 'var(--fm-text-muted)' }}
+                  >
+                    Đang tải món cộng đồng...
+                  </div>
+                ) : filteredCommunityFoods.length === 0 ? (
+                  <div
+                    className="fm-bento-card"
+                    style={{ textAlign: 'center', padding: '24px 18px', color: 'var(--fm-text-muted)' }}
+                  >
+                    {communityQuery.trim().length > 0
+                      ? 'Không tìm thấy món cộng đồng phù hợp.'
+                      : 'Chưa có món ăn nào được chia sẻ trong Cộng đồng.'}
+                  </div>
+                ) : (
+                  <>
+                    <BlockTitle>Mới nhất ({filteredCommunityFoods.length})</BlockTitle>
+                    <List className="fm-catalog-list fm-community-list" mediaList strongIos outlineIos insetIos dividersIos>
+                      {filteredCommunityFoods.map((item) => {
+                        const isMine = Boolean(authUser && item.ownerId === authUser.id);
+                        const isAdded = addedCommunityIdSet.has(item.communityId);
+                        const macroLine = `Đạm ${item.payload.baseProtein}g | Tinh bột ${item.payload.baseCarbs}g | Béo ${item.payload.baseFat}g`;
+                        return (
+                          <ListItem
+                            key={item.communityId}
+                            title={item.payload.name}
+                            subtitle={macroLine}
                           >
-                            <MenuPlateIcon size={18} />
-                          </span>
-                        )}
-                        <span slot="after" className="fm-catalog-kcal tabular-nums">
-                          {item.payload.baseCalories} kcal
-                        </span>
-                        <div slot="text" className="fm-catalog-tags">
-                          {isMine && <span className="fm-catalog-tag is-yours">Của bạn</span>}
-                          <ContributorByline
-                            displayName={item.contributorName}
-                            avatarUrl={item.contributorAvatarUrl}
-                          />
-                        </div>
-                      </ListItem>
-                    );
-                  })}
-                </List>
+                            {item.payload.imageUrl ? (
+                              <img
+                                slot="media"
+                                src={item.payload.imageUrl}
+                                alt={item.payload.name}
+                                className="fm-catalog-thumb"
+                              />
+                            ) : (
+                              <span
+                                slot="media"
+                                className="fm-catalog-thumb-fallback"
+                                style={{ background: 'var(--fm-surface-subtle)', color: 'var(--fm-text-muted)' }}
+                              >
+                                <MenuPlateIcon size={18} />
+                              </span>
+                            )}
+                            <span slot="after" className="fm-catalog-kcal tabular-nums">
+                              {item.payload.baseCalories} kcal
+                            </span>
+                            <div slot="text" className="fm-community-card-footer">
+                              <ContributorByline
+                                displayName={item.contributorName}
+                                avatarUrl={item.contributorAvatarUrl}
+                              />
+                              {isMine ? (
+                                <span className="fm-catalog-tag is-yours">Của bạn</span>
+                              ) : isAdded ? (
+                                <button
+                                  type="button"
+                                  disabled
+                                  className="fm-community-add-btn is-added"
+                                  aria-label={`Đã có trong kho: ${item.payload.name}`}
+                                >
+                                  <CheckPopIcon size={12} />
+                                  <span>Đã có trong kho</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="fm-community-add-btn is-primary"
+                                  aria-label={`Thêm vào Kho món: ${item.payload.name}`}
+                                  onClick={() => addCommunityFoodToPool(item)}
+                                >
+                                  <PlusTinyIcon size={12} />
+                                  <span>Thêm vào Kho món</span>
+                                </button>
+                              )}
+                            </div>
+                          </ListItem>
+                        );
+                      })}
+                    </List>
+                  </>
+                )}
               </>
             )}
           </div>
@@ -664,6 +766,15 @@ export function CustomFoodsPage({
             >
               Món của tôi ({counts.customCount})
             </button>
+            {counts.communityCount > 0 && (
+              <button
+                type="button"
+                className={`fm-day-toggle-pill ${originFilter === 'community' ? 'is-active' : ''}`}
+                onClick={() => setOriginFilter('community')}
+              >
+                Từ cộng đồng ({counts.communityCount})
+              </button>
+            )}
             {counts.deletedDefaultCount > 0 && (
               <button
                 type="button"
@@ -739,20 +850,25 @@ export function CustomFoodsPage({
               <BlockTitle>Danh sách Kho món ({filteredEntries.length})</BlockTitle>
               <List className="fm-catalog-list" mediaList strongIos outlineIos insetIos dividersIos>
                 {filteredEntries.map((entry) => {
+                  const isCommunityOrigin = entry.origin === 'community';
                   const originLabel = entry.isDeleted
                     ? 'Đã xóa'
-                    : entry.origin === 'custom'
-                      ? 'Món của tôi'
-                      : entry.isOverridden
-                        ? 'Đã sửa'
-                        : 'Mặc định';
+                    : isCommunityOrigin
+                      ? 'Cộng đồng'
+                      : entry.origin === 'custom'
+                        ? 'Món của tôi'
+                        : entry.isOverridden
+                          ? 'Đã sửa'
+                          : 'Mặc định';
                   const originClass = entry.isDeleted
                     ? 'is-deleted'
-                    : entry.origin === 'custom'
-                      ? 'is-custom'
-                      : entry.isOverridden
-                        ? 'is-overridden'
-                        : 'is-default';
+                    : isCommunityOrigin
+                      ? 'is-yours'
+                      : entry.origin === 'custom'
+                        ? 'is-custom'
+                        : entry.isOverridden
+                          ? 'is-overridden'
+                          : 'is-default';
                   const macroLine = `Đạm ${entry.item.baseProtein}g | Tinh bột ${entry.item.baseCarbs}g | Béo ${entry.item.baseFat}g`;
 
                   const resolvedListImage = resolveCatalogImage(entry.item.id, entry.item.imageUrl);
@@ -779,6 +895,12 @@ export function CustomFoodsPage({
                       <span className="fm-catalog-tag is-slot">
                         {entry.item.ingredients.length} nguyên liệu
                       </span>
+                      {isCommunityOrigin && entry.communityRef && (
+                        <ContributorByline
+                          displayName={entry.communityRef.contributorName}
+                          avatarUrl={entry.communityRef.contributorAvatarUrl}
+                        />
+                      )}
                     </div>
                   );
 
@@ -810,6 +932,10 @@ export function CustomFoodsPage({
                       subtitle={macroLine}
                       onClick={(e: React.MouseEvent) => {
                         e.preventDefault();
+                        if (entry.origin === 'community') {
+                          setCommunityDetailEntry(entry);
+                          return;
+                        }
                         handleOpenEditSheet(entry);
                       }}
                     >
@@ -1522,6 +1648,131 @@ export function CustomFoodsPage({
             </div>
           </>
         )}
+
+        <Sheet
+          className="fm-community-detail-sheet"
+          containerEl=".framework7-root"
+          opened={communityDetailEntry !== null}
+          onSheetClosed={() => setCommunityDetailEntry(null)}
+          backdrop
+          closeByBackdropClick
+          style={{
+            height: 'auto',
+            maxHeight: '82vh',
+            borderTopLeftRadius: '28px',
+            borderTopRightRadius: '28px',
+          }}
+        >
+          <div className="fm-sheet-handle" />
+          <div className="fm-sheet-head">
+            <h2 className="fm-sheet-title">Chi tiết món cộng đồng</h2>
+            <button
+              type="button"
+              aria-label="Đóng chi tiết món cộng đồng"
+              className="fm-sheet-close"
+              onClick={() => {
+                try {
+                  f7?.sheet?.close('.fm-community-detail-sheet');
+                } catch {
+                  // Ignore in test environment
+                }
+                setCommunityDetailEntry(null);
+              }}
+            >
+              <CloseXIcon />
+            </button>
+          </div>
+          {communityDetailEntry && (
+            <PageContent style={{ paddingTop: 0, paddingBottom: '28px' }}>
+              <div style={{ padding: '0 16px 12px' }}>
+                <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--fm-text-primary)' }}>
+                  {communityDetailEntry.item.name}
+                </div>
+                {communityDetailEntry.communityRef && (
+                  <div style={{ marginTop: '6px' }}>
+                    <ContributorByline
+                      displayName={communityDetailEntry.communityRef.contributorName}
+                      avatarUrl={communityDetailEntry.communityRef.contributorAvatarUrl}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="fm-food-macro-summary-card">
+                <div className="fm-food-macro-summary-head">
+                  <span className="fm-food-macro-summary-title">
+                    Dinh dưỡng ({communityDetailEntry.item.ingredients.length} nguyên liệu)
+                  </span>
+                  <span className="fm-food-macro-summary-kcal tabular-nums">
+                    {communityDetailEntry.item.baseCalories} kcal
+                  </span>
+                </div>
+                <div className="fm-food-macro-summary-grid">
+                  <div className="fm-food-macro-pill">
+                    <span>Đạm</span>
+                    <strong style={{ color: 'var(--fm-macro-protein)' }}>
+                      {formatMacroGrams(communityDetailEntry.item.baseProtein)}g
+                    </strong>
+                  </div>
+                  <div className="fm-food-macro-pill">
+                    <span>Tinh bột</span>
+                    <strong style={{ color: 'var(--fm-macro-carbs)' }}>
+                      {formatMacroGrams(communityDetailEntry.item.baseCarbs)}g
+                    </strong>
+                  </div>
+                  <div className="fm-food-macro-pill">
+                    <span>Chất béo</span>
+                    <strong style={{ color: 'var(--fm-macro-fat)' }}>
+                      {formatMacroGrams(communityDetailEntry.item.baseFat)}g
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              {communityDetailEntry.item.prepNote && (
+                <div
+                  style={{
+                    margin: '0 16px 12px',
+                    padding: '10px 14px',
+                    borderRadius: '14px',
+                    background: 'var(--fm-surface)',
+                    border: '1px solid var(--fm-border)',
+                    fontSize: 'var(--fm-text-caption)',
+                    color: 'var(--fm-text-muted)',
+                  }}
+                >
+                  {communityDetailEntry.item.prepNote}
+                </div>
+              )}
+
+              <Block style={{ marginTop: '14px' }}>
+                <button
+                  type="button"
+                  className="fm-btn-danger-soft"
+                  style={{ width: '100%', justifyContent: 'center' }}
+                  onClick={() => {
+                    const ref = communityDetailEntry.communityRef;
+                    if (ref) {
+                      removeCommunityFoodFromPool(ref.communityId);
+                      if (originFilter === 'community' && counts.communityCount <= 1) {
+                        setOriginFilter('all');
+                      }
+                    }
+                    try {
+                      f7?.sheet?.close('.fm-community-detail-sheet');
+                    } catch {
+                      // Ignore in test environment
+                    }
+                    setCommunityDetailEntry(null);
+                  }}
+                >
+                  <TrashIcon size={15} />
+                  <span>Gỡ khỏi Kho món</span>
+                </button>
+              </Block>
+            </PageContent>
+          )}
+        </Sheet>
       </SheetPortal>
     </>
   );

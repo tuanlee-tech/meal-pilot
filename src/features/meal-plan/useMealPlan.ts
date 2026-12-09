@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { calculateNutritionPlan } from '../../core/calculator';
+import { resolveAddedCommunityFoodItems } from '../../core/community-catalog';
 import { resolveEffectiveFoodPool } from '../../core/food-catalog';
 import {
   filterFoodPoolForPicker,
@@ -29,6 +30,8 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
   const defaultFoodOverrides = useActiveAppStore((s) => s.defaultFoodOverrides, isActive);
   const deletedDefaultFoodIds = useActiveAppStore((s) => s.deletedDefaultFoodIds, isActive);
   const ingredientCatalog = useActiveAppStore((s) => s.ingredientCatalog, isActive);
+  const communityFoodRefs = useActiveAppStore((s) => s.communityFoodRefs, isActive);
+  const communityFoodCache = useActiveAppStore((s) => s.communityFoodCache, isActive);
   const pendingMealFocus = useActiveAppStore((s) => s.pendingMealFocus, isActive);
   const profile = useActiveAppStore((s) => s.profile, isActive);
   const metabolicAdjustment = useActiveAppStore((s) => s.metabolicAdjustment, isActive);
@@ -74,8 +77,16 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
         defaultFoodOverrides,
         deletedDefaultFoodIds,
         ingredientCatalog,
+        resolveAddedCommunityFoodItems(communityFoodRefs, communityFoodCache),
       ),
-    [customFoods, defaultFoodOverrides, deletedDefaultFoodIds, ingredientCatalog],
+    [
+      customFoods,
+      defaultFoodOverrides,
+      deletedDefaultFoodIds,
+      ingredientCatalog,
+      communityFoodRefs,
+      communityFoodCache,
+    ],
   );
 
   const pickerFoods = useMemo(
