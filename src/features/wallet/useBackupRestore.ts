@@ -29,7 +29,7 @@ export function useBackupRestore() {
   );
 
   const notifyBackupExported = useCallback(() => {
-    showToast('Đã xuất bản sao lưu JSON!');
+    showToast('Đã xuất bản sao lưu!');
   }, [showToast]);
 
   const notifyBackupError = useCallback(

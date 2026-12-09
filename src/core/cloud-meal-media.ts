@@ -12,8 +12,8 @@ export const CLOUD_MEAL_MEDIA_CONSTANTS = {
   BUCKET_NAME: 'meal-images',
   CACHE_CONTROL_SECONDS: '3600',
   QUEUE_KEY_PREFIX: 'fitmacro_cloud_media_queue_v1:',
-  OFFLINE_MESSAGE: 'Thiết bị đang ngoại tuyến. Ảnh đã lưu cục bộ và sẽ tự đồng bộ khi có mạng.',
-  UNCONFIGURED_MESSAGE: 'Chưa cấu hình Supabase Storage. Ảnh đang được lưu cục bộ trên thiết bị.',
+  OFFLINE_MESSAGE: 'Đang ngoại tuyến. Ảnh sẽ tự đồng bộ khi có mạng.',
+  UNCONFIGURED_MESSAGE: 'Đồng bộ ảnh hiện chưa sẵn sàng.',
 } as const;
 
 export type MealMediaUploadResult =

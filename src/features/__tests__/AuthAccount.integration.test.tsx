@@ -161,6 +161,7 @@ describe('AuthSheetModal & Thẻ Tài khoản người dùng (Google & Email)', 
     });
     expect(useAppStore.getState().baselineCheckpoint?.weightKg).toBe(64);
     expect(await screen.findByText('tuan@example.com')).toBeInTheDocument();
+    expect(screen.queryByText(/Dữ liệu tách biệt/i)).not.toBeInTheDocument();
 
     // Đăng xuất quay lại Chế độ Khách với đúng dữ liệu 85kg
     const signOutBtn = await screen.findByRole('button', { name: /Đăng xuất/i });
@@ -180,7 +181,8 @@ describe('AuthSheetModal & Thẻ Tài khoản người dùng (Google & Email)', 
     const { container } = render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: /Đăng nhập với Google \/ Email/i }));
 
-    expect(await screen.findByText(/VITE_SUPABASE_URL/i)).toBeInTheDocument();
+    expect(await screen.findByText(AUTH_CONSTANTS.UNCONFIGURED_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByText(/VITE_SUPABASE_URL/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Đăng ký/i }));
     expect(container.querySelector('.fm-auth-sheet [data-auth-submit="true"]')).toHaveTextContent(/Đăng ký/i);
   });

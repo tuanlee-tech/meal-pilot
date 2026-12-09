@@ -300,6 +300,13 @@
   font-size: var(--fm-text-body-sm);
   font-weight: 600;
   outline: none;
+  -moz-appearance: textfield;
+}
+
+.fm-bp-input::-webkit-outer-spin-button,
+.fm-bp-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .fm-bp-input:focus {
@@ -345,12 +352,90 @@ button.fm-bp-step-chip.is-active,
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-top: 4px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--fm-border);
 }
 
 .fm-bp-stepper-label {
   font-size: var(--fm-text-body-sm);
   font-weight: 600;
+  color: var(--fm-text-primary);
+}
+
+.fm-bp-stepper-row .stepper.fm-bp-stepper {
+  --f7-stepper-height: 32px;
+  --f7-stepper-border-width: 0px;
+  --f7-stepper-value-text-color: var(--fm-text-primary);
+  --f7-stepper-button-text-color: var(--fm-text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 38px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--fm-surface-subtle);
+  border: 1px solid var(--fm-border);
+  box-sizing: border-box;
+}
+
+.fm-bp-stepper .stepper-button-minus,
+.fm-bp-stepper .stepper-button-plus {
+  width: 32px;
+  height: 30px;
+  min-width: 32px;
+  flex-shrink: 0;
+  border: none !important;
+  border-radius: 9px !important;
+  background: var(--fm-surface);
+  color: var(--fm-text-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  transition: transform 120ms ease, background-color 120ms ease, opacity 120ms ease;
+}
+
+.dark .fm-bp-stepper .stepper-button-minus,
+.dark .fm-bp-stepper .stepper-button-plus {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+
+.fm-bp-stepper .stepper-button-minus:active,
+.fm-bp-stepper .stepper-button-plus:active,
+.fm-bp-stepper .stepper-button-minus.active-state,
+.fm-bp-stepper .stepper-button-plus.active-state {
+  background: rgba(18, 183, 106, 0.16);
+  color: var(--f7-theme-color);
+  transform: scale(0.94);
+}
+
+.fm-bp-stepper .stepper-button-disabled {
+  opacity: 0.35;
+}
+
+.fm-bp-stepper .stepper-button-minus::before,
+.fm-bp-stepper .stepper-button-plus::before {
+  width: 12px;
+  height: 1.8px;
+  border-radius: 2px;
+  background-color: currentColor;
+}
+
+.fm-bp-stepper .stepper-button-plus::after {
+  width: 1.8px;
+  height: 12px;
+  border-radius: 2px;
+  background-color: currentColor;
+}
+
+.fm-bp-stepper .stepper-value {
+  min-width: 36px;
+  border: none !important;
+  background: transparent;
+  text-align: center;
+  font-family: var(--fm-font-num);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--fm-text-primary);
 }
 

@@ -63,6 +63,10 @@ Nguyên tắc cốt lõi của MealPilot là **UI chỉ là lớp vỏ mỏng (t
    - Bên trái `.fm-grocery-check-zone` chỉ để tích đã mua; bên phải `.fm-price-edit-btn` đóng khung riêng để mở sheet sửa đơn giá.
 6. **Toast thông báo (`FloatingToast`)**:
    - Hiển thị căn giữa **ngay phía trên `.fm-dock`** (`.fm-toast-layer`), nền tương phản ngược với theme (`#111315` ở Light mode, `#f4f6f8` ở Dark mode) để không bao giờ che tiêu đề trang.
+7. **Ngôn ngữ hướng người dùng cuối (Không phơi bày cơ chế hệ thống)**:
+   - **Cấm** giải thích cơ chế kỹ thuật, lưu trữ, tên biến môi trường, tên dịch vụ nền hoặc định dạng tệp cho người dùng cuối (ví dụ cấm: `"Dữ liệu tách biệt theo tài khoản (Google)"`, `"tách hồ sơ"`, `"lưu cục bộ"`, `"VITE_SUPABASE_URL"`, `"Supabase Storage"`, `"IndexedDB"`, `"iOS PWA"`, `"JSON"`, `"WebP"`, `"cắt vuông 1:1 và nén nhẹ"`). **Nên dùng**: mô tả lợi ích trực tiếp cho người dùng (ví dụ: `"Đăng nhập để đồng bộ trên nhiều thiết bị"`, `"Sẽ tự đồng bộ khi có mạng"`, `"Đang dùng ảnh của bạn"`), hoặc bỏ qua nếu đã tự rõ nghĩa.
+   - **Cấm** lặp lại thông tin đã hiển thị ở thẻ/vùng liền kề (ví dụ không lặp `"Hiện có 49 điểm tích lũy"` dưới thẻ ví đã hiện `49`).
+   - **Nhãn gói dịch vụ**: Chỉ hiển thị tên ngắn (`Early Bird`, `Pro`, `Dùng thử`, `Cơ bản`) trên thẻ tóm tắt và dẫn tới `/plans/` để xem chi tiết.
 
 ---
 

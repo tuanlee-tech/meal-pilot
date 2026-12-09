@@ -371,10 +371,10 @@ export function BodyProfileEditor({
         <div className="fm-bp-stepper-row">
           <span className="fm-bp-stepper-label">Số buổi tập / tuần</span>
           <Stepper
+            className="fm-bp-stepper"
             value={workoutsPerWeek}
             min={0}
             max={NUTRITION_CONSTANTS.MAX_WORKOUTS_PER_WEEK}
-            round
             onStepperChange={(val) => onWorkoutsPerWeekChange(Number(val))}
           />
         </div>

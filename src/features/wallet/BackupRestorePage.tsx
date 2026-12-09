@@ -131,25 +131,11 @@ export function BackupRestorePage({ f7router }: BackupRestorePageProps) {
         animate="visible"
       >
         <m.div variants={widgetItemVariants}>
-          <BlockTitle>Bản sao lưu dữ liệu cục bộ</BlockTitle>
+          <BlockTitle>Sao lưu dữ liệu</BlockTitle>
           <div className="fm-bento-card">
-            <div className="fm-sync-steps">
-              <div className="fm-sync-step">
-                <span className="fm-sync-step-num">1</span>
-                <div>
-                  Xuất toàn bộ <strong>Hồ sơ cơ thể</strong>, lịch sử <strong>Chỉ số cơ thể</strong>,{' '}
-                  <strong>Thực đơn tuần</strong>, <strong>Mục đi chợ</strong>, <strong>Ví điểm</strong> và cấu
-                  hình đồng bộ thành một <strong>Bản sao lưu</strong> JSON duy nhất.
-                </div>
-              </div>
-              <div className="fm-sync-step">
-                <span className="fm-sync-step-num">2</span>
-                <div>
-                  Trên iOS PWA, hệ thống ưu tiên mở bảng chia sẻ để lưu thẳng vào <strong>Tệp (Files)</strong>; trên
-                  trình duyệt desktop sẽ tự động tải file <code>.json</code>.
-                </div>
-              </div>
-            </div>
+            <p style={{ margin: 0, fontSize: 'var(--fm-text-body-sm)', color: 'var(--fm-text-secondary)', lineHeight: 1.5 }}>
+              Lưu một bản sao toàn bộ dữ liệu của bạn để chuyển máy hoặc khôi phục lại khi cần.
+            </p>
           </div>
         </m.div>
 

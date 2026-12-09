@@ -206,5 +206,6 @@ describe('cloud-sync pure core', () => {
     expect(offline.label).toBe('Ngoại tuyến');
     expect(offline.detail).toContain('tự đồng bộ khi có mạng');
     expect(`${synced.label}${synced.detail}${offline.detail}`).not.toMatch(/[•·→↗✓]/);
+    expect(`${synced.label}${synced.detail}${offline.detail}`).not.toMatch(/cục bộ/i);
   });
 });

@@ -270,14 +270,14 @@ export const AUTH_CONSTANTS = {
   USER_SCOPE_PREFIX: 'user:',
   MIN_PASSWORD_LENGTH: 6,
   UNCONFIGURED_MESSAGE:
-    'Chưa cấu hình VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY. Ứng dụng đang chạy ở Chế độ Khách.',
+    'Tính năng đăng nhập hiện chưa sẵn sàng. Bạn vẫn có thể tiếp tục dùng ngay.',
 } as const;
 
 export const CLOUD_SYNC_CONSTANTS = {
   TABLE_NAME: 'user_app_states',
   DEBOUNCE_MS: 1200,
   SYNC_META_KEY_PREFIX: 'fitmacro_cloud_sync_meta_v1:',
-  OFFLINE_MESSAGE: 'Thiết bị đang ngoại tuyến. Dữ liệu đã lưu cục bộ và sẽ tự đồng bộ khi có mạng.',
+  OFFLINE_MESSAGE: 'Đang ngoại tuyến. Thay đổi sẽ tự đồng bộ khi có mạng.',
   UNCONFIGURED_MESSAGE: AUTH_CONSTANTS.UNCONFIGURED_MESSAGE,
 } as const;
 

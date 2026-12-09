@@ -7,6 +7,11 @@
 - Enable `mediaList` on `<List>` whenever `<ListItem>` renders `subtitle`, and set `sortableMoveElements={false}` when React state controls list order.
 - Use a collapsible full-viewport day picker (`.fm-day-picker-bar` + `.fm-day-grid` `repeat(4, minmax(0, 1fr))`) so all 7 days (`Thứ 2`–`Chủ Nhật`) fit inside `390px` with zero horizontal overflow.
 
+## UI Copy & End-User Presentation Guardrails
+- **Never expose internal system mechanics on end-user UI**: Do not mention storage isolation, local persistence, env var names, backend service names, file formats, or internal image processing (forbidden examples: `"Dữ liệu tách biệt theo tài khoản (Google)"`, `"tách hồ sơ"`, `"lưu cục bộ"`, `"VITE_SUPABASE_URL"`, `"Supabase Storage"`, `"IndexedDB"`, `"iOS PWA"`, `"JSON"`, `"WebP"`, `"cắt vuông 1:1 và nén nhẹ"`). Describe user-facing value/outcomes only, or omit when self-evident.
+- **Never duplicate information already visible on the same screen/adjacent card**: Do not repeat balances, statuses, or labels across neighboring cards (e.g., repeating `"Hiện có X điểm tích lũy"` when the wallet card immediately above already shows the balance).
+- **Keep tier/plan labels concise on summary cards**: Show only the short tier name (`Early Bird`, `Pro`, `Dùng thử`, `Cơ bản`) on summary widgets and link to `/plans/` for full details.
+
 ## Testing, Zod & PWA Verification
 - Pin `@testing-library/jest-dom@^6.6.3` when running `vitest@^3`.
 - In Zod schemas, always place `.optional().default('...')` before `.transform(...)`.

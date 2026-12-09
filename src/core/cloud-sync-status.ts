@@ -29,7 +29,7 @@ export function formatSyncStatusView(input: {
   if (!input.configured) {
     return {
       label: 'Ngoại tuyến',
-      detail: 'Lưu cục bộ trên thiết bị này',
+      detail: 'Chưa bật đồng bộ',
       tone: 'offline',
     };
   }
@@ -51,8 +51,8 @@ export function formatSyncStatusView(input: {
       return {
         label: 'Ngoại tuyến',
         detail: input.syncPending
-          ? 'Đã lưu cục bộ, sẽ tự đồng bộ khi có mạng'
-          : 'Đang dùng dữ liệu cục bộ trên thiết bị',
+          ? 'Sẽ tự đồng bộ khi có mạng'
+          : 'Đang ngoại tuyến',
         tone: 'offline',
       };
     case 'error':

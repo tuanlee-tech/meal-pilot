@@ -1,9 +1,10 @@
 import React, { Suspense, lazy } from 'react';
-import { BlockTitle, List, ListItem, Toggle } from 'framework7-react';
+import { BlockTitle, f7, List, ListItem, Toggle } from 'framework7-react';
 import {m} from 'motion/react';
 import { IsolatedTabPage } from '../../components/layout/IsolatedTabPage';
 import {
   BackupArchiveIcon,
+  ChevronRightIcon,
   GiftShareIcon,
   MenuPlateIcon,
   MoonMinimalIcon,
@@ -17,22 +18,20 @@ import { checkForPwaUpdateNow } from '../../adapters/pwa-updater';
 import { QUOTA_CONSTANTS } from '../../config/constants';
 import { APP_VERSION, APP_VERSION_LABEL } from '../../config/version';
 import {
-  PROGRESS_SPRING_TRANSITION,
   WIDGET_TAP,
   widgetContainerVariants,
   widgetItemVariants,
 } from '../../config/motion';
-import { clampUnitRatio } from '../../core/calculator';
 import { useAppStore } from '../../store/useAppStore';
 import { useWalletSync } from './useWalletSync';
 
 const LazyAccountSyncBar = lazy(() => import('./AccountSyncBar'));
 
 const SOURCE_LABELS = {
-  early_bird: 'Early Bird — Mở khóa toàn bộ',
-  pro_points: 'MealPilot Pro — Đang kích hoạt',
-  reverse_trial: `Dùng thử ${QUOTA_CONSTANTS.TRIAL_DAYS} ngày miễn phí`,
-  expired: 'Hết dùng thử — Tích điểm gia hạn',
+  early_bird: 'Early Bird',
+  pro_points: 'Pro',
+  reverse_trial: 'Dùng thử',
+  expired: 'Cơ bản',
 } as const;
 
 export function WalletPage({
@@ -69,18 +68,23 @@ function WalletTabContent({
     toggleEarlyBirdPreview,
     setThemeMode,
     authUser,
-    authConfigured,
     authBusy,
     signOut,
   } = useWalletSync({ isActive });
 
-  const pointsRatio = clampUnitRatio(
-    wallet.pointsBalance,
-    QUOTA_CONSTANTS.PRO_UNLOCK_COST_POINTS,
-  );
   const identityLabel = authUser
     ? authUser.email || authUser.displayName || 'Đã đăng nhập'
     : 'Chế độ Khách';
+  const showDurationPill =
+    accessStatus.source === 'pro_points' || accessStatus.source === 'reverse_trial';
+
+  const handleOpenPlans = () => {
+    try {
+      f7?.views?.current?.router?.navigate('/plans/');
+    } catch {
+      // Fallback an toàn trong môi trường test jsdom
+    }
+  };
 
   return (
     <>
@@ -111,13 +115,9 @@ function WalletTabContent({
               <div className="fm-account-identity" title={identityLabel}>
                 {identityLabel}
               </div>
-              <div className="fm-account-sub">
-                {authUser
-                  ? `Dữ liệu tách biệt theo tài khoản (${authUser.provider === 'google' ? 'Google' : 'Email'})`
-                  : authConfigured
-                    ? 'Đăng nhập Google hoặc Email để tách hồ sơ theo tài khoản'
-                    : 'Đang lưu cục bộ trên thiết bị này'}
-              </div>
+              {!authUser && (
+                <div className="fm-account-sub">Đăng nhập để đồng bộ trên nhiều thiết bị</div>
+              )}
             </div>
             {authUser ? (
               <button
@@ -148,48 +148,45 @@ function WalletTabContent({
         </m.div>
 
         {/* MealPilot Metallic Emerald Pass */}
-        <m.div className="fm-wallet-pass" variants={widgetItemVariants}>
+        <m.button
+          type="button"
+          className="fm-wallet-pass fm-wallet-pass-btn"
+          aria-label="Xem các gói dịch vụ"
+          variants={widgetItemVariants}
+          whileTap={WIDGET_TAP}
+          onClick={handleOpenPlans}
+        >
           <div className="fm-wallet-pass-top">
             <div style={{ minWidth: 0, flex: 1 }}>
-              <div className="fm-wallet-pass-kicker">
-                Gói Tự Động Hóa MealPilot
-              </div>
               <div className="fm-wallet-pass-status">
                 {SOURCE_LABELS[accessStatus.source]}
               </div>
             </div>
-            <span
-              className="fm-pill"
-              style={{ background: 'rgba(255, 255, 255, 0.2)', color: '#ffffff' }}
-            >
-              {accessStatus.hasProAccess ? `Còn ${accessStatus.daysRemaining} ngày` : 'Cần gia hạn'}
-            </span>
+            <div className="fm-wallet-pass-right">
+              {showDurationPill && (
+                <span
+                  className="fm-pill"
+                  style={{ background: 'rgba(255, 255, 255, 0.2)', color: '#ffffff' }}
+                >
+                  Còn {accessStatus.daysRemaining} ngày
+                </span>
+              )}
+              <span className="fm-wallet-pass-chevron" aria-hidden="true">
+                <ChevronRightIcon size={18} />
+              </span>
+            </div>
           </div>
 
-          <div className="fm-wallet-points">
-            {wallet.pointsBalance}{' '}
-            <span className="fm-wallet-points-unit">
-              / {QUOTA_CONSTANTS.PRO_UNLOCK_COST_POINTS} điểm
-            </span>
-          </div>
-
-          <div className="fm-wallet-progress-track">
-            <m.div
-              className="fm-wallet-progress-fill"
-              style={{ transform: `scaleX(${pointsRatio})` }}
-              initial={false}
-              animate={{ scaleX: pointsRatio }}
-              transition={PROGRESS_SPRING_TRANSITION}
-            />
-          </div>
+          <div className="fm-wallet-points-label">Điểm tích lũy</div>
+          <div className="fm-wallet-points tabular-nums">{wallet.pointsBalance}</div>
 
           <div className="fm-wallet-pass-foot tabular-nums">
             <span>Thưởng tháng này</span>
             <span>
-              {wallet.monthlyAdPoints} / {QUOTA_CONSTANTS.MONTHLY_AD_CAP_POINTS} điểm
+              {wallet.monthlyAdPoints} / {QUOTA_CONSTANTS.MONTHLY_AD_CAP_POINTS}
             </span>
           </div>
-        </m.div>
+        </m.button>
 
         {/* Bento Rewards 2 cột */}
         <div className="fm-bento-pair">
@@ -243,9 +240,6 @@ function WalletTabContent({
             <div className="fm-redeem-title">
               Mở {QUOTA_CONSTANTS.PRO_UNLOCK_DURATION_DAYS} ngày Tự động hóa
             </div>
-            <div className="fm-redeem-sub tabular-nums">
-              Hiện có {wallet.pointsBalance} điểm tích lũy
-            </div>
           </div>
           <m.button
             type="button"
@@ -271,16 +265,18 @@ function WalletTabContent({
             />
           </ListItem>
 
-          <ListItem title="Đặc quyền Early Bird">
-            <div slot="media" className="fm-ios-icon-box" style={{ background: '#f79009' }}>
-              <SparklesStarIcon size={16} />
-            </div>
-            <Toggle
-              slot="after"
-              checked={earlyBirdFreeMode}
-              onToggleChange={() => toggleEarlyBirdPreview()}
-            />
-          </ListItem>
+          {import.meta.env.DEV && (
+            <ListItem title="Đặc quyền Early Bird">
+              <div slot="media" className="fm-ios-icon-box" style={{ background: '#f79009' }}>
+                <SparklesStarIcon size={16} />
+              </div>
+              <Toggle
+                slot="after"
+                checked={earlyBirdFreeMode}
+                onToggleChange={() => toggleEarlyBirdPreview()}
+              />
+            </ListItem>
+          )}
 
           <ListItem
             link="/body-profile/"
@@ -305,7 +301,6 @@ function WalletTabContent({
           <ListItem
             link="/backup-restore/"
             title="Sao lưu & Khôi phục"
-            after="JSON"
           >
             <div slot="media" className="fm-ios-icon-box" style={{ background: '#0a84ff' }}>
               <BackupArchiveIcon size={16} />

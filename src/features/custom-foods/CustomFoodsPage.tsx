@@ -26,7 +26,6 @@ import {
 } from '../../components/ui';
 import { CUSTOM_FOOD_CONSTANTS, MEAL_IMAGE_CONSTANTS } from '../../config/constants';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
-import { isCloudMealMediaRef } from '../../core/cloud-meal-media';
 import { type CustomFoodIngredientRef } from '../../core/custom-food';
 import { inferIngredientScalable } from '../../core/food-catalog';
 import {
@@ -984,12 +983,10 @@ export function CustomFoodsPage({
                       <div className="fm-food-image-picker-title">Ảnh món ăn</div>
                       <div className="fm-food-image-picker-sub">
                         {pendingImageAction.kind === 'replace'
-                          ? `Đã nén WebP (${Math.max(1, Math.round(pendingImageAction.bytes / 1024))} KB)`
+                          ? 'Ảnh mới đã sẵn sàng'
                           : hasCustomOrPendingImage
-                            ? isCloudMealMediaRef(editingEntry?.item.imageUrl)
-                              ? 'Đang dùng ảnh tùy chỉnh (đồng bộ đám mây)'
-                              : 'Đang dùng ảnh tùy chỉnh cục bộ'
-                            : 'Tự động cắt vuông 1:1 và nén nhẹ'}
+                            ? 'Đang dùng ảnh của bạn'
+                            : 'Chọn ảnh từ thiết bị cho món ăn này'}
                       </div>
 
                       <input

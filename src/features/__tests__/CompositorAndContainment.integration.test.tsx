@@ -42,13 +42,11 @@ describe('Compositor GPU & Below-the-Fold CSS Containment', () => {
 
     const macroFills = Array.from(container.querySelectorAll('.fm-macro-fill')) as HTMLElement[];
     const partialFills = Array.from(container.querySelectorAll('.fm-grocery-partial-fill')) as HTMLElement[];
-    const walletFills = Array.from(container.querySelectorAll('.fm-wallet-progress-fill')) as HTMLElement[];
 
     expect(macroFills.length).toBeGreaterThanOrEqual(4);
     expect(partialFills.length).toBeGreaterThanOrEqual(1);
-    expect(walletFills.length).toBeGreaterThanOrEqual(1);
 
-    for (const el of [...macroFills, ...partialFills, ...walletFills]) {
+    for (const el of [...macroFills, ...partialFills]) {
       expect(el.style.width).toBe('');
       expect(el.style.transform).toMatch(/scaleX\(/);
     }

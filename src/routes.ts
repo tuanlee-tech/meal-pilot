@@ -40,6 +40,14 @@ const LazyBodyProfilePage = createLazySubpage(
   },
 );
 
+const LazyPlansPage = createLazySubpage(
+  () => import('./features/wallet/PlansPage'),
+  {
+    pageName: 'plans',
+    title: 'Các gói dịch vụ',
+  },
+);
+
 export const appRoutes = [
   {
     path: '/metrics-history/',
@@ -60,5 +68,9 @@ export const appRoutes = [
   {
     path: '/body-profile/',
     component: LazyBodyProfilePage,
+  },
+  {
+    path: '/plans/',
+    component: LazyPlansPage,
   },
 ];
