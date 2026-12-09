@@ -18,6 +18,22 @@ Khắc phục triệt để luồng đăng ký bằng Email (redirect URL, phát
 | 3 | [email-signup-fix/03 — Thông báo trùng email đã dùng với Google và luồng Quên mật khẩu](email-signup-fix/issues/03-thong-bao-email-trung-google-va-quen-mat-khau.md) | `email-signup-fix/02` | `resolved` | Mạnh |
 | 4 | [email-signup-fix/04 — Đặt mật khẩu cho tài khoản Google và Đổi mật khẩu trong tab Tài khoản](email-signup-fix/issues/04-dat-va-doi-mat-khau-trong-tab-tai-khoan.md) | `email-signup-fix/03` | `resolved` | Vừa |
 
+## Phase 6 (Đang thực hiện)
+
+Bổ sung cử chỉ vuốt kiểu iOS: vuốt sang phải từ nửa trái màn hình để quay lại trang con và vuốt xuống để đóng mọi sheet (có thanh nắm và hỏi *"Bỏ thay đổi?"* với sheet form).
+
+### Đặc tả Phase 6 (Specs)
+
+- [Cử chỉ vuốt kiểu iOS (Vuốt quay lại & Vuốt đóng Sheet)](ios-swipe-gestures/spec.md)
+
+### Thứ tự thực hiện đề xuất (Frontier) — Phase 6
+
+| Đợt | Ticket | Blocked by | Trạng thái | Model |
+| --- | --- | --- | --- | --- |
+| 1a *(song song được với 1b)* | [ios-swipe-gestures/01 — Vuốt quay lại vùng rộng kèm loại trừ vùng xung đột](ios-swipe-gestures/issues/01-vuot-quay-lai-vung-rong.md) | None | `resolved` | Vừa |
+| 1b *(song song được với 1a)* | [ios-swipe-gestures/02 — Vuốt đóng cho mọi Sheet không phải form và thanh nắm trực quan](ios-swipe-gestures/issues/02-vuot-dong-sheet-va-thanh-nam.md) | None | `ready-for-agent` | Vừa |
+| 2 | [ios-swipe-gestures/03 — Vuốt đóng cho Sheet form và hỏi "Bỏ thay đổi?"](ios-swipe-gestures/issues/03-vuot-dong-sheet-form-va-hoi-bo-thay-doi.md) | `ios-swipe-gestures/02` | `ready-for-agent` | Mạnh |
+
 ## Phase 5 (Đang thực hiện)
 
 Kho dùng chung **Món cộng đồng** và **Nguyên liệu cộng đồng** theo mô hình tham chiếu cố định phiên bản, kèm **Hồ sơ công khai**, đèn *"Có bản cập nhật"*, **Bản tách nhánh**, ảnh công khai và báo cáo tự ẩn.

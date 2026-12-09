@@ -338,7 +338,7 @@ function GroceryTabContent({
           )}
 
           {groceryMode === 'custom_days' && (
-            <div className="fm-day-chips-wrap fm-h-scroll">
+            <div className="fm-day-chips-wrap fm-h-scroll no-swipeback">
               {DAY_CHIPS.map((label, idx) => {
                 const selected = selectedGroceryDays.includes(idx);
                 return (

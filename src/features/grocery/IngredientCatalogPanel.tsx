@@ -445,7 +445,7 @@ export function IngredientCatalogPanel({
         />
       </div>
 
-      <div className="fm-day-chips-wrap fm-h-scroll">
+      <div className="fm-day-chips-wrap fm-h-scroll no-swipeback">
         {CATALOG_CATEGORY_CHIPS.map((chip) => {
           const active = catalogCategoryFilter === chip.id;
           return (
@@ -608,6 +608,7 @@ export function IngredientCatalogPanel({
           onSheetClosed={() => setUpdateCompare(null)}
           backdrop
           closeByBackdropClick
+          swipeToClose
           style={{
             height: 'auto',
             maxHeight: '84vh',

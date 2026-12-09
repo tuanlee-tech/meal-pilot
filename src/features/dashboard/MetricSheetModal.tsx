@@ -98,7 +98,7 @@ export function MetricSheetModal({
       </div>
 
       <PageContent style={{ paddingTop: 0, paddingBottom: '28px' }}>
-        <div className="fm-day-chips-wrap fm-h-scroll" style={{ paddingTop: '2px', paddingBottom: '6px' }}>
+        <div className="fm-day-chips-wrap fm-h-scroll no-swipeback" style={{ paddingTop: '2px', paddingBottom: '6px' }}>
           {DATE_PRESETS.map((preset) => {
             const presetIso = getLocalIsoDateOffset(preset.daysAgo);
             const active = date === presetIso;

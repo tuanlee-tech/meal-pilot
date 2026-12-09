@@ -327,10 +327,10 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
         ) : (
           <>
             {/* Menu chọn ngày T2..CN dạng thu gọn / mở rộng full viewport */}
-            <m.div className="fm-day-picker-wrap" variants={widgetItemVariants}>
+            <m.div className="fm-day-picker-wrap no-swipeback" variants={widgetItemVariants}>
               <button
                 type="button"
-                className="fm-day-picker-bar"
+                className="fm-day-picker-bar no-swipeback"
                 aria-expanded={dayPickerOpen}
                 aria-label="Chọn ngày trong tuần"
                 onClick={() => setDayPickerOpen((prev) => !prev)}
@@ -448,6 +448,7 @@ function MealPlanTabContent({ isActive }: { isActive: boolean }) {
 
                 {sortableEnabled ? (
                   <List
+                    className="no-swipeback"
                     strongIos
                     outlineIos
                     insetIos

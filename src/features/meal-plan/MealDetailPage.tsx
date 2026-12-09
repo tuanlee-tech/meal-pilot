@@ -210,7 +210,7 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
                         <div className="fm-ing-name">{row.name}</div>
                         {row.portionLabel && <div className="fm-ing-portion">{row.portionLabel}</div>}
                       </div>
-                      <div className="fm-ing-stepper">
+                      <div className="fm-ing-stepper no-swipeback">
                         <button
                           type="button"
                           aria-label={`Giảm định lượng ${row.name}`}

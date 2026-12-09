@@ -4,7 +4,9 @@ import { LazyMotion, MotionConfig } from 'motion/react';
 
 const loadMotionFeatures = () => import('./config/motion-features').then((mod) => mod.default);
 import { BottomDock, type TabKey } from './components/layout/BottomDock';
+import { useSwipeBackArea } from './components/layout/useSwipeBackArea';
 import { FeatureErrorBoundary, FloatingToastHost } from './components/ui';
+import { SWIPE_BACK_CONSTANTS } from './config/constants';
 import { APP_VERSION_LABEL } from './config/version';
 import { shouldShowOnboarding } from './core/onboarding';
 import { DashboardPage } from './features/dashboard/DashboardPage';
@@ -34,6 +36,9 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
   const isDark = themeMode === 'dark';
 
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
+  const { handleViewInit } = useSwipeBackArea(
+    hydrated && !showOnboarding && !passwordRecoveryPending,
+  );
   const [authSheetOpen, setAuthSheetOpen] = useState(false);
   const [authSheetMounted, setAuthSheetMounted] = useState(false);
   if (authSheetOpen && !authSheetMounted) setAuthSheetMounted(true);
@@ -205,6 +210,9 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
                   tab
                   tabActive={activeTab === 'dashboard'}
                   iosSwipeBack
+                  iosSwipeBackActiveArea={SWIPE_BACK_CONSTANTS.MAX_ACTIVE_AREA_PX}
+                  iosSwipeBackThreshold={SWIPE_BACK_CONSTANTS.THRESHOLD_PX}
+                  onViewInit={handleViewInit}
                   routes={appRoutes}
                   onTabShow={() => setActiveTab('dashboard')}
                 >
@@ -221,6 +229,9 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
                   tab
                   tabActive={activeTab === 'mealplan'}
                   iosSwipeBack
+                  iosSwipeBackActiveArea={SWIPE_BACK_CONSTANTS.MAX_ACTIVE_AREA_PX}
+                  iosSwipeBackThreshold={SWIPE_BACK_CONSTANTS.THRESHOLD_PX}
+                  onViewInit={handleViewInit}
                   routes={appRoutes}
                   onTabShow={() => setActiveTab('mealplan')}
                 >
@@ -234,6 +245,9 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
                   tab
                   tabActive={activeTab === 'grocery'}
                   iosSwipeBack
+                  iosSwipeBackActiveArea={SWIPE_BACK_CONSTANTS.MAX_ACTIVE_AREA_PX}
+                  iosSwipeBackThreshold={SWIPE_BACK_CONSTANTS.THRESHOLD_PX}
+                  onViewInit={handleViewInit}
                   routes={appRoutes}
                   onTabShow={() => setActiveTab('grocery')}
                 >
@@ -250,6 +264,9 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
                   tab
                   tabActive={activeTab === 'wallet'}
                   iosSwipeBack
+                  iosSwipeBackActiveArea={SWIPE_BACK_CONSTANTS.MAX_ACTIVE_AREA_PX}
+                  iosSwipeBackThreshold={SWIPE_BACK_CONSTANTS.THRESHOLD_PX}
+                  onViewInit={handleViewInit}
                   routes={appRoutes}
                   onTabShow={() => setActiveTab('wallet')}
                 >
