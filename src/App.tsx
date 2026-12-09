@@ -48,6 +48,7 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
 
   useEffect(() => {
     const root = document.documentElement;
+    root.style.colorScheme = isDark ? 'dark' : 'light';
     if (isDark) {
       root.classList.add('dark');
     } else {

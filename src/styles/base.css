@@ -23,15 +23,46 @@ button:not(.button) {
   font-family: inherit;
 }
 
+:where(*) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--fm-scrollbar-thumb) transparent;
+}
+
+:where(*)::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+:where(*)::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:where(*)::-webkit-scrollbar-thumb {
+  background: var(--fm-scrollbar-thumb);
+  border-radius: 9999px;
+}
+
+:where(*)::-webkit-scrollbar-thumb:hover {
+  background: var(--fm-scrollbar-thumb-hover);
+}
+
+:where(*)::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 .page-content,
-.fm-h-scroll {
+.fm-h-scroll,
+.fm-day-chips-wrap {
   scrollbar-width: none;
   -ms-overflow-style: none;
   -webkit-overflow-scrolling: touch;
 }
 
 .page-content::-webkit-scrollbar,
-.fm-h-scroll::-webkit-scrollbar {
+.fm-h-scroll::-webkit-scrollbar,
+.fm-day-chips-wrap::-webkit-scrollbar {
   display: none;
 }
 

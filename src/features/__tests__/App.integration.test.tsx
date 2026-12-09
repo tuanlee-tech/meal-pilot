@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import '../../f7-init';
@@ -45,5 +45,18 @@ describe('MealPilot 2026 Bento + Framework7 App Integration', () => {
     expect(screen.queryByText(/Gói Tự Động Hóa MealPilot/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Hiện có .* điểm tích lũy/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Sao lưu & Khôi phục/i)).toBeInTheDocument();
+  });
+
+  it('đồng bộ color-scheme trên documentElement theo themeMode light/dark để tránh scrollbar tối ở Light Mode', () => {
+    useAppStore.setState({ onboardingCompleted: true, themeMode: 'light' });
+    render(<App />);
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(document.documentElement.style.colorScheme).toBe('light');
+
+    act(() => {
+      useAppStore.getState().setThemeMode('dark');
+    });
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(document.documentElement.style.colorScheme).toBe('dark');
   });
 });
