@@ -5,6 +5,25 @@ Các quyết định thiết kế đã chốt của các đợt lưu tại [phas
 
 > **Nguyên tắc thực thi**: Mỗi ticket triển khai trong **1 phiên chat mới sạch bối cảnh** bằng skill `/implement`, chọn model theo cột `Model` (tra tên model tại [docs/agents/model-routing.md](../docs/agents/model-routing.md)).
 
+## Phase 5 (Đang thực hiện)
+
+Kho dùng chung **Món cộng đồng** và **Nguyên liệu cộng đồng** theo mô hình tham chiếu cố định phiên bản, kèm **Hồ sơ công khai**, đèn *"Có bản cập nhật"*, **Bản tách nhánh**, ảnh công khai và báo cáo tự ẩn.
+
+### Đặc tả Phase 5 (Specs)
+
+- [Chia sẻ Món cộng đồng và Nguyên liệu cộng đồng](community-sharing/spec.md)
+
+### Thứ tự thực hiện đề xuất (Frontier) — Phase 5
+
+| Đợt | Ticket | Blocked by | Trạng thái | Model |
+| --- | --- | --- | --- | --- |
+| 1 | [community-sharing/01 — Hồ sơ công khai và chia sẻ Món ăn lên Cộng đồng](community-sharing/issues/01-ho-so-cong-khai-va-chia-se-mon-an.md) | None | `ready-for-agent` | Mạnh |
+| 2 | [community-sharing/02 — Duyệt, tìm và thêm Món cộng đồng về Kho món (tham chiếu cố định phiên bản)](community-sharing/issues/02-duyet-tim-va-them-mon-cong-dong.md) | `community-sharing/01` | `ready-for-agent` | Mạnh |
+| 3a *(song song được với 3b)* | [community-sharing/03 — Đèn "Có bản cập nhật", tách nhánh khi sửa và nhãn "Tác giả đã gỡ"](community-sharing/issues/03-ban-cap-nhat-tach-nhanh-va-tac-gia-da-go.md) | `community-sharing/02` | `ready-for-agent` | Mạnh |
+| 3b *(song song được với 3a)* | [community-sharing/04 — Ảnh công khai cho Món cộng đồng](community-sharing/issues/04-anh-cong-khai-cho-mon-cong-dong.md) | `community-sharing/02` | `ready-for-agent` | Vừa |
+| 4 | [community-sharing/05 — Nguyên liệu cộng đồng (đối xứng với Món cộng đồng)](community-sharing/issues/05-nguyen-lieu-cong-dong.md) | `community-sharing/03`, `community-sharing/04` | `ready-for-agent` | Vừa |
+| 5 | [community-sharing/06 — Báo cáo nội dung và tự ẩn sau 3 báo cáo](community-sharing/issues/06-bao-cao-va-tu-an-noi-dung.md) | `community-sharing/05` | `ready-for-agent` | Vừa |
+
 ## Phase 4 (Đã hoàn thành)
 
 Hợp nhất **Kho nguyên liệu** làm nguồn sự thật duy nhất (kèm ảnh thumbnail & Tab Mua sắm 2 chế độ), chuyển **Kho món** sang phi phân loại, nâng cấp **Tab Thực đơn** sang đa món mỗi Bữa kiểu MyFitnessPal, làm mới trang con **Hồ sơ cơ thể** với động cơ TDEE/BMI ngầm trên thiết bị, chuẩn hóa nút Primary và sửa tràn khung thẻ Tài khoản.
