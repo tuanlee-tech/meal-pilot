@@ -70,6 +70,7 @@ export function CommunityReportSheet({
         onSheetClosed={onClose}
         backdrop
         closeByBackdropClick
+        swipeToClose
         style={{
           height: 'auto',
           maxHeight: '84vh',

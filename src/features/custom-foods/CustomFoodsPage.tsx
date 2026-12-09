@@ -1851,6 +1851,7 @@ export function CustomFoodsPage({
           onSheetClosed={() => setCommunityDetailEntry(null)}
           backdrop
           closeByBackdropClick
+          swipeToClose
           style={{
             height: 'auto',
             maxHeight: '82vh',
@@ -2033,6 +2034,7 @@ export function CustomFoodsPage({
           onSheetClosed={() => setUpdateCompare(null)}
           backdrop
           closeByBackdropClick
+          swipeToClose
           style={{
             height: 'auto',
             maxHeight: '84vh',

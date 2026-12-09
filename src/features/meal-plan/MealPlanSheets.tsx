@@ -91,6 +91,7 @@ export function MealPlanSheets({
         onSheetClosed={onCloseSwap}
         backdrop
         closeByBackdropClick
+        swipeToClose
         style={{
           height: 'auto',
           maxHeight: '82vh',
@@ -201,6 +202,7 @@ export function MealPlanSheets({
         onSheetClosed={onClosePicker}
         backdrop
         closeByBackdropClick
+        swipeToClose
         style={{
           height: 'auto',
           maxHeight: '86vh',
