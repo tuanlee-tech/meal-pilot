@@ -3,6 +3,7 @@ import { AUTH_CONSTANTS, STORAGE_KEYS } from '../../config/constants';
 import {
   buildAuthScope,
   hasPasswordLogin,
+  isPasswordRecoveryCallback,
   mapAuthErrorMessage,
   parseAuthCallbackError,
   resolveScopedStorageKey,
@@ -97,5 +98,9 @@ describe('auth-scope core', () => {
       ok: true,
       password: 'secret123',
     });
+
+    expect(isPasswordRecoveryCallback('', '#access_token=abc&type=recovery')).toBe(true);
+    expect(isPasswordRecoveryCallback('?code=123&type=recovery', '')).toBe(true);
+    expect(isPasswordRecoveryCallback('', '#access_token=abc')).toBe(false);
   });
 });

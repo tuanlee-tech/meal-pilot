@@ -389,4 +389,48 @@ describe('supabase-auth adapter', () => {
       },
     });
   });
+
+  it('onPasswordRecovery vẫn kích hoạt listener nếu URL ban đầu có type=recovery kể cả khi getSession đã xóa hash', async () => {
+    const originalWindow = globalThis.window;
+    const mockLocation = { origin: 'http://localhost:5173', search: '', hash: '#access_token=tok&type=recovery' };
+    Object.defineProperty(globalThis, 'window', {
+      value: { location: mockLocation },
+      configurable: true,
+    });
+
+    try {
+      const mockClient: SupabaseClientLike = {
+        auth: {
+          getSession: vi.fn(async () => {
+            mockLocation.hash = '';
+            return { data: { session: null }, error: null };
+          }),
+          onAuthStateChange: vi.fn(() => ({
+            data: { subscription: { unsubscribe: vi.fn() } },
+          })),
+          signInWithOAuth: vi.fn(async () => ({ error: null })),
+          signInWithPassword: vi.fn(async () => ({ data: { user: null, session: null }, error: null })),
+          signUp: vi.fn(async () => ({ data: { user: null, session: null }, error: null })),
+          signOut: vi.fn(async () => ({ error: null })),
+        },
+      };
+
+      const adapter = createSupabaseAuthAdapter({
+        url: 'https://example.supabase.co',
+        anonKey: 'anon-key',
+        clientFactory: async () => mockClient,
+      });
+
+      await adapter.getSession();
+      const recoveryListener = vi.fn();
+      const unsub = adapter.onPasswordRecovery?.(recoveryListener);
+      expect(recoveryListener).toHaveBeenCalledTimes(1);
+      unsub?.();
+    } finally {
+      Object.defineProperty(globalThis, 'window', {
+        value: originalWindow,
+        configurable: true,
+      });
+    }
+  });
 });

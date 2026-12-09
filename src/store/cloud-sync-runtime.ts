@@ -618,6 +618,10 @@ export async function runInitAuthAndHydrate(params: {
     params.showToast?.(callbackError, 'error');
   }
 
+  const unsubRecovery = params.onPasswordRecovery
+    ? adapter.onPasswordRecovery?.(params.onPasswordRecovery)
+    : undefined;
+
   let sessionUser: AuthUser | null = null;
   if (configured) {
     try {
@@ -647,9 +651,6 @@ export async function runInitAuthAndHydrate(params: {
   }
 
   const unsubAuth = adapter.onAuthStateChange(params.onAuthChange);
-  const unsubRecovery = params.onPasswordRecovery
-    ? adapter.onPasswordRecovery?.(params.onPasswordRecovery)
-    : undefined;
   return () => {
     unsubAuth();
     unsubRecovery?.();

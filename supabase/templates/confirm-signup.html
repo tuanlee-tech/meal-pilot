@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Xác nhận đăng ký MealPilot</title>
+  </head>
+  <body
+    style="
+      margin: 0;
+      padding: 0;
+      background-color: #f6f5f1;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #111315;
+      -webkit-font-smoothing: antialiased;
+    "
+  >
+    <!-- Preheader text -->
+    <div
+      style="
+        display: none;
+        max-height: 0;
+        overflow: hidden;
+        mso-hide: all;
+        font-size: 1px;
+        line-height: 1px;
+        color: #f6f5f1;
+      "
+    >
+      Xác nhận email để hoàn tất tạo tài khoản MealPilot của bạn.
+    </div>
+
+    <table
+      role="presentation"
+      width="100%"
+      cellpadding="0"
+      cellspacing="0"
+      border="0"
+      style="background-color: #f6f5f1; padding: 32px 16px;"
+    >
+      <tr>
+        <td align="center">
+          <table
+            role="presentation"
+            width="100%"
+            cellpadding="0"
+            cellspacing="0"
+            border="0"
+            style="
+              max-width: 520px;
+              background-color: #ffffff;
+              border-radius: 24px;
+              border: 1px solid #e7e5dd;
+              overflow: hidden;
+            "
+          >
+            <!-- Header -->
+            <tr>
+              <td style="padding: 28px 28px 16px;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td
+                      align="center"
+                      valign="middle"
+                      style="
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 10px;
+                        background-color: #12b76a;
+                        color: #ffffff;
+                        font-size: 18px;
+                        font-weight: 800;
+                        line-height: 36px;
+                        text-align: center;
+                      "
+                    >
+                      M
+                    </td>
+                    <td style="padding-left: 10px;">
+                      <div
+                        style="
+                          font-size: 17px;
+                          font-weight: 700;
+                          letter-spacing: -0.02em;
+                          color: #111315;
+                        "
+                      >
+                        MealPilot
+                      </div>
+                      <div
+                        style="
+                          font-size: 11px;
+                          font-weight: 700;
+                          letter-spacing: 0.08em;
+                          text-transform: uppercase;
+                          color: #067647;
+                        "
+                      >
+                        Dinh dưỡng thể hình
+                      </div>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+
+            <!-- Body -->
+            <tr>
+              <td style="padding: 8px 28px 24px;">
+                <h1
+                  style="
+                    margin: 0 0 12px;
+                    font-size: 24px;
+                    font-weight: 700;
+                    letter-spacing: -0.025em;
+                    line-height: 1.25;
+                    color: #111315;
+                  "
+                >
+                  Xác nhận email của bạn
+                </h1>
+                <p
+                  style="
+                    margin: 0 0 14px;
+                    font-size: 15px;
+                    line-height: 1.55;
+                    color: #374151;
+                  "
+                >
+                  Chào mừng <strong style="color: #111315;">{{ .Email }}</strong> đến với MealPilot. Bấm nút bên dưới để hoàn tất đăng ký tài khoản của bạn.
+                </p>
+                <p
+                  style="
+                    margin: 0 0 24px;
+                    font-size: 14px;
+                    line-height: 1.55;
+                    color: #666c75;
+                  "
+                >
+                  Chế độ lái tự động cho thực đơn thể hình và danh sách đi chợ hằng tuần.
+                </p>
+
+                <!-- CTA Button -->
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                  <tr>
+                    <td align="left" style="padding-bottom: 24px;">
+                      <a
+                        href="{{ .ConfirmationURL }}"
+                        target="_blank"
+                        style="
+                          display: inline-block;
+                          background-color: #111315;
+                          color: #ffffff;
+                          font-size: 15px;
+                          font-weight: 600;
+                          text-decoration: none;
+                          padding: 14px 28px;
+                          border-radius: 9999px;
+                        "
+                      >
+                        Xác nhận tài khoản
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+
+                <!-- Security Notice -->
+                <table
+                  role="presentation"
+                  width="100%"
+                  cellpadding="0"
+                  cellspacing="0"
+                  border="0"
+                  style="
+                    background-color: #f5f4ef;
+                    border-radius: 16px;
+                    border: 1px solid #e7e5dd;
+                  "
+                >
+                  <tr>
+                    <td style="padding: 14px 16px; font-size: 13px; line-height: 1.5; color: #4b5563;">
+                      Nếu bạn không tạo tài khoản này, bạn có thể bỏ qua email một cách an toàn.
+                    </td>
+                  </tr>
+                </table>
+
+                <!-- Fallback Link -->
+                <p
+                  style="
+                    margin: 20px 0 0;
+                    font-size: 12px;
+                    line-height: 1.5;
+                    color: #666c75;
+                    word-break: break-all;
+                  "
+                >
+                  Nếu nút bấm không hoạt động, hãy sao chép liên kết sau vào trình duyệt:<br />
+                  <a href="{{ .ConfirmationURL }}" style="color: #067647; text-decoration: underline;">
+                    {{ .ConfirmationURL }}
+                  </a>
+                </p>
+              </td>
+            </tr>
+
+            <!-- Footer -->
+            <tr>
+              <td
+                style="
+                  padding: 16px 28px 24px;
+                  border-top: 1px solid #efede6;
+                  font-size: 12px;
+                  line-height: 1.5;
+                  color: #8e95a2;
+                "
+              >
+                Email được gửi từ
+                <a href="{{ .SiteURL }}" style="color: #666c75; text-decoration: none; font-weight: 600;">
+                  MealPilot
+                </a>
+                . Vui lòng không trả lời email tự động này.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

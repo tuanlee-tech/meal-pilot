@@ -37,3 +37,13 @@ VITE_SUPABASE_ANON_KEY=<anon-public-key>
 Bảng `public.user_app_states` áp dụng 4 policy (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) cho vai trò `authenticated` với điều kiện `auth.uid() = user_id`. Người dùng A không thể đọc, ghi hoặc xóa snapshot của người dùng B.
 
 Bucket `meal-images` trên **Supabase Storage** là bucket riêng tư (`public = false`) áp dụng 4 policy trên `storage.objects` cho vai trò `authenticated` với điều kiện `(storage.foldername(name))[1] = auth.uid()::text`, cô lập đường dẫn `<user_id>/<foodId>.webp` theo từng **Tài khoản người dùng**.
+
+## 5. Tùy chỉnh mẫu Email (HTML Templates)
+
+1. Mở **Supabase Dashboard** -> **Authentication** -> **Notifications** -> **Emails**.
+2. Cập nhật **Reset Password**:
+   - **Subject**: `Đặt lại mật khẩu MealPilot`
+   - **Body**: dán nội dung từ [`supabase/templates/reset-password.html`](templates/reset-password.html).
+3. Cập nhật **Confirm Signup**:
+   - **Subject**: `Xác nhận đăng ký MealPilot`
+   - **Body**: dán nội dung từ [`supabase/templates/confirm-signup.html`](templates/confirm-signup.html).

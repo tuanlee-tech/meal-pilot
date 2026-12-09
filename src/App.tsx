@@ -26,6 +26,7 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
   const initAuthAndHydrate = useAppStore((s) => s.initAuthAndHydrate);
   const showOnboarding = useAppStore((s) => shouldShowOnboarding(s));
   const authPromptRequestedAt = useAppStore((s) => s.authPromptRequestedAt);
+  const authUser = useAppStore((s) => s.authUser);
   const passwordRecoveryPending = useAppStore((s) => s.passwordRecoveryPending);
   const passwordModalRequestedAt = useAppStore((s) => s.passwordModalRequestedAt);
   const clearPasswordRecovery = useAppStore((s) => s.clearPasswordRecovery);
@@ -47,10 +48,27 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
   }, [authPromptRequestedAt]);
 
   useEffect(() => {
-    if (passwordRecoveryPending || passwordModalRequestedAt > 0) {
+    if (hydrated && (passwordRecoveryPending || passwordModalRequestedAt > 0)) {
+      try {
+        f7?.sheet?.close('.fm-auth-sheet');
+      } catch {
+        // Ignore in jsdom test environment
+      }
+      setAuthSheetOpen(false);
       setPasswordSheetOpen(true);
     }
-  }, [passwordRecoveryPending, passwordModalRequestedAt]);
+  }, [hydrated, passwordRecoveryPending, passwordModalRequestedAt]);
+
+  useEffect(() => {
+    if (authUser && authSheetOpen) {
+      try {
+        f7?.sheet?.close('.fm-auth-sheet');
+      } catch {
+        // Ignore in jsdom test environment
+      }
+      setAuthSheetOpen(false);
+    }
+  }, [authUser, authSheetOpen]);
 
   const handleClosePasswordSheet = useCallback(() => {
     setPasswordSheetOpen(false);
@@ -155,6 +173,14 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
                 <LazyAuthSheetModal
                   opened={authSheetOpen}
                   onClose={() => setAuthSheetOpen(false)}
+                />
+              </Suspense>
+            )}
+            {passwordSheetMounted && (
+              <Suspense fallback={null}>
+                <LazyPasswordSheetModal
+                  opened={passwordSheetOpen}
+                  onClose={handleClosePasswordSheet}
                 />
               </Suspense>
             )}

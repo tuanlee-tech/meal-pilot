@@ -395,4 +395,40 @@ describe('AuthSheetModal & Thẻ Tài khoản người dùng (Google & Email)', 
     });
     expect(container.textContent ?? '').not.toMatch(/[•·→↗✓]/);
   });
+
+  it('tự động mở PasswordSheetModal khi initAuthAndHydrate nhận sự kiện PASSWORD_RECOVERY', async () => {
+    const reactiveAdapter: AuthAdapter = {
+      ...createMockAuthAdapter(true),
+      onPasswordRecovery: (cb) => {
+        cb();
+        return () => {};
+      },
+    };
+    useAppStore.getState().setAuthAdapter(reactiveAdapter);
+    useAppStore.setState({
+      ...createDefaultAppState(new Date('2026-12-07T00:00:00.000Z')),
+      hydrated: false,
+      authInitialized: false,
+      passwordRecoveryPending: false,
+    });
+
+    const { container } = render(<App />);
+    await waitFor(() => expect(useAppStore.getState().hydrated).toBe(true));
+
+    expect(await screen.findByRole('heading', { name: 'Đặt lại mật khẩu' })).toBeInTheDocument();
+    expect(container.querySelector('.fm-password-sheet')).not.toBeNull();
+  });
+
+  it('tự động đóng AuthSheetModal khi PasswordSheetModal mở để không bị chồng 2 sheet', async () => {
+    const { container } = render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /Đăng nhập với Google \/ Email/i }));
+    await screen.findByRole('button', { name: /Tiếp tục với Google/i });
+    expect(container.querySelector('.fm-auth-sheet')).not.toBeNull();
+
+    useAppStore.setState({ passwordRecoveryPending: true });
+
+    await waitFor(() => {
+      expect(container.querySelector('.fm-password-sheet')).not.toBeNull();
+    });
+  });
 });

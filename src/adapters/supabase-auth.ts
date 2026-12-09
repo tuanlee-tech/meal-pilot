@@ -1,6 +1,7 @@
 import { AUTH_CONSTANTS } from '../config/constants';
 import { ENV, isSupabaseConfigured } from '../config/env';
 import {
+  isPasswordRecoveryCallback,
   mapAuthErrorMessage,
   parseAuthCallbackError,
   validateEmailInput,
@@ -133,6 +134,9 @@ export function createSupabaseAuthAdapter(options?: SupabaseAuthAdapterOptions):
   const clientFactory = options?.clientFactory ?? defaultSupabaseClientFactory;
 
   let cachedClientPromise: Promise<SupabaseClientLike> | null = null;
+  let pendingRecovery =
+    typeof window !== 'undefined' &&
+    isPasswordRecoveryCallback(window.location.search, window.location.hash);
 
   const isConfigured = () =>
     isSupabaseConfigured({
@@ -152,6 +156,12 @@ export function createSupabaseAuthAdapter(options?: SupabaseAuthAdapterOptions):
     isConfigured,
 
     async getSession() {
+      if (
+        typeof window !== 'undefined' &&
+        isPasswordRecoveryCallback(window.location.search, window.location.hash)
+      ) {
+        pendingRecovery = true;
+      }
       const client = await getClient();
       if (!client) return null;
       const { data, error } = await client.auth.getSession();
@@ -184,6 +194,14 @@ export function createSupabaseAuthAdapter(options?: SupabaseAuthAdapterOptions):
       if (!isConfigured()) {
         return () => {};
       }
+      if (
+        pendingRecovery ||
+        (typeof window !== 'undefined' &&
+          isPasswordRecoveryCallback(window.location.search, window.location.hash))
+      ) {
+        pendingRecovery = false;
+        listener();
+      }
       let active = true;
       let unsubscribeFn: (() => void) | null = null;
 
@@ -191,6 +209,7 @@ export function createSupabaseAuthAdapter(options?: SupabaseAuthAdapterOptions):
         if (!active || !client) return;
         const { data } = client.auth.onAuthStateChange((event) => {
           if (event === 'PASSWORD_RECOVERY') {
+            pendingRecovery = false;
             listener();
           }
         });

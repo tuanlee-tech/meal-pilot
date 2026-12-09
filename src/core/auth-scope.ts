@@ -217,3 +217,9 @@ export function parseAuthCallbackError(search: string, hash: string): string | n
 
   return mapAuthErrorMessage(errorDescription || errorCode || error);
 }
+
+export function isPasswordRecoveryCallback(search: string, hash: string): boolean {
+  const searchParams = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  const hashParams = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash);
+  return searchParams.get('type') === 'recovery' || hashParams.get('type') === 'recovery';
+}
