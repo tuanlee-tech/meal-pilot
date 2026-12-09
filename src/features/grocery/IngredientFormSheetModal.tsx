@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Block, BlockTitle, List, ListInput, ListItem, PageContent, Sheet, Toggle } from 'framework7-react';
+import { Block, BlockTitle, List, ListInput, ListItem, PageContent, Sheet } from 'framework7-react';
 import { processMealImageFile } from '../../adapters/web-meal-image-processor';
 import { CameraImageIcon, CloseXIcon, SheetPortal, TrashIcon } from '../../components/ui';
 import { DiscardChangesDialog } from '../../components/ui/DiscardChangesDialog';
@@ -748,11 +748,16 @@ export function IngredientFormSheetModal({
           {!editingIngredient && (
             <List strongIos outlineIos insetIos style={{ marginTop: '12px' }}>
               <ListItem title="Cần mua ngay tuần này">
-                <Toggle
-                  slot="after"
-                  checked={buyThisWeek}
-                  onToggleChange={(checked) => setBuyThisWeek(checked)}
-                />
+                <label slot="after" className="toggle">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-label="Cần mua ngay tuần này"
+                    checked={buyThisWeek}
+                    onChange={(e) => setBuyThisWeek(e.target.checked)}
+                  />
+                  <span className="toggle-icon" />
+                </label>
               </ListItem>
               {buyThisWeek && (
                 <ListInput

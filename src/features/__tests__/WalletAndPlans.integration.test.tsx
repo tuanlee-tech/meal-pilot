@@ -112,4 +112,29 @@ describe('Wallet & Plans Screen (/plans/) Integration', () => {
     expect(redeemBtn).not.toBeNull();
     expect(redeemBtn).toHaveTextContent('Đổi 300 điểm');
   });
+
+  it('bật/tắt Chế độ Tối (Dark Mode) chỉ với 1 click vào công tắc', async () => {
+    const fresh = createDefaultAppState(new Date('2026-12-01T08:00:00.000Z'));
+    useAppStore.setState({
+      ...fresh,
+      hydrated: true,
+      onboardingCompleted: true,
+      themeMode: 'light',
+      toast: null,
+    });
+
+    const { container } = render(<App />);
+    fireEvent.click(container.querySelector('a[data-tab="#view-wallet"]')!);
+
+    const darkSwitch = await screen.findByRole('switch', { name: 'Chế độ Tối (Dark Mode)' });
+    expect(darkSwitch).not.toBeChecked();
+
+    fireEvent.click(darkSwitch);
+    expect(useAppStore.getState().themeMode).toBe('dark');
+    expect(darkSwitch).toBeChecked();
+
+    fireEvent.click(darkSwitch);
+    expect(useAppStore.getState().themeMode).toBe('light');
+    expect(darkSwitch).not.toBeChecked();
+  });
 });

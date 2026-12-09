@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { BlockTitle, f7, List, ListItem, Toggle } from 'framework7-react';
+import { BlockTitle, f7, List, ListItem } from 'framework7-react';
 import {m} from 'motion/react';
 import { IsolatedTabPage } from '../../components/layout/IsolatedTabPage';
 import {
@@ -262,11 +262,16 @@ function WalletTabContent({
             <div slot="media" className="fm-ios-icon-box" style={{ background: '#3a3a3c' }}>
               <MoonMinimalIcon size={16} />
             </div>
-            <Toggle
-              slot="after"
-              checked={themeMode === 'dark'}
-              onToggleChange={(checked: boolean) => setThemeMode(checked ? 'dark' : 'light')}
-            />
+            <label slot="after" className="toggle">
+              <input
+                type="checkbox"
+                role="switch"
+                aria-label="Chế độ Tối (Dark Mode)"
+                checked={themeMode === 'dark'}
+                onChange={(e) => setThemeMode(e.target.checked ? 'dark' : 'light')}
+              />
+              <span className="toggle-icon" />
+            </label>
           </ListItem>
 
           {import.meta.env.DEV && (
@@ -274,11 +279,16 @@ function WalletTabContent({
               <div slot="media" className="fm-ios-icon-box" style={{ background: '#f79009' }}>
                 <SparklesStarIcon size={16} />
               </div>
-              <Toggle
-                slot="after"
-                checked={earlyBirdFreeMode}
-                onToggleChange={() => toggleEarlyBirdPreview()}
-              />
+              <label slot="after" className="toggle">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-label="Đặc quyền Early Bird"
+                  checked={earlyBirdFreeMode}
+                  onChange={() => toggleEarlyBirdPreview()}
+                />
+                <span className="toggle-icon" />
+              </label>
             </ListItem>
           )}
 
