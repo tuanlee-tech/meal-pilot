@@ -134,7 +134,11 @@ interface AppStore extends PersistedAppState {
   communityFoods: CommunityFoodItem[];
   communityLoading: boolean;
   authPromptRequestedAt: number;
+  passwordRecoveryPending: boolean;
+  passwordModalRequestedAt: number;
   requestAuthPrompt: () => void;
+  requestPasswordModal: () => void;
+  clearPasswordRecovery: () => void;
   setCommunityCatalogAdapter: (adapter?: CommunityCatalogAdapter) => void;
   savePublicProfile: (
     displayName: string,
@@ -159,7 +163,10 @@ interface AppStore extends PersistedAppState {
   switchAuthSession: (user: AuthUser | null) => Promise<void>;
   signInWithGoogle: (redirectTo?: string) => Promise<AuthResult>;
   signInWithEmail: (email: string, password: string) => Promise<AuthResult>;
-  signUpWithEmail: (email: string, password: string) => Promise<AuthResult>;
+  signUpWithEmail: (email: string, password: string, redirectTo?: string) => Promise<AuthResult>;
+  resendSignupConfirmation: (email: string, redirectTo?: string) => Promise<AuthResult>;
+  sendPasswordResetEmail: (email: string, redirectTo?: string) => Promise<AuthResult>;
+  updatePassword: (newPassword: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
   clearToast: () => void;
   showToast: (text: string, tone?: ToastMessage['tone']) => void;
@@ -527,9 +534,17 @@ export const useAppStore = create<AppStore>((set, get) => ({
   communityFoods: [],
   communityLoading: false,
   authPromptRequestedAt: 0,
+  passwordRecoveryPending: false,
+  passwordModalRequestedAt: 0,
 
   requestAuthPrompt: () => {
     set({ authPromptRequestedAt: Date.now() });
+  },
+  requestPasswordModal: () => {
+    set({ passwordModalRequestedAt: Date.now() });
+  },
+  clearPasswordRecovery: () => {
+    set({ passwordRecoveryPending: false });
   },
 
   setCommunityCatalogAdapter: (adapter) => {
@@ -683,6 +698,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
       onAuthChange: (nextUser) => {
         void get().switchAuthSession(nextUser);
       },
+      onPasswordRecovery: () => {
+        set({ passwordRecoveryPending: true });
+      },
+      showToast: get().showToast,
     });
   },
 
@@ -708,7 +727,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     });
   },
 
-  signUpWithEmail: async (email, password) => {
+  signUpWithEmail: async (email, password, redirectTo) => {
     const runtime = await resolveCloudSyncRuntime();
     return runtime.runSignUpWithEmail({
       resolveAuthAdapter: () => runtime.resolveAuthAdapter(customAuthAdapter),
@@ -717,7 +736,45 @@ export const useAppStore = create<AppStore>((set, get) => ({
       showToast: get().showToast,
       email,
       password,
+      redirectTo,
     });
+  },
+
+  resendSignupConfirmation: async (email, redirectTo) => {
+    const runtime = await resolveCloudSyncRuntime();
+    return runtime.runResendSignupConfirmation({
+      resolveAuthAdapter: () => runtime.resolveAuthAdapter(customAuthAdapter),
+      setBusy: (authBusy) => set({ authBusy }),
+      showToast: get().showToast,
+      email,
+      redirectTo,
+    });
+  },
+
+  sendPasswordResetEmail: async (email, redirectTo) => {
+    const runtime = await resolveCloudSyncRuntime();
+    return runtime.runSendPasswordResetEmail({
+      resolveAuthAdapter: () => runtime.resolveAuthAdapter(customAuthAdapter),
+      setBusy: (authBusy) => set({ authBusy }),
+      showToast: get().showToast,
+      email,
+      redirectTo,
+    });
+  },
+
+  updatePassword: async (newPassword) => {
+    const runtime = await resolveCloudSyncRuntime();
+    const res = await runtime.runUpdatePassword({
+      resolveAuthAdapter: () => runtime.resolveAuthAdapter(customAuthAdapter),
+      setBusy: (authBusy) => set({ authBusy }),
+      showToast: get().showToast,
+      onUserUpdated: (user) => set({ authUser: user }),
+      newPassword,
+    });
+    if (res.ok) {
+      set({ passwordRecoveryPending: false });
+    }
+    return res;
   },
 
   signOut: async () => {

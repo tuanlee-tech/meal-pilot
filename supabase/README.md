@@ -17,7 +17,9 @@ MealPilot sử dụng Supabase Free Tier (`$0`) cho xác thực **Google / Email
    - Bật **Google** (nhập Client ID & Client Secret từ Google Cloud Console, thêm Redirect URL của app).
 2. Vào **Authentication** -> **URL Configuration**:
    - Đặt **Site URL** (ví dụ `http://localhost:5173` khi dev hoặc domain production).
-   - Thêm các **Redirect URLs** tương ứng.
+   - Thêm các **Redirect URLs** tương ứng (ví dụ `http://localhost:5173/**` và domain production) để liên kết xác nhận email (`emailRedirectTo`) đưa người dùng quay về đúng ứng dụng.
+3. Lưu ý về gửi email xác nhận:
+   - SMTP mặc định của Supabase Free Tier giới hạn **2 email/giờ**. Khi test đăng ký nhiều lần liên tiếp, nên cấu hình **Custom SMTP** hoặc tắt tạm **Confirm email** trong **Authentication** -> **Providers** -> **Email** ở môi trường dev.
 
 ## 3. Cấu hình biến môi trường
 

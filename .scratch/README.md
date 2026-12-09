@@ -5,6 +5,19 @@ Các quyết định thiết kế đã chốt của các đợt lưu tại [phas
 
 > **Nguyên tắc thực thi**: Mỗi ticket triển khai trong **1 phiên chat mới sạch bối cảnh** bằng skill `/implement`, chọn model theo cột `Model` (tra tên model tại [docs/agents/model-routing.md](../docs/agents/model-routing.md)).
 
+## Sửa lỗi Đăng ký bằng Email (Hotfix)
+
+Khắc phục triệt để luồng đăng ký bằng Email (redirect URL, phát hiện email trùng, bắt lỗi mạng/callback URL hết hạn, biểu mẫu tự điền/Enter và gửi lại email xác nhận).
+
+### Thứ tự thực hiện đề xuất (Frontier) — Email Signup Fix
+
+| Đợt | Ticket | Blocked by | Trạng thái | Model |
+| --- | --- | --- | --- | --- |
+| 1 | [email-signup-fix/01 — Sửa luồng đăng ký bằng Email, phát hiện email trùng và xử lý lỗi liên kết xác nhận](email-signup-fix/issues/01-sua-luong-dang-ky-email-va-xu-ly-callback.md) | None | `resolved` | Mạnh |
+| 2 | [email-signup-fix/02 — Gửi lại email xác nhận đăng ký và điều hướng sau xác nhận](email-signup-fix/issues/02-gui-lai-email-xac-nhan-dang-ky.md) | `email-signup-fix/01` | `resolved` | Vừa |
+| 3 | [email-signup-fix/03 — Thông báo trùng email đã dùng với Google và luồng Quên mật khẩu](email-signup-fix/issues/03-thong-bao-email-trung-google-va-quen-mat-khau.md) | `email-signup-fix/02` | `resolved` | Mạnh |
+| 4 | [email-signup-fix/04 — Đặt mật khẩu cho tài khoản Google và Đổi mật khẩu trong tab Tài khoản](email-signup-fix/issues/04-dat-va-doi-mat-khau-trong-tab-tai-khoan.md) | `email-signup-fix/03` | `resolved` | Vừa |
+
 ## Phase 5 (Đang thực hiện)
 
 Kho dùng chung **Món cộng đồng** và **Nguyên liệu cộng đồng** theo mô hình tham chiếu cố định phiên bản, kèm **Hồ sơ công khai**, đèn *"Có bản cập nhật"*, **Bản tách nhánh**, ảnh công khai và báo cáo tự ẩn.

@@ -18,6 +18,7 @@ import type { MealSlotType } from './types/domain';
 
 const LazyOnboardingFlow = lazy(() => import('./features/onboarding/OnboardingFlow'));
 const LazyAuthSheetModal = lazy(() => import('./features/auth/AuthSheetModal'));
+const LazyPasswordSheetModal = lazy(() => import('./features/auth/PasswordSheetModal'));
 
 export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
   const themeMode = useAppStore((s) => s.themeMode);
@@ -25,6 +26,9 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
   const initAuthAndHydrate = useAppStore((s) => s.initAuthAndHydrate);
   const showOnboarding = useAppStore((s) => shouldShowOnboarding(s));
   const authPromptRequestedAt = useAppStore((s) => s.authPromptRequestedAt);
+  const passwordRecoveryPending = useAppStore((s) => s.passwordRecoveryPending);
+  const passwordModalRequestedAt = useAppStore((s) => s.passwordModalRequestedAt);
+  const clearPasswordRecovery = useAppStore((s) => s.clearPasswordRecovery);
   const isDark = themeMode === 'dark';
 
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
@@ -32,11 +36,26 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
   const [authSheetMounted, setAuthSheetMounted] = useState(false);
   if (authSheetOpen && !authSheetMounted) setAuthSheetMounted(true);
 
+  const [passwordSheetOpen, setPasswordSheetOpen] = useState(false);
+  const [passwordSheetMounted, setPasswordSheetMounted] = useState(false);
+  if (passwordSheetOpen && !passwordSheetMounted) setPasswordSheetMounted(true);
+
   useEffect(() => {
     if (authPromptRequestedAt > 0) {
       setAuthSheetOpen(true);
     }
   }, [authPromptRequestedAt]);
+
+  useEffect(() => {
+    if (passwordRecoveryPending || passwordModalRequestedAt > 0) {
+      setPasswordSheetOpen(true);
+    }
+  }, [passwordRecoveryPending, passwordModalRequestedAt]);
+
+  const handleClosePasswordSheet = useCallback(() => {
+    setPasswordSheetOpen(false);
+    clearPasswordRecovery();
+  }, [clearPasswordRecovery]);
 
   const handleRequestAuth = useCallback(() => {
     if (onRequestAuth) {
@@ -216,6 +235,14 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
             <LazyAuthSheetModal
               opened={authSheetOpen}
               onClose={() => setAuthSheetOpen(false)}
+            />
+          </Suspense>
+        )}
+        {passwordSheetMounted && (
+          <Suspense fallback={null}>
+            <LazyPasswordSheetModal
+              opened={passwordSheetOpen}
+              onClose={handleClosePasswordSheet}
             />
           </Suspense>
         )}

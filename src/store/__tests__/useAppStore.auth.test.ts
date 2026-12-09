@@ -218,4 +218,84 @@ describe('useAppStore auth lifecycle & per-user IndexedDB isolation', () => {
     expect(res).toEqual({ ok: false, error: AUTH_CONSTANTS.UNCONFIGURED_MESSAGE });
     expect(useAppStore.getState().authScope).toBe('guest');
   });
+
+  it('initAuthAndHydrate hiển thị toast lỗi nếu consumeAuthCallbackError trả về thông báo lỗi liên kết', async () => {
+    const { adapter: asyncAdapter } = createMemoryAsyncAdapter();
+    const { adapter: authAdapter } = createMockAuthAdapter(null);
+    authAdapter.consumeAuthCallbackError = () => AUTH_CONSTANTS.CONFIRMATION_LINK_EXPIRED_MESSAGE;
+
+    useAppStore.getState().setStorageAdapter(asyncAdapter);
+    useAppStore.getState().setAuthAdapter(authAdapter);
+
+    const unsub = await useAppStore.getState().initAuthAndHydrate();
+    expect(useAppStore.getState().toast).toMatchObject({
+      text: AUTH_CONSTANTS.CONFIRMATION_LINK_EXPIRED_MESSAGE,
+      tone: 'error',
+    });
+    unsub();
+  });
+
+  it('resendSignupConfirmation cập nhật authBusy và hiển thị toast kết quả', async () => {
+    const { adapter: asyncAdapter } = createMemoryAsyncAdapter();
+    const { adapter: authAdapter } = createMockAuthAdapter(null);
+    authAdapter.resendSignupConfirmation = vi.fn(async (): Promise<AuthResult> => ({
+      ok: true,
+      user: null,
+      needsEmailConfirmation: true,
+      message: AUTH_CONSTANTS.EMAIL_CONFIRMATION_RESENT_MESSAGE,
+    }));
+
+    useAppStore.getState().setStorageAdapter(asyncAdapter);
+    useAppStore.getState().setAuthAdapter(authAdapter);
+
+    const res = await useAppStore
+      .getState()
+      .resendSignupConfirmation('user@example.com', 'http://localhost:5173/');
+    expect(res.ok).toBe(true);
+    expect(useAppStore.getState().authBusy).toBe(false);
+    expect(useAppStore.getState().toast).toMatchObject({
+      text: AUTH_CONSTANTS.EMAIL_CONFIRMATION_RESENT_MESSAGE,
+      tone: 'info',
+    });
+  });
+
+  it('kích hoạt passwordRecoveryPending khi nhận sự kiện onPasswordRecovery và cập nhật authUser khi updatePassword', async () => {
+    const { adapter: asyncAdapter } = createMemoryAsyncAdapter();
+    const { adapter: authAdapter } = createMockAuthAdapter({
+      id: 'u-google',
+      email: 'g@example.com',
+      provider: 'google',
+      providers: ['google'],
+    });
+    let recoveryCb: (() => void) | undefined;
+    authAdapter.onPasswordRecovery = (cb) => {
+      recoveryCb = cb;
+      return () => {
+        recoveryCb = undefined;
+      };
+    };
+    authAdapter.updatePassword = vi.fn(async (): Promise<AuthResult> => ({
+      ok: true,
+      user: {
+        id: 'u-google',
+        email: 'g@example.com',
+        provider: 'google',
+        providers: ['google', 'email'],
+      },
+      message: AUTH_CONSTANTS.PASSWORD_UPDATED_MESSAGE,
+    }));
+
+    useAppStore.getState().setStorageAdapter(asyncAdapter);
+    useAppStore.getState().setAuthAdapter(authAdapter);
+    const unsub = await useAppStore.getState().initAuthAndHydrate();
+
+    recoveryCb?.();
+    expect(useAppStore.getState().passwordRecoveryPending).toBe(true);
+
+    const res = await useAppStore.getState().updatePassword('secret123');
+    expect(res.ok).toBe(true);
+    expect(useAppStore.getState().passwordRecoveryPending).toBe(false);
+    expect(useAppStore.getState().authUser?.providers).toEqual(['google', 'email']);
+    unsub();
+  });
 });

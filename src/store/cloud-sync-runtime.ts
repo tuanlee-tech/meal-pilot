@@ -402,17 +402,102 @@ export async function runSignUpWithEmail(params: {
   showToast: (text: string, tone?: 'success' | 'info' | 'error') => void;
   email: string;
   password: string;
+  redirectTo?: string;
 }): Promise<AuthResult> {
   params.setBusy(true);
   try {
     const adapter = await params.resolveAuthAdapter();
-    const result = await adapter.signUpWithEmail(params.email, params.password);
+    const result = await adapter.signUpWithEmail(params.email, params.password, params.redirectTo);
     if (result.ok && result.user) {
       await params.switchAuthSession(result.user);
       params.showToast(`Đã tạo tài khoản ${result.user.email}`);
     } else if (result.ok && result.message) {
       params.showToast(result.message, 'info');
     } else if (!result.ok) {
+      params.showToast(result.error, 'error');
+    }
+    return result;
+  } finally {
+    params.setBusy(false);
+  }
+}
+
+export async function runResendSignupConfirmation(params: {
+  resolveAuthAdapter: () => Promise<AuthAdapter>;
+  setBusy: (busy: boolean) => void;
+  showToast: (text: string, tone?: 'success' | 'info' | 'error') => void;
+  email: string;
+  redirectTo?: string;
+}): Promise<AuthResult> {
+  params.setBusy(true);
+  try {
+    const adapter = await params.resolveAuthAdapter();
+    if (!adapter.resendSignupConfirmation) {
+      const error = AUTH_CONSTANTS.UNCONFIGURED_MESSAGE;
+      params.showToast(error, 'error');
+      return { ok: false, error };
+    }
+    const result = await adapter.resendSignupConfirmation(params.email, params.redirectTo);
+    if (result.ok && result.message) {
+      params.showToast(result.message, 'info');
+    } else if (!result.ok) {
+      params.showToast(result.error, 'error');
+    }
+    return result;
+  } finally {
+    params.setBusy(false);
+  }
+}
+
+export async function runSendPasswordResetEmail(params: {
+  resolveAuthAdapter: () => Promise<AuthAdapter>;
+  setBusy: (busy: boolean) => void;
+  showToast: (text: string, tone?: 'success' | 'info' | 'error') => void;
+  email: string;
+  redirectTo?: string;
+}): Promise<AuthResult> {
+  params.setBusy(true);
+  try {
+    const adapter = await params.resolveAuthAdapter();
+    if (!adapter.sendPasswordResetEmail) {
+      const error = AUTH_CONSTANTS.UNCONFIGURED_MESSAGE;
+      params.showToast(error, 'error');
+      return { ok: false, error };
+    }
+    const result = await adapter.sendPasswordResetEmail(params.email, params.redirectTo);
+    if (result.ok && result.message) {
+      params.showToast(result.message, 'info');
+    } else if (!result.ok) {
+      params.showToast(result.error, 'error');
+    }
+    return result;
+  } finally {
+    params.setBusy(false);
+  }
+}
+
+export async function runUpdatePassword(params: {
+  resolveAuthAdapter: () => Promise<AuthAdapter>;
+  setBusy: (busy: boolean) => void;
+  showToast: (text: string, tone?: 'success' | 'info' | 'error') => void;
+  onUserUpdated?: (user: AuthUser) => void;
+  newPassword: string;
+}): Promise<AuthResult> {
+  params.setBusy(true);
+  try {
+    const adapter = await params.resolveAuthAdapter();
+    if (!adapter.updatePassword) {
+      const error = AUTH_CONSTANTS.UNCONFIGURED_MESSAGE;
+      params.showToast(error, 'error');
+      return { ok: false, error };
+    }
+    const result = await adapter.updatePassword(params.newPassword);
+    if (result.ok) {
+      if (result.user) {
+        params.onUserUpdated?.(result.user);
+      }
+      params.showToast(result.message ?? AUTH_CONSTANTS.PASSWORD_UPDATED_MESSAGE, 'success');
+    } else {
       params.showToast(result.error, 'error');
     }
     return result;
@@ -521,10 +606,17 @@ export async function runInitAuthAndHydrate(params: {
   setAuthInitialized: (initialized: boolean) => void;
   hydrateScope: (scope: AuthScope) => Promise<void>;
   onAuthChange: (user: AuthUser | null) => void;
+  onPasswordRecovery?: () => void;
+  showToast?: (text: string, tone?: 'success' | 'info' | 'error') => void;
 }): Promise<() => void> {
   const adapter = await resolveAuthAdapter(params.customAuthAdapter);
   const configured = adapter.isConfigured();
   params.setAuthConfigured(configured);
+
+  const callbackError = adapter.consumeAuthCallbackError?.();
+  if (callbackError) {
+    params.showToast?.(callbackError, 'error');
+  }
 
   let sessionUser: AuthUser | null = null;
   if (configured) {
@@ -554,5 +646,12 @@ export async function runInitAuthAndHydrate(params: {
     );
   }
 
-  return adapter.onAuthStateChange(params.onAuthChange);
+  const unsubAuth = adapter.onAuthStateChange(params.onAuthChange);
+  const unsubRecovery = params.onPasswordRecovery
+    ? adapter.onPasswordRecovery?.(params.onPasswordRecovery)
+    : undefined;
+  return () => {
+    unsubAuth();
+    unsubRecovery?.();
+  };
 }

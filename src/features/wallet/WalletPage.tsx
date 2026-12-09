@@ -6,6 +6,7 @@ import {
   BackupArchiveIcon,
   ChevronRightIcon,
   GiftShareIcon,
+  LockGlyphIcon,
   MenuPlateIcon,
   MoonMinimalIcon,
   PassCardIcon,
@@ -16,6 +17,7 @@ import {
 } from '../../components/ui';
 import { checkForPwaUpdateNow } from '../../adapters/pwa-updater';
 import { QUOTA_CONSTANTS } from '../../config/constants';
+import { hasPasswordLogin } from '../../core/auth-scope';
 import { APP_VERSION, APP_VERSION_LABEL } from '../../config/version';
 import {
   WIDGET_TAP,
@@ -71,6 +73,8 @@ function WalletTabContent({
     authBusy,
     signOut,
   } = useWalletSync({ isActive });
+  const requestPasswordModal = useAppStore((s) => s.requestPasswordModal);
+  const hasPassword = hasPasswordLogin(authUser);
 
   const identityLabel = authUser
     ? authUser.email || authUser.displayName || 'Đã đăng nhập'
@@ -297,6 +301,22 @@ function WalletTabContent({
               <MenuPlateIcon size={16} />
             </div>
           </ListItem>
+
+          {authUser && (
+            <ListItem
+              link="#"
+              title={hasPassword ? 'Đổi mật khẩu' : 'Đặt mật khẩu đăng nhập'}
+              after={!hasPassword ? 'Thêm Email' : undefined}
+              onClick={(e: React.MouseEvent) => {
+                e.preventDefault();
+                requestPasswordModal();
+              }}
+            >
+              <div slot="media" className="fm-ios-icon-box" style={{ background: '#6366f1' }}>
+                <LockGlyphIcon size={16} />
+              </div>
+            </ListItem>
+          )}
 
           <ListItem
             link="/backup-restore/"

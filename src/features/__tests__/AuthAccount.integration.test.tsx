@@ -60,6 +60,17 @@ function createMockAuthAdapter(configured = true): AuthAdapter {
         message: `Đã gửi email xác nhận tới ${email}.`,
       };
     }),
+    resendSignupConfirmation: vi.fn(async (): Promise<AuthResult> => {
+      if (!configured) {
+        return { ok: false, error: AUTH_CONSTANTS.UNCONFIGURED_MESSAGE };
+      }
+      return {
+        ok: true,
+        user: null,
+        needsEmailConfirmation: true,
+        message: AUTH_CONSTANTS.EMAIL_CONFIRMATION_RESENT_MESSAGE,
+      };
+    }),
     signOut: vi.fn(async (): Promise<AuthResult> => {
       currentUser = null;
       return { ok: true, user: null };
@@ -187,6 +198,115 @@ describe('AuthSheetModal & Thẻ Tài khoản người dùng (Google & Email)', 
     expect(container.querySelector('.fm-auth-sheet [data-auth-submit="true"]')).toHaveTextContent(/Đăng ký/i);
   });
 
+  it('hỗ trợ gửi form Đăng ký bằng Email (kể cả autofill onChange), xóa mật khẩu khi chờ xác nhận và báo lỗi khi email trùng', async () => {
+    const mockAdapter = createMockAuthAdapter(true);
+    useAppStore.getState().setAuthAdapter(mockAdapter);
+
+    const { container } = render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /Đăng nhập với Google \/ Email/i }));
+    await screen.findByRole('button', { name: /Tiếp tục với Google/i });
+
+    fireEvent.click(screen.getByRole('tab', { name: /Đăng ký/i }));
+
+    const emailInput = container.querySelector('#auth-email-input') as HTMLInputElement;
+    const passwordInput = container.querySelector('#auth-password-input') as HTMLInputElement;
+
+    fireEvent.change(emailInput, { target: { value: 'newuser@example.com' } });
+    fireEvent.change(passwordInput, { target: { value: 'secret123' } });
+
+    const form = container.querySelector('.fm-auth-sheet form') as HTMLFormElement;
+    expect(form).not.toBeNull();
+    fireEvent.submit(form);
+
+    expect(await screen.findByText(/Đã gửi email xác nhận tới newuser@example.com/i)).toBeInTheDocument();
+    expect(passwordInput.value).toBe('');
+
+    // Trường hợp email trùng
+    mockAdapter.signUpWithEmail = vi.fn(async (): Promise<AuthResult> => ({
+      ok: false,
+      error: AUTH_CONSTANTS.EMAIL_ALREADY_REGISTERED_MESSAGE,
+      alreadyRegistered: true,
+    }));
+    mockAdapter.sendPasswordResetEmail = vi.fn(async (): Promise<AuthResult> => ({
+      ok: true,
+      user: null,
+      message: AUTH_CONSTANTS.PASSWORD_RESET_SENT_MESSAGE,
+    }));
+    fireEvent.change(passwordInput, { target: { value: 'secret123' } });
+    fireEvent.submit(form);
+
+    expect(await screen.findByText(AUTH_CONSTANTS.EMAIL_ALREADY_REGISTERED_MESSAGE)).toBeInTheDocument();
+    const dupResetBtn = await screen.findByRole('button', { name: /Đặt mật khẩu cho email này/i });
+    fireEvent.click(dupResetBtn);
+    expect(await screen.findByText(AUTH_CONSTANTS.PASSWORD_RESET_SENT_MESSAGE)).toBeInTheDocument();
+    expect(mockAdapter.sendPasswordResetEmail).toHaveBeenCalledWith('newuser@example.com', undefined);
+  });
+
+  it('hiển thị nút Gửi lại email xác nhận kèm bộ đếm chờ 60s sau đăng ký và cho phép gửi lại khi đăng nhập báo chưa xác nhận', async () => {
+    const mockAdapter = createMockAuthAdapter(true);
+    mockAdapter.signInWithEmail = vi.fn(async (): Promise<AuthResult> => ({
+      ok: false,
+      error: 'Vui lòng mở hộp thư để xác nhận email trước khi đăng nhập.',
+      needsEmailConfirmation: true,
+    }));
+    useAppStore.getState().setAuthAdapter(mockAdapter);
+
+    const { container } = render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /Đăng nhập với Google \/ Email/i }));
+    await screen.findByRole('button', { name: /Tiếp tục với Google/i });
+
+    // 1. Đăng ký -> hiện nút gửi lại đang đếm ngược 60s + nút chuyển sang Đăng nhập
+    fireEvent.click(screen.getByRole('tab', { name: /Đăng ký/i }));
+    const emailInput = container.querySelector('#auth-email-input') as HTMLInputElement;
+    const passwordInput = container.querySelector('#auth-password-input') as HTMLInputElement;
+    fireEvent.change(emailInput, { target: { value: 'pending@example.com' } });
+    fireEvent.change(passwordInput, { target: { value: 'secret123' } });
+    fireEvent.submit(container.querySelector('.fm-auth-sheet form') as HTMLFormElement);
+
+    const resendCooldownBtn = await screen.findByRole('button', {
+      name: /Gửi lại email xác nhận \(60s\)/i,
+    });
+    expect(resendCooldownBtn).toBeDisabled();
+
+    const switchBtn = screen.getByRole('button', {
+      name: /Đã xác nhận\? Chuyển sang Đăng nhập/i,
+    });
+    fireEvent.click(switchBtn);
+    expect(container.querySelector('.fm-auth-sheet [data-auth-submit="true"]')).toHaveTextContent(
+      /Đăng nhập bằng Email/i,
+    );
+
+    // 2. Đóng và mở lại ở chế độ Đăng nhập với email chưa xác nhận -> nút gửi lại khả dụng
+    fireEvent.click(screen.getByRole('button', { name: /Đóng đăng nhập/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Đăng nhập với Google \/ Email/i }));
+    await screen.findByRole('button', { name: /Tiếp tục với Google/i });
+
+    fireEvent.change(container.querySelector('#auth-email-input') as HTMLInputElement, {
+      target: { value: 'pending@example.com' },
+    });
+    fireEvent.change(container.querySelector('#auth-password-input') as HTMLInputElement, {
+      target: { value: 'secret123' },
+    });
+    fireEvent.submit(container.querySelector('.fm-auth-sheet form') as HTMLFormElement);
+
+    expect(
+      await screen.findByText(/Vui lòng mở hộp thư để xác nhận email trước khi đăng nhập/i),
+    ).toBeInTheDocument();
+
+    const resendBtn = await screen.findByRole('button', { name: /^Gửi lại email xác nhận$/i });
+    expect(resendBtn).not.toBeDisabled();
+    fireEvent.click(resendBtn);
+
+    expect(
+      await screen.findByText(AUTH_CONSTANTS.EMAIL_CONFIRMATION_RESENT_MESSAGE),
+    ).toBeInTheDocument();
+    expect(mockAdapter.resendSignupConfirmation).toHaveBeenCalledWith(
+      'pending@example.com',
+      undefined,
+    );
+    expect(container.textContent ?? '').not.toMatch(/[•·→↗✓]/);
+  });
+
   it('giữ nguyên subscription onAuthStateChange sau khi hydrated chuyển sang true', async () => {
     let authListener: ((user: AuthUser | null) => void) | undefined;
     const reactiveAdapter: AuthAdapter = {
@@ -213,5 +333,66 @@ describe('AuthSheetModal & Thẻ Tài khoản người dùng (Google & Email)', 
     await waitFor(() => {
       expect(useAppStore.getState().authScope).toBe('user:usr-oauth-callback');
     });
+  });
+
+  it('cho phép tài khoản Google đặt mật khẩu mới trong tab Tài khoản và cập nhật sang Đổi mật khẩu', async () => {
+    const mockAdapter = createMockAuthAdapter(true);
+    mockAdapter.updatePassword = vi.fn(async (): Promise<AuthResult> => ({
+      ok: true,
+      user: {
+        id: 'usr-google-88',
+        email: 'googleuser@example.com',
+        provider: 'google',
+        providers: ['google', 'email'],
+      },
+      message: AUTH_CONSTANTS.PASSWORD_UPDATED_MESSAGE,
+    }));
+    useAppStore.getState().setAuthAdapter(mockAdapter);
+
+    const state = createDefaultAppState(new Date('2026-12-07T00:00:00.000Z'));
+    state.onboardingCompleted = true;
+    useAppStore.setState({
+      ...state,
+      hydrated: true,
+      authScope: 'user:usr-google-88',
+      authUser: {
+        id: 'usr-google-88',
+        email: 'googleuser@example.com',
+        provider: 'google',
+        providers: ['google'],
+      },
+      authConfigured: true,
+      authInitialized: true,
+    });
+
+    const { container } = render(<App />);
+
+    const walletTab = container.querySelector('a[data-tab="#view-wallet"]');
+    expect(walletTab).not.toBeNull();
+    fireEvent.click(walletTab!);
+
+    const setPasswordItem = await screen.findByText('Đặt mật khẩu đăng nhập');
+    fireEvent.click(setPasswordItem);
+
+    await waitFor(() => {
+      expect(container.querySelector('#auth-new-password-input')).not.toBeNull();
+    });
+    const newPwInput = container.querySelector('#auth-new-password-input') as HTMLInputElement;
+    const confirmPwInput = container.querySelector('#auth-confirm-password-input') as HTMLInputElement;
+
+    fireEvent.change(newPwInput, { target: { value: 'secret123' } });
+    fireEvent.change(confirmPwInput, { target: { value: 'khacnhau' } });
+    fireEvent.submit(container.querySelector('.fm-password-sheet form') as HTMLFormElement);
+
+    expect(await screen.findByText(AUTH_CONSTANTS.PASSWORD_MISMATCH_MESSAGE)).toBeInTheDocument();
+
+    fireEvent.change(confirmPwInput, { target: { value: 'secret123' } });
+    fireEvent.submit(container.querySelector('.fm-password-sheet form') as HTMLFormElement);
+
+    await waitFor(() => {
+      expect(mockAdapter.updatePassword).toHaveBeenCalledWith('secret123');
+      expect(useAppStore.getState().authUser?.providers).toEqual(['google', 'email']);
+    });
+    expect(container.textContent ?? '').not.toMatch(/[•·→↗✓]/);
   });
 });

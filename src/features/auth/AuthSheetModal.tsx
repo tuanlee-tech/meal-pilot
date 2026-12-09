@@ -56,10 +56,18 @@ export function AuthSheetModal({ opened, onClose }: AuthSheetModalProps) {
     setPassword,
     errorMessage,
     infoMessage,
+    pendingConfirmationEmail,
+    duplicateEmailDetected,
+    resendCooldownSeconds,
+    resetCooldownSeconds,
     authConfigured,
     authBusy,
     submitGoogle,
     submitEmail,
+    resendConfirmation,
+    openResetMode,
+    triggerResetForDuplicateEmail,
+    switchToSignIn,
   } = useAuthSheet(opened, handleClose);
 
   return (
@@ -114,16 +122,24 @@ export function AuthSheetModal({ opened, onClose }: AuthSheetModalProps) {
             <span>hoặc dùng Email</span>
           </div>
 
-          <div style={{ padding: '4px 16px 6px' }}>
-            <SegmentedTabs
-              options={AUTH_MODE_OPTIONS}
-              value={mode}
-              onChange={setMode}
-              layoutGroupId="auth-mode-tabs"
-              compact
-              ariaLabel="Chế độ xác thực Email"
-            />
-          </div>
+          {mode !== 'reset' && (
+            <div style={{ padding: '4px 16px 6px' }}>
+              <SegmentedTabs
+                options={AUTH_MODE_OPTIONS}
+                value={mode}
+                onChange={setMode}
+                layoutGroupId="auth-mode-tabs"
+                compact
+                ariaLabel="Chế độ xác thực Email"
+              />
+            </div>
+          )}
+
+          {mode === 'reset' && (
+            <div className="fm-auth-reset-caption">
+              Nhập email để nhận liên kết đặt hoặc tạo mật khẩu mới. Nếu bạn từng đăng nhập bằng Google, thao tác này giúp bạn đăng nhập thêm bằng Email mà vẫn giữ nguyên dữ liệu.
+            </div>
+          )}
 
           {errorMessage && (
             <div className="fm-auth-feedback is-error" role="alert">
@@ -137,40 +153,145 @@ export function AuthSheetModal({ opened, onClose }: AuthSheetModalProps) {
             </div>
           )}
 
-          <List strongIos insetIos dividersIos style={{ margin: '8px 0 12px' }}>
-            <ListInput
-              inputId="auth-email-input"
-              label="Email"
-              type="email"
-              placeholder="ten@example.com"
-              value={email}
-              onInput={(e) => setEmail((e.target as HTMLInputElement).value)}
-            />
-            <ListInput
-              inputId="auth-password-input"
-              label="Mật khẩu"
-              type="password"
-              placeholder="Tối thiểu 6 ký tự"
-              value={password}
-              onInput={(e) => setPassword((e.target as HTMLInputElement).value)}
-            />
-          </List>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitEmail();
+            }}
+            noValidate
+          >
+            <List strongIos insetIos dividersIos style={{ margin: '8px 0 12px' }}>
+              <ListInput
+                inputId="auth-email-input"
+                label="Email"
+                type="email"
+                placeholder="ten@example.com"
+                autocomplete="email"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                value={email}
+                onInput={(e) => setEmail((e.target as HTMLInputElement).value)}
+                onChange={(e) => setEmail((e.target as HTMLInputElement).value)}
+              />
+              {mode !== 'reset' && (
+                <ListInput
+                  inputId="auth-password-input"
+                  label="Mật khẩu"
+                  type="password"
+                  placeholder="Tối thiểu 6 ký tự"
+                  autocomplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                  value={password}
+                  onInput={(e) => setPassword((e.target as HTMLInputElement).value)}
+                  onChange={(e) => setPassword((e.target as HTMLInputElement).value)}
+                />
+              )}
+            </List>
 
-          <Block style={{ marginTop: '8px' }}>
-            <button
-              type="button"
-              className="fm-btn-primary"
-              data-auth-submit="true"
-              disabled={authBusy}
-              onClick={() => void submitEmail()}
-            >
-              {authBusy
-                ? 'Đang xử lý...'
-                : mode === 'signin'
-                  ? 'Đăng nhập bằng Email'
-                  : 'Đăng ký tài khoản'}
-            </button>
-          </Block>
+            <Block style={{ marginTop: '8px' }}>
+              {mode === 'reset' ? (
+                <button
+                  type="submit"
+                  className="fm-btn-primary"
+                  data-auth-reset-submit="true"
+                  disabled={authBusy || resetCooldownSeconds > 0}
+                >
+                  {authBusy
+                    ? 'Đang xử lý...'
+                    : resetCooldownSeconds > 0
+                      ? `Gửi lại liên kết (${resetCooldownSeconds}s)`
+                      : 'Gửi liên kết đặt mật khẩu'}
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  className="fm-btn-primary"
+                  data-auth-submit="true"
+                  disabled={authBusy}
+                >
+                  {authBusy
+                    ? 'Đang xử lý...'
+                    : mode === 'signin'
+                      ? 'Đăng nhập bằng Email'
+                      : 'Đăng ký tài khoản'}
+                </button>
+              )}
+            </Block>
+          </form>
+
+          {mode === 'signin' && (
+            <div className="fm-auth-resend-box">
+              <button
+                type="button"
+                className="fm-auth-link-btn"
+                data-auth-forgot="true"
+                onClick={openResetMode}
+              >
+                Quên mật khẩu?
+              </button>
+            </div>
+          )}
+
+          {mode === 'reset' && (
+            <div className="fm-auth-resend-box">
+              <button
+                type="button"
+                className="fm-auth-link-btn"
+                onClick={switchToSignIn}
+              >
+                Quay lại Đăng nhập
+              </button>
+            </div>
+          )}
+
+          {mode === 'signup' && duplicateEmailDetected && (
+            <div className="fm-auth-helper-box">
+              <div className="fm-auth-helper-text">
+                Nếu bạn đã đăng nhập bằng Google với email này, hãy chọn Tiếp tục với Google ở trên hoặc đặt mật khẩu để đăng nhập thêm bằng Email.
+              </div>
+              <button
+                type="button"
+                className="fm-btn-soft"
+                data-auth-duplicate-reset="true"
+                disabled={authBusy}
+                onClick={() => void triggerResetForDuplicateEmail()}
+              >
+                Đặt mật khẩu cho email này
+              </button>
+              <button
+                type="button"
+                className="fm-auth-link-btn"
+                onClick={switchToSignIn}
+              >
+                Chuyển sang Đăng nhập
+              </button>
+            </div>
+          )}
+
+          {pendingConfirmationEmail && (
+            <div className="fm-auth-resend-box">
+              <button
+                type="button"
+                className="fm-btn-soft"
+                data-auth-resend="true"
+                disabled={authBusy || resendCooldownSeconds > 0}
+                onClick={() => void resendConfirmation()}
+              >
+                {resendCooldownSeconds > 0
+                  ? `Gửi lại email xác nhận (${resendCooldownSeconds}s)`
+                  : 'Gửi lại email xác nhận'}
+              </button>
+              {mode === 'signup' && (
+                <button
+                  type="button"
+                  className="fm-auth-link-btn"
+                  onClick={switchToSignIn}
+                >
+                  Đã xác nhận? Chuyển sang Đăng nhập
+                </button>
+              )}
+            </div>
+          )}
         </PageContent>
       </Sheet>
     </SheetPortal>

@@ -419,6 +419,50 @@ button.fm-auth-google-btn {
   color: #10b981;
 }
 
+.fm-auth-resend-box {
+  padding: 0 16px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+button.fm-auth-link-btn {
+  border: none;
+  background: transparent;
+  color: var(--f7-theme-color);
+  font-family: var(--f7-font-family);
+  font-size: var(--fm-text-caption);
+  font-weight: 600;
+  min-height: 36px;
+  padding: 4px 8px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.fm-auth-reset-caption {
+  margin: 4px 16px 8px;
+  font-size: var(--fm-text-caption);
+  color: var(--fm-text-muted);
+  line-height: 1.45;
+}
+
+.fm-auth-helper-box {
+  margin: 4px 16px 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--fm-surface-subtle);
+  border: 1px solid var(--fm-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fm-auth-helper-text {
+  font-size: var(--fm-text-caption);
+  color: var(--fm-text-primary);
+  line-height: 1.45;
+}
+
 .fm-wallet-version-footer {
   margin: 14px 16px 6px;
   text-align: center;

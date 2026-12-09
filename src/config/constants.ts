@@ -269,8 +269,23 @@ export const AUTH_CONSTANTS = {
   GUEST_SCOPE: 'guest',
   USER_SCOPE_PREFIX: 'user:',
   MIN_PASSWORD_LENGTH: 6,
+  RESEND_CONFIRMATION_COOLDOWN_SECONDS: 60,
+  PASSWORD_RESET_COOLDOWN_SECONDS: 60,
   UNCONFIGURED_MESSAGE:
     'Tính năng đăng nhập hiện chưa sẵn sàng. Bạn vẫn có thể tiếp tục dùng ngay.',
+  EMAIL_ALREADY_REGISTERED_MESSAGE:
+    'Email này đã có tài khoản (có thể bạn đã đăng nhập bằng Google trước đó). Hãy tiếp tục với Google, đăng nhập, hoặc đặt mật khẩu cho email này.',
+  EMAIL_CONFIRMATION_SENT_MESSAGE:
+    'Đã gửi email xác nhận. Vui lòng kiểm tra hộp thư (kể cả mục Thư rác) để hoàn tất đăng ký.',
+  EMAIL_CONFIRMATION_RESENT_MESSAGE:
+    'Đã gửi lại email xác nhận. Vui lòng kiểm tra hộp thư của bạn.',
+  CONFIRMATION_LINK_EXPIRED_MESSAGE:
+    'Liên kết xác nhận đã hết hạn hoặc không hợp lệ. Vui lòng yêu cầu gửi lại email xác nhận.',
+  PASSWORD_RESET_SENT_MESSAGE:
+    'Đã gửi liên kết đặt mật khẩu tới email của bạn. Vui lòng kiểm tra hộp thư (kể cả mục Thư rác).',
+  PASSWORD_UPDATED_MESSAGE:
+    'Đã lưu mật khẩu thành công. Bạn có thể đăng nhập bằng Email và mật khẩu từ bây giờ.',
+  PASSWORD_MISMATCH_MESSAGE: 'Mật khẩu xác nhận chưa khớp. Vui lòng nhập lại.',
 } as const;
 
 export const CLOUD_SYNC_CONSTANTS = {
