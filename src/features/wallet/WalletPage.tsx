@@ -6,6 +6,7 @@ import {
   BackupArchiveIcon,
   ChevronRightIcon,
   GiftShareIcon,
+  InfoCircleIcon,
   LockGlyphIcon,
   MenuPlateIcon,
   MoonMinimalIcon,
@@ -74,6 +75,7 @@ function WalletTabContent({
     signOut,
   } = useWalletSync({ isActive });
   const requestPasswordModal = useAppStore((s) => s.requestPasswordModal);
+  const openWelcomeTourReplay = useAppStore((s) => s.openWelcomeTourReplay);
   const hasPassword = hasPasswordLogin(authUser);
 
   const identityLabel = authUser
@@ -334,6 +336,19 @@ function WalletTabContent({
           >
             <div slot="media" className="fm-ios-icon-box" style={{ background: '#0a84ff' }}>
               <BackupArchiveIcon size={16} />
+            </div>
+          </ListItem>
+
+          <ListItem
+            link="#"
+            title="Xem lại hướng dẫn"
+            onClick={(e: React.MouseEvent) => {
+              e.preventDefault();
+              openWelcomeTourReplay();
+            }}
+          >
+            <div slot="media" className="fm-ios-icon-box" style={{ background: '#f59e0b' }}>
+              <InfoCircleIcon size={16} />
             </div>
           </ListItem>
 

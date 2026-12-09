@@ -12,6 +12,7 @@ import { shouldShowOnboarding } from './core/onboarding';
 import { DashboardPage } from './features/dashboard/DashboardPage';
 import { GroceryPage } from './features/grocery/GroceryPage';
 import { MealPlanPage } from './features/meal-plan/MealPlanPage';
+import { useWelcomeTour } from './features/onboarding/useWelcomeTour';
 import { WalletPage } from './features/wallet/WalletPage';
 import { appRoutes } from './routes';
 import { requestPersistentStorage } from './storage/app-storage';
@@ -19,6 +20,7 @@ import { useAppStore } from './store/useAppStore';
 import type { MealSlotType } from './types/domain';
 
 const LazyOnboardingFlow = lazy(() => import('./features/onboarding/OnboardingFlow'));
+const LazyWelcomeTourOverlay = lazy(() => import('./features/onboarding/WelcomeTourOverlay'));
 const LazyAuthSheetModal = lazy(() => import('./features/auth/AuthSheetModal'));
 const LazyPasswordSheetModal = lazy(() => import('./features/auth/PasswordSheetModal'));
 const LazyPasswordRecoveryPage = lazy(() => import('./features/auth/PasswordRecoveryPage'));
@@ -46,6 +48,15 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
   const [passwordSheetOpen, setPasswordSheetOpen] = useState(false);
   const [passwordSheetMounted, setPasswordSheetMounted] = useState(false);
   if (passwordSheetOpen && !passwordSheetMounted) setPasswordSheetMounted(true);
+
+  const welcomeTour = useWelcomeTour({
+    enabled:
+      hydrated &&
+      !showOnboarding &&
+      !passwordRecoveryPending &&
+      !authSheetOpen &&
+      !passwordSheetOpen,
+  });
 
   useEffect(() => {
     if (authPromptRequestedAt > 0) {
@@ -278,7 +289,23 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
                   </FeatureErrorBoundary>
                 </View>
               </Views>
-              <BottomDock activeTab={activeTab} onSelect={switchToTab} />
+              <BottomDock
+                activeTab={activeTab}
+                onSelect={switchToTab}
+                highlightedTab={welcomeTour.highlightedTabKey}
+              />
+              {welcomeTour.isOpen && (
+                <Suspense fallback={null}>
+                  <LazyWelcomeTourOverlay
+                    step={welcomeTour.currentStep}
+                    stepIndex={welcomeTour.stepIndex}
+                    totalSteps={welcomeTour.totalSteps}
+                    isLastStep={welcomeTour.isLastStep}
+                    onNext={welcomeTour.handleNext}
+                    onDismiss={welcomeTour.handleDismiss}
+                  />
+                </Suspense>
+              )}
             </>
           )}
 

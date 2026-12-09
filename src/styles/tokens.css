@@ -49,6 +49,8 @@
   --fm-dock-shadow: 0 14px 36px rgba(17, 19, 21, 0.12), 0 2px 8px rgba(17, 19, 21, 0.05);
   --fm-dock-active-bg: #111315;
   --fm-dock-active-ink: #ffffff;
+  --fm-tour-target-bg: #ffffff;
+  --fm-tour-target-ink: #111315;
 
   --fm-macro-protein: #0066dc;
   --fm-macro-carbs: #067647;
@@ -92,6 +94,8 @@ html.dark {
   --fm-dock-shadow: 0 20px 44px rgba(0, 0, 0, 0.62);
   --fm-dock-active-bg: #f8fafc;
   --fm-dock-active-ink: #0b0d10;
+  --fm-tour-target-bg: #1e242e;
+  --fm-tour-target-ink: #f8fafc;
 
   --fm-macro-protein: #3b9eff;
   --fm-macro-carbs: #34d399;

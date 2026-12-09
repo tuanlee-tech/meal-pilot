@@ -175,6 +175,9 @@ interface AppStore extends PersistedAppState {
   authPromptRequestedAt: number;
   passwordRecoveryPending: boolean;
   passwordModalRequestedAt: number;
+  welcomeTourReplayOpen: boolean;
+  dismissWelcomeTour: () => void;
+  openWelcomeTourReplay: () => void;
   requestAuthPrompt: () => void;
   requestPasswordModal: () => void;
   clearPasswordRecovery: () => void;
@@ -370,6 +373,7 @@ export function extractPersistedState(state: AppStore): PersistedAppState {
   return {
     schemaVersion: state.schemaVersion,
     onboardingCompleted: state.onboardingCompleted,
+    welcomeTourCompleted: state.welcomeTourCompleted,
     startWeightKg: state.startWeightKg,
     baselineCheckpoint: state.baselineCheckpoint,
     metabolicAdjustment: state.metabolicAdjustment,
@@ -815,6 +819,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   authPromptRequestedAt: 0,
   passwordRecoveryPending: false,
   passwordModalRequestedAt: 0,
+  welcomeTourReplayOpen: false,
 
   requestAuthPrompt: () => {
     set({ authPromptRequestedAt: Date.now() });
@@ -1537,11 +1542,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
         communityIngredientStatuses: {},
         reportedCommunityFoodIds: [],
         reportedCommunityIngredientIds: [],
+        welcomeTourReplayOpen: false,
       });
     } else {
       set({
         reportedCommunityFoodIds: [],
         reportedCommunityIngredientIds: [],
+        welcomeTourReplayOpen: false,
       });
       const runtime = await loadCommunitySyncRuntime();
       const [loadedCache, loadedIngCache] = await Promise.all([
@@ -1755,6 +1762,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
     persistAndSet(set, get, {
       onboardingCompleted: true,
+      welcomeTourCompleted: state.onboardingCompleted ? state.welcomeTourCompleted : true,
       profile: sanitizedProfile,
       startWeightKg: nextCheckpoint.weightKg,
       baselineCheckpoint: nextCheckpoint,
@@ -1798,6 +1806,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
 
     persistAndSet(set, get, {
       onboardingCompleted: true,
+      welcomeTourCompleted: false,
       profile: sanitizedProfile,
       startWeightKg: checkpoint.weightKg,
       baselineCheckpoint: checkpoint,
@@ -1812,6 +1821,22 @@ export const useAppStore = create<AppStore>((set, get) => ({
     get().showToast(
       `Đã tạo thực đơn ${mealStructure} bữa/ngày (${plan.targetCalories} kcal/ngày)!`,
     );
+  },
+
+  dismissWelcomeTour: () => {
+    const state = get();
+    if (!state.welcomeTourCompleted) {
+      persistAndSet(set, get, {
+        welcomeTourCompleted: true,
+        welcomeTourReplayOpen: false,
+      });
+    } else if (state.welcomeTourReplayOpen) {
+      set({ welcomeTourReplayOpen: false });
+    }
+  },
+
+  openWelcomeTourReplay: () => {
+    set({ welcomeTourReplayOpen: true });
   },
 
   runMetabolicRecalibration: (nowIso) => {
@@ -3472,6 +3497,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const targetScope = get().authScope;
     persistAndSet(set, get, {
       ...fresh,
+      welcomeTourReplayOpen: false,
       communityFoodCache: {},
       communityIngredientCache: {},
     } as Partial<AppStore>);

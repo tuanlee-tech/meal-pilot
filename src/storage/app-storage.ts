@@ -97,6 +97,7 @@ export interface ManualGroceryItem {
 export interface PersistedAppState {
   schemaVersion: number;
   onboardingCompleted: boolean;
+  welcomeTourCompleted: boolean;
   startWeightKg: number;
   baselineCheckpoint: BaselineCheckpoint | null;
   metabolicAdjustment: MetabolicAdjustment;
@@ -320,6 +321,7 @@ const CommunityIngredientReferenceSchema = z.object({
 export const AppStateSchema = z.object({
   schemaVersion: z.literal(STORAGE_KEYS.SCHEMA_VERSION),
   onboardingCompleted: z.boolean().optional().default(false),
+  welcomeTourCompleted: z.boolean().optional().default(false),
   startWeightKg: z.number().positive(),
   baselineCheckpoint: BaselineCheckpointSchema.nullable().optional().default(null),
   metabolicAdjustment: MetabolicAdjustmentSchema.optional().default(() =>
@@ -510,6 +512,7 @@ export function createDefaultAppState(now: Date = new Date()): PersistedAppState
   return {
     schemaVersion: STORAGE_KEYS.SCHEMA_VERSION,
     onboardingCompleted: false,
+    welcomeTourCompleted: false,
     startWeightKg: NUTRITION_CONSTANTS.DEFAULT_START_WEIGHT_KG,
     baselineCheckpoint: null,
     metabolicAdjustment: createDefaultMetabolicAdjustment(),
@@ -659,10 +662,18 @@ export function hydratePersistedAppState(rawInput: unknown): PersistedAppState |
       ? true
       : result.data.onboardingCompleted;
 
+  const omittedWelcomeTourCompleted =
+    rawObject !== null && rawObject.welcomeTourCompleted === undefined;
+  const welcomeTourCompleted =
+    omittedWelcomeTourCompleted && onboardingCompleted
+      ? true
+      : result.data.welcomeTourCompleted;
+
   return {
     ...result.data,
     cookingStyle: 'all',
     onboardingCompleted,
+    welcomeTourCompleted,
     baselineCheckpoint,
     profile,
     metabolicAdjustment,

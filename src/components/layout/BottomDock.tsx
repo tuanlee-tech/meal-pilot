@@ -12,6 +12,7 @@ export type TabKey = 'dashboard' | 'mealplan' | 'grocery' | 'wallet';
 interface BottomDockProps {
   activeTab: TabKey;
   onSelect: (key: TabKey, href: string) => void;
+  highlightedTab?: TabKey | null;
 }
 
 const DOCK_TABS: ReadonlyArray<{
@@ -27,17 +28,28 @@ const DOCK_TABS: ReadonlyArray<{
 ];
 
 /** Thanh điều hướng nổi 4 tab phía đáy ứng dụng với pill trượt Framer Motion. */
-export const BottomDock = React.memo(function BottomDock({ activeTab, onSelect }: BottomDockProps) {
+export const BottomDock = React.memo(function BottomDock({
+  activeTab,
+  onSelect,
+  highlightedTab = null,
+}: BottomDockProps) {
   return (
-    <nav className="fm-dock" aria-label="Điều hướng chính">
+    <nav
+      className={`fm-dock ${highlightedTab ? 'is-tour-active' : ''}`}
+      aria-label="Điều hướng chính"
+    >
       {DOCK_TABS.map((t) => {
         const isActive = activeTab === t.key;
+        const isTourTarget = highlightedTab === t.key;
         return (
           <a
             key={t.key}
             href="#"
             data-tab={t.href}
-            className={`tab-link fm-dock-btn ${isActive ? 'is-active' : ''}`}
+            data-tour-target={isTourTarget ? 'true' : undefined}
+            className={`tab-link fm-dock-btn ${isActive ? 'is-active' : ''} ${
+              isTourTarget ? 'is-tour-target' : ''
+            }`}
             onClick={(e) => {
               e.preventDefault();
               onSelect(t.key, t.href);

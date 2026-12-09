@@ -225,3 +225,145 @@ button.fm-onboarding-style-pill.is-active,
   gap: 10px;
   margin-top: 16px;
 }
+
+/* ==================== TOUR LÀM QUEN 4 BƯỚC (WELCOME TOUR) ==================== */
+.fm-tour-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 9500;
+  background: rgba(7, 10, 14, 0.62);
+}
+
+.fm-dock.is-tour-active {
+  z-index: 9600;
+  pointer-events: none;
+}
+
+.fm-dock.is-tour-active::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 32px;
+  background: rgba(7, 10, 14, 0.56);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.fm-dock-btn.is-tour-target {
+  z-index: 3;
+  box-shadow:
+    0 0 0 2px var(--f7-theme-color),
+    0 0 0 6px rgba(var(--f7-theme-color-rgb), 0.24);
+}
+
+.fm-dock-btn.is-tour-target:not(.is-active) {
+  background: var(--fm-tour-target-bg);
+  color: var(--fm-tour-target-ink);
+}
+
+.fm-tour-popover {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(92px + var(--f7-safe-area-bottom, 0px));
+  z-index: 9700;
+  box-sizing: border-box;
+  padding: 16px 18px;
+  border-radius: 22px;
+  background: var(--fm-surface);
+  border: 1px solid var(--fm-border);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.28),
+    0 2px 10px rgba(0, 0, 0, 0.08);
+  color: var(--fm-text-primary);
+}
+
+.fm-tour-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.fm-tour-title {
+  margin: 0;
+  font-size: var(--fm-text-title);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--fm-text-primary);
+}
+
+.fm-tour-counter {
+  font-size: var(--fm-text-caption);
+  font-weight: 600;
+  color: var(--fm-text-muted);
+}
+
+.fm-tour-desc {
+  margin: 8px 0 0;
+  font-size: var(--fm-text-body-sm);
+  line-height: 1.5;
+  color: var(--fm-text-muted);
+}
+
+.fm-tour-footer {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fm-tour-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fm-tour-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--fm-surface-subtle);
+  transition: width 0.18s ease, background-color 0.18s ease;
+}
+
+.fm-tour-dot.is-active {
+  width: 18px;
+  background: var(--f7-theme-color);
+}
+
+.fm-tour-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fm-tour-skip-btn {
+  width: auto !important;
+  flex: 0 0 auto;
+  height: 36px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--fm-text-muted);
+  font-size: var(--fm-text-body-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fm-tour-next-btn {
+  min-width: 72px;
+}
+
+.fm-tour-arrow {
+  position: absolute;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  transform: translateX(-50%) rotate(45deg);
+  background: var(--fm-surface);
+  border-right: 1px solid var(--fm-border);
+  border-bottom: 1px solid var(--fm-border);
+}

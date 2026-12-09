@@ -18,6 +18,20 @@ Khắc phục triệt để luồng đăng ký bằng Email (redirect URL, phát
 | 3 | [email-signup-fix/03 — Thông báo trùng email đã dùng với Google và luồng Quên mật khẩu](email-signup-fix/issues/03-thong-bao-email-trung-google-va-quen-mat-khau.md) | `email-signup-fix/02` | `resolved` | Mạnh |
 | 4 | [email-signup-fix/04 — Đặt mật khẩu cho tài khoản Google và Đổi mật khẩu trong tab Tài khoản](email-signup-fix/issues/04-dat-va-doi-mat-khau-trong-tab-tai-khoan.md) | `email-signup-fix/03` | `resolved` | Vừa |
 
+## Phase 7 (Đã hoàn thành)
+
+Thêm **Tour làm quen** 4 bước giới thiệu nhanh 4 tab chính sau khi hoàn tất **Luồng khởi tạo ban đầu**, kèm mục *"Xem lại hướng dẫn"* ở tab Tài khoản.
+
+### Đặc tả Phase 7 (Specs)
+
+- [Tour làm quen 4 bước (Welcome Tour)](welcome-tour/spec.md)
+
+### Thứ tự thực hiện đề xuất (Frontier) — Phase 7
+
+| Đợt | Ticket | Blocked by | Trạng thái | Model |
+| --- | --- | --- | --- | --- |
+| 1 | [welcome-tour/01 — Tour làm quen 4 bước (Welcome Tour)](welcome-tour/issues/01-tour-lam-quen-4-buoc.md) | None | `resolved` | Vừa |
+
 ## Phase 6 (Đang thực hiện)
 
 Bổ sung cử chỉ vuốt kiểu iOS: vuốt sang phải từ nửa trái màn hình để quay lại trang con và vuốt xuống để đóng mọi sheet (có thanh nắm và hỏi *"Bỏ thay đổi?"* với sheet form).
