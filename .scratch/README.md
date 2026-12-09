@@ -5,6 +5,23 @@ Các quyết định thiết kế đã chốt của các đợt lưu tại [phas
 
 > **Nguyên tắc thực thi**: Mỗi ticket triển khai trong **1 phiên chat mới sạch bối cảnh** bằng skill `/implement`, chọn model theo cột `Model` (tra tên model tại [docs/agents/model-routing.md](../docs/agents/model-routing.md)).
 
+## Phase 8 (Đang thực hiện)
+
+Đợt tối ưu hiệu năng di động thế hệ 2 theo chuẩn **Modern Web Guidance**: mở khóa Cold-Start tức thì từ dữ liệu cục bộ (fast-path cho **Chế độ Khách** và hydrate nền cho **Tài khoản người dùng**), tách tải lười 3 tab ẩn, tự phục vụ phông chữ `.woff2` subset kèm `font-size-adjust`, khôi phục `bfcache`, hạ gói Motion xuống `domAnimation`, bổ sung biến thể ảnh thu nhỏ cho **Kho nguyên liệu**, mở rộng `content-visibility: auto` + lọc `useDeferredValue` cho danh sách dài và gộp nhịp lưu trữ IndexedDB ở độ ưu tiên nền.
+
+### Đặc tả Phase 8 (Specs)
+
+- [Tối ưu hiệu năng di động đợt 2 (Cold-Start, INP, Danh sách lớn & bfcache)](mobile-performance-v2/spec.md)
+
+### Thứ tự thực hiện đề xuất (Frontier) — Phase 8
+
+| Đợt | Ticket | Blocked by | Trạng thái | Model |
+| --- | --- | --- | --- | --- |
+| 1a *(song song được với 1b, 1c)* | [mobile-performance-v2/01 — Khởi động nhanh từ dữ liệu cục bộ theo phân vùng phiên & gộp nhịp lưu trữ nền](mobile-performance-v2/issues/01-khoi-dong-nhanh-cuc-bo-va-gop-nhip-luu-tru-nen.md) | None | `ready-for-agent` | Mạnh |
+| 1b *(song song được với 1a, 1c)* | [mobile-performance-v2/02 — Tách tải lười 3 tab ẩn, chuyển viên thuốc trượt sang CSS compositor & hạ Motion xuống domAnimation](mobile-performance-v2/issues/02-tai-luoi-ba-tab-an-va-thu-gon-motion-dom-animation.md) | None | `ready-for-agent` | Mạnh |
+| 1c *(song song được với 1a, 1b)* | [mobile-performance-v2/04 — Cô lập hiển thị danh sách dài, lọc trễ nhịp bàn phím ảo & giảm tải GPU / độ trễ chạm di động](mobile-performance-v2/issues/04-co-lap-danh-sach-dai-loc-tre-nhip-va-giam-tai-gpu-di-dong.md) | None | `ready-for-agent` | Vừa |
+| 2 | [mobile-performance-v2/03 — Tự phục vụ phông .woff2 subset chống nhảy chữ, nhúng khung màn chờ, bảo toàn bfcache & tối ưu ảnh Kho nguyên liệu / precache PWA](mobile-performance-v2/issues/03-tu-host-font-woff2-bfcache-anh-nguyen-lieu-va-precache.md) | `mobile-performance-v2/02` | `ready-for-agent` | Mạnh |
+
 ## Sửa lỗi Đăng ký bằng Email (Hotfix)
 
 Khắc phục triệt để luồng đăng ký bằng Email (redirect URL, phát hiện email trùng, bắt lỗi mạng/callback URL hết hạn, biểu mẫu tự điền/Enter và gửi lại email xác nhận).
