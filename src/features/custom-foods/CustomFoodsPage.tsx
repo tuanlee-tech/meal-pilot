@@ -525,11 +525,14 @@ export function CustomFoodsPage({
     setShareToCommunity(true);
   };
 
-  const handleSelectCatalogSection = (nextSection: 'personal' | 'community') => {
-    setCatalogSection(nextSection);
-    if (nextSection === 'community') {
+  useEffect(() => {
+    if (catalogSection === 'community' && !isGuestMode) {
       void refreshCommunityFoods();
     }
+  }, [catalogSection, isGuestMode, authUser?.id, authScope, refreshCommunityFoods]);
+
+  const handleSelectCatalogSection = (nextSection: 'personal' | 'community') => {
+    setCatalogSection(nextSection);
   };
 
   const showEmptyCustomCallout =
@@ -592,6 +595,21 @@ export function CustomFoodsPage({
                 </div>
                 <p className="fm-community-empty-sub">
                   {COMMUNITY_CATALOG_CONSTANTS.OFFLINE_BROWSE_MESSAGE}
+                </p>
+                <button
+                  type="button"
+                  className="fm-btn-soft"
+                  onClick={() => void refreshCommunityFoods()}
+                >
+                  <RefreshIcon size={14} />
+                  <span>Thử tải lại</span>
+                </button>
+              </div>
+            ) : communityStatus === 'error' && filteredCommunityFoods.length === 0 ? (
+              <div className="fm-bento-card fm-community-empty-card">
+                <div className="fm-community-empty-title">Không thể tải danh sách Cộng đồng</div>
+                <p className="fm-community-empty-sub">
+                  Đã có sự cố khi kết nối. Vui lòng thử lại sau ít phút.
                 </p>
                 <button
                   type="button"

@@ -47,6 +47,7 @@ export interface CommunityRuntimeContext {
   resolveAdapter: () => Promise<CommunityCatalogAdapter>;
   isEnabled: () => boolean;
   isOnline: () => boolean;
+  onSyncError?: (message: string) => void;
 }
 
 const loadSupabaseCommunityCatalog = () => import('../adapters/supabase-community-catalog');
@@ -155,6 +156,10 @@ async function runDrainOnce(ctx: CommunityRuntimeContext): Promise<void> {
   if ((queue.profilePending || queue.foodOps.some((op) => op.kind === 'publish')) && effectiveProfile) {
     const profileRes = await adapter.upsertPublicProfile(userId, effectiveProfile);
     if (!profileRes.ok) {
+      if (profileRes.reason === 'error') {
+        console.warn('[MealPilot] Community profile sync failed:', profileRes.error);
+        ctx.onSyncError?.('Chưa thể đồng bộ món lên Cộng đồng lúc này. Hệ thống sẽ tự thử lại sau.');
+      }
       return;
     }
     if (queue.profilePending) {
@@ -176,6 +181,10 @@ async function runDrainOnce(ctx: CommunityRuntimeContext): Promise<void> {
         payload: op.payload,
       });
       if (!res.ok) {
+        if (res.reason === 'error') {
+          console.warn('[MealPilot] Community food publish failed:', res.error);
+          ctx.onSyncError?.('Chưa thể đồng bộ món lên Cộng đồng lúc này. Hệ thống sẽ tự thử lại sau.');
+        }
         return;
       }
       ctx.persistPublishedMeta(op.foodId, {
@@ -189,6 +198,10 @@ async function runDrainOnce(ctx: CommunityRuntimeContext): Promise<void> {
         ownerId: userId,
       });
       if (!res.ok) {
+        if (res.reason === 'error') {
+          console.warn('[MealPilot] Community food archive failed:', res.error);
+          ctx.onSyncError?.('Chưa thể đồng bộ món lên Cộng đồng lúc này. Hệ thống sẽ tự thử lại sau.');
+        }
         return;
       }
       queue = dequeueCommunityFoodOp(queue, op.communityId);

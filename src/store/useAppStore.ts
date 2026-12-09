@@ -472,6 +472,7 @@ function buildCommunityRuntimeContext(
     },
     isEnabled: isCommunityCatalogEnabled,
     isOnline: isNetworkOnline,
+    onSyncError: (message: string) => get().showToast(message, 'error'),
   };
 }
 
@@ -906,6 +907,15 @@ export const useAppStore = create<AppStore>((set, get) => ({
       syncBeforeSignOut: async () => {
         if (get().syncPending && isNetworkOnline()) {
           await get().syncNow({ silent: true });
+        }
+        if (
+          get().authUser &&
+          get().authScope !== AUTH_CONSTANTS.GUEST_SCOPE &&
+          isNetworkOnline() &&
+          isCommunityCatalogEnabled()
+        ) {
+          const commRuntime = await loadCommunitySyncRuntime();
+          await commRuntime.drainPendingCommunityQueue(buildCommunityRuntimeContext(set, get));
         }
       },
       resetScheduler: resetCloudSyncScheduler,

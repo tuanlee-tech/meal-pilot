@@ -150,6 +150,13 @@ describe('Community Sharing Ticket 01 (UI Integration)', () => {
     setActiveStorageScope(AUTH_CONSTANTS.GUEST_SCOPE);
     setActiveAsyncStorageAdapter(createMemoryAsyncAdapter());
     useAppStore.getState().setCloudSyncRuntimeOptions({ isOnline: () => true });
+    useAppStore.setState({
+      communityFoods: [],
+      communityStatus: 'idle',
+      communityLoading: false,
+      communityFoodCache: {},
+      communityFoodRefs: [],
+    });
   });
 
   afterEach(async () => {
@@ -463,6 +470,13 @@ describe('Community Sharing Ticket 02 (UI & Sync Integration)', () => {
     setActiveStorageScope(AUTH_CONSTANTS.GUEST_SCOPE);
     setActiveAsyncStorageAdapter(createMemoryAsyncAdapter());
     useAppStore.getState().setCloudSyncRuntimeOptions({ isOnline: () => true });
+    useAppStore.setState({
+      communityFoods: [],
+      communityStatus: 'idle',
+      communityLoading: false,
+      communityFoodCache: {},
+      communityFoodRefs: [],
+    });
   });
 
   afterEach(async () => {
@@ -904,5 +918,164 @@ describe('Community Sharing Ticket 02 (UI & Sync Integration)', () => {
     fireEvent.click(screen.getByRole('tab', { name: /^Kho cá nhân$/i }));
     expect(await screen.findByText('Phở cuốn ức gà')).toBeInTheDocument();
     expect(screen.getByText('bởi Bếp An')).toBeInTheDocument();
+  });
+
+  it('hiển thị trạng thái lỗi thân thiện kèm nút Thử tải lại khi listCommunityFoods trả về error', async () => {
+    const { adapter } = createInMemoryCommunityAdapter();
+    vi.spyOn(adapter, 'listCommunityFoods').mockResolvedValue({
+      ok: false,
+      reason: 'error',
+      error: 'PGRST205 relation public.community_foods does not exist',
+    });
+
+    useAppStore.getState().setCommunityCatalogAdapter(adapter);
+    const fresh = createDefaultAppState(new Date('2026-12-09T00:00:00.000Z'));
+    useAppStore.setState({
+      ...fresh,
+      hydrated: true,
+      onboardingCompleted: true,
+      authScope: 'user:usr-err',
+      authUser: { id: 'usr-err', email: 'err@example.com', provider: 'email' },
+      toast: null,
+    });
+
+    const { container } = render(<App />);
+    await openCustomFoodsSubpage(container);
+
+    fireEvent.click(screen.getByRole('tab', { name: /^Cộng đồng$/i }));
+    expect(await screen.findByText('Không thể tải danh sách Cộng đồng')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Chưa có món ăn nào được chia sẻ trong Cộng đồng.'),
+    ).not.toBeInTheDocument();
+
+    const pageText =
+      (container.querySelector('.page[data-name="custom-foods"]') as HTMLElement).textContent ?? '';
+    expect(pageText).not.toMatch(/Supabase|PGRST|JSON|phiên bản|IndexedDB/i);
+
+    const retryBtn = screen.getByRole('button', { name: /Thử tải lại/i });
+    fireEvent.click(retryBtn);
+    await waitFor(() => {
+      expect(adapter.listCommunityFoods).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('tự động tải lại mục Cộng đồng khi vừa đăng nhập từ Chế độ Khách đang mở sẵn tab Cộng đồng', async () => {
+    const { adapter, profiles, foods, versions } = createInMemoryCommunityAdapter();
+    profiles.set('acc-a', { displayName: 'Bếp Acc A' });
+    foods.set('c-from-a', {
+      communityId: 'c-from-a',
+      ownerId: 'acc-a',
+      status: 'active',
+      latestVersion: 1,
+      updatedAt: '2026-12-09T10:00:00.000Z',
+    });
+    versions.set('c-from-a::1', {
+      name: 'Món của Acc A',
+      baseCalories: 320,
+      baseProtein: 30,
+      baseCarbs: 20,
+      baseFat: 10,
+      prepNote: 'Nấu nhanh',
+      ingredients: [
+        {
+          ingredientId: 'ing_chicken_breast',
+          name: 'Ức gà phi lê',
+          baseAmount: 150,
+          unit: 'g',
+          unitCategory: 'protein_meat',
+          groceryCategory: 'meat_seafood',
+          pricePerUnitVnd: 120,
+          calories: 320,
+          proteinGrams: 30,
+          carbsGrams: 20,
+          fatGrams: 10,
+          scalable: true,
+        },
+      ],
+    });
+
+    useAppStore.getState().setCommunityCatalogAdapter(adapter);
+    const fresh = createDefaultAppState(new Date('2026-12-09T00:00:00.000Z'));
+    // Pre-seed acc-b with onboardingCompleted=true so switching to acc-b stays on main tabs
+    const { saveAppStateAsync } = await import('../../storage/app-storage');
+    await saveAppStateAsync({ ...fresh, onboardingCompleted: true }, undefined, 'user:acc-b');
+
+    useAppStore.setState({
+      ...fresh,
+      hydrated: true,
+      onboardingCompleted: true,
+      authScope: AUTH_CONSTANTS.GUEST_SCOPE,
+      authUser: null,
+      toast: null,
+    });
+
+    const { container } = render(<App />);
+    await openCustomFoodsSubpage(container);
+
+    fireEvent.click(screen.getByRole('tab', { name: /^Cộng đồng$/i }));
+    expect(await screen.findByText('Đăng nhập để duyệt Cộng đồng')).toBeInTheDocument();
+
+    // Đăng nhập sang Acc B trong khi đang ở sẵn tab Cộng đồng
+    await act(async () => {
+      await useAppStore.getState().switchAuthSession({
+        id: 'acc-b',
+        email: 'accb@example.com',
+        provider: 'email',
+      });
+    });
+
+    expect(await screen.findByText('Món của Acc A')).toBeInTheDocument();
+  });
+
+  it('hiển thị toast lỗi khi đồng bộ Cộng đồng thất bại và xả hàng đợi Cộng đồng trước khi signOut', async () => {
+    const { adapter } = createInMemoryCommunityAdapter();
+    vi.spyOn(adapter, 'publishCommunityFood').mockResolvedValue({
+      ok: false,
+      reason: 'error',
+      error: 'PGRST205 relation public.community_foods does not exist',
+    });
+
+    useAppStore.getState().setCommunityCatalogAdapter(adapter);
+    useAppStore.getState().setAuthAdapter({
+      isConfigured: () => true,
+      getSession: async () => null,
+      onAuthStateChange: () => () => {},
+      signInWithGoogle: async () => ({ ok: true, user: null }),
+      signInWithEmail: async () => ({ ok: true, user: null }),
+      signUpWithEmail: async () => ({ ok: true, user: null }),
+      signOut: vi.fn(async () => ({ ok: true as const, user: null })),
+    });
+
+    const fresh = createDefaultAppState(new Date('2026-12-09T00:00:00.000Z'));
+    useAppStore.setState({
+      ...fresh,
+      hydrated: true,
+      onboardingCompleted: true,
+      authScope: 'user:usr-a',
+      authUser: { id: 'usr-a', email: 'a@example.com', displayName: 'Acc A', provider: 'google' },
+      toast: null,
+    });
+
+    act(() => {
+      useAppStore.getState().addCustomFood({
+        name: 'Món test lỗi sync',
+        ingredients: [{ ingredientId: 'ing_chicken_breast', baseAmount: 150 }],
+        shareToCommunity: true,
+      });
+    });
+
+    await waitFor(() => {
+      expect(useAppStore.getState().toast?.tone).toBe('error');
+    });
+    expect(useAppStore.getState().toast?.text).toContain('Chưa thể đồng bộ món lên Cộng đồng');
+
+    // signOut cũng gọi lại drain trước khi đăng xuất
+    const callsBeforeSignOut = (adapter.publishCommunityFood as ReturnType<typeof vi.fn>).mock.calls.length;
+    await act(async () => {
+      await useAppStore.getState().signOut();
+    });
+    expect((adapter.publishCommunityFood as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(
+      callsBeforeSignOut,
+    );
   });
 });
