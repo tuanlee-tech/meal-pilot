@@ -39,7 +39,7 @@ export function FloatingToast({ toast }: FloatingToastProps) {
 }
 
 /** Vùng đăng ký toast độc lập để thay đổi toast không làm re-render toàn bộ App shell. */
-export function FloatingToastHost() {
+export function FloatingToastHost({ suppressed = false }: { suppressed?: boolean } = {}) {
   const toast = useAppStore((s) => s.toast);
   const clearToast = useAppStore((s) => s.clearToast);
 
@@ -49,5 +49,5 @@ export function FloatingToastHost() {
     return () => window.clearTimeout(timer);
   }, [toast, clearToast]);
 
-  return <FloatingToast toast={toast} />;
+  return <FloatingToast toast={suppressed ? null : toast} />;
 }

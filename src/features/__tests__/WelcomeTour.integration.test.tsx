@@ -72,6 +72,7 @@ describe('Tour làm quen 4 bước (Welcome Tour) Integration', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Hôm nay');
     expect(dialog).toHaveTextContent('1/4');
+    expect(container.querySelector('.fm-toast-pill')).toBeNull();
     expect(container.querySelector('a[data-tab="#view-dashboard"]')).toHaveAttribute(
       'data-tour-target',
       'true',

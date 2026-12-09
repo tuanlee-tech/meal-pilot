@@ -325,7 +325,7 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
               />
             </Suspense>
           )}
-          <FloatingToastHost />
+          <FloatingToastHost suppressed={welcomeTour.isOpen} />
         </F7App>
       </MotionConfig>
     </LazyMotion>
