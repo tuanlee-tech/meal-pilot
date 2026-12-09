@@ -1088,3 +1088,44 @@ export async function resolveSourceMealImageBlob(params: {
 
   return { status: 'missing' };
 }
+
+/**
+ * Lấy blob ảnh nguyên liệu từ kho cục bộ (hoặc tải từ bucket riêng tư nếu cần) để sao chép sang vùng công khai.
+ */
+export async function resolveSourceIngredientImageBlob(params: {
+  ingredientId: string;
+  sourceImageRef: string;
+  isOnline?: () => boolean;
+}): Promise<SourceMealImageBlobResult> {
+  const byRef = await activeLocalMealMediaStore.loadMealImageBlobByRef(params.sourceImageRef);
+  if (byRef) {
+    return { status: 'ok', blob: byRef };
+  }
+  const byIngId = await loadLocalIngredientImageBlob(params.ingredientId);
+  if (byIngId) {
+    return { status: 'ok', blob: byIngId };
+  }
+
+  const parsedRemote = parseCloudIngredientMediaRef(params.sourceImageRef);
+  if (parsedRemote && isCloudMealMediaSyncEnabled()) {
+    const online = params.isOnline ? params.isOnline() : defaultMediaIsOnline();
+    if (!online) {
+      return { status: 'retry' };
+    }
+    const adapter = await resolveCloudMealMediaAdapter();
+    if (!adapter.isConfigured()) {
+      return { status: 'retry' };
+    }
+    const downloaded = await adapter.downloadMealImage(parsedRemote.storagePath);
+    if (downloaded.ok) {
+      await activeLocalMealMediaStore.saveMealImageByRef(params.sourceImageRef, downloaded.blob);
+      return { status: 'ok', blob: downloaded.blob };
+    }
+    if (downloaded.reason === 'not_found') {
+      return { status: 'missing' };
+    }
+    return { status: 'retry' };
+  }
+
+  return { status: 'missing' };
+}

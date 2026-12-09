@@ -3,6 +3,13 @@ import { Block, BlockTitle, f7, List, ListInput, ListItem, PageContent, Sheet, T
 import { processMealImageFile } from '../../adapters/web-meal-image-processor';
 import { CameraImageIcon, CloseXIcon, SheetPortal, TrashIcon } from '../../components/ui';
 import { INGREDIENT_CATALOG_CONSTANTS, MEAL_IMAGE_CONSTANTS } from '../../config/constants';
+import type { AuthUser } from '../../core/auth-scope';
+import {
+  resolveEffectivePublicProfile,
+  type CommunityFoodLifecycleStatus,
+  type PublicProfile,
+  type PublishedCommunityIngredientMeta,
+} from '../../core/community-catalog';
 import {
   formatIngredientRefLabel,
   getIngredientMarketUnitLabel,
@@ -11,6 +18,7 @@ import {
 import { useResolvedMealImage } from '../meal-plan/useResolvedMealImage';
 import type {
   CatalogIngredient,
+  CommunityIngredientReference,
   GroceryCategory,
   IngredientUnit,
   IngredientUnitCategory,
@@ -21,17 +29,46 @@ interface IngredientFormSheetModalProps {
   editingIngredient: CatalogIngredient | null;
   defaultBuyThisWeek?: boolean;
   splitMode?: boolean;
+  isGuestMode?: boolean;
+  authUser?: AuthUser | null;
+  publicProfile?: PublicProfile | null;
+  publishedCommunityIngredients?: Record<string, PublishedCommunityIngredientMeta>;
+  editingCommunityRef?: CommunityIngredientReference | null;
+  editingCommunityLifecycle?: CommunityFoodLifecycleStatus | null;
+  onSavePublicProfile?: (
+    displayName: string,
+  ) => { ok: true; profile: PublicProfile } | { ok: false; error: string };
+  onRequestAuthPrompt?: () => void;
+  onForkCommunityIngredient?: (
+    communityId: string,
+    draft: CatalogIngredientDraft,
+  ) => { ok: true; item: CatalogIngredient } | { ok: false; error: string };
+  onRemoveCommunityIngredient?: (communityId: string) => void;
+  onOpenCommunityUpdate?: (ing: CatalogIngredient, ref: CommunityIngredientReference) => void;
   onClose: () => void;
   onCreate: (
     draft: CatalogIngredientDraft,
-    options?: { buyThisWeek?: boolean; buyAmount?: number; buyBatch?: 1 | 2 },
+    options?: {
+      buyThisWeek?: boolean;
+      buyAmount?: number;
+      buyBatch?: 1 | 2;
+      deferCommunitySync?: boolean;
+    },
   ) => { ok: true; item: CatalogIngredient } | { ok: false; error: string };
   onUpdate: (
     ingredientId: string,
     draft: CatalogIngredientDraft,
+    options?: { deferCommunitySync?: boolean },
   ) => { ok: true; item: CatalogIngredient } | { ok: false; error: string };
-  onSetImage: (ingredientId: string, blob: Blob, options?: { silent?: boolean }) => Promise<void>;
-  onResetImage: (ingredientId: string, options?: { silent?: boolean }) => Promise<void>;
+  onSetImage: (
+    ingredientId: string,
+    blob: Blob,
+    options?: { silent?: boolean; communitySync?: 'publish' | 'flush' | 'none' },
+  ) => Promise<void>;
+  onResetImage: (
+    ingredientId: string,
+    options?: { silent?: boolean; communitySync?: 'publish' | 'flush' | 'none' },
+  ) => Promise<void>;
   onDelete: (ingredientId: string) => void;
   onRestoreDefault: (ingredientId: string) => void;
   processImageOverride?: typeof processMealImageFile;
@@ -92,6 +129,17 @@ export function IngredientFormSheetModal({
   editingIngredient,
   defaultBuyThisWeek = true,
   splitMode = false,
+  isGuestMode = true,
+  authUser = null,
+  publicProfile = null,
+  publishedCommunityIngredients = {},
+  editingCommunityRef = null,
+  editingCommunityLifecycle = null,
+  onSavePublicProfile,
+  onRequestAuthPrompt,
+  onForkCommunityIngredient,
+  onRemoveCommunityIngredient,
+  onOpenCommunityUpdate,
   onClose,
   onCreate,
   onUpdate,
@@ -121,6 +169,10 @@ export function IngredientFormSheetModal({
   const [pendingImage, setPendingImage] = useState<PendingImageAction>({ kind: 'keep' });
   const [isProcessingImage, setIsProcessingImage] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [shareToCommunity, setShareToCommunity] = useState(false);
+  const [displayNameDialogOpen, setDisplayNameDialogOpen] = useState(false);
+  const [displayNameDraft, setDisplayNameDraft] = useState('');
+  const [displayNameError, setDisplayNameError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!opened) return;
@@ -143,6 +195,15 @@ export function IngredientFormSheetModal({
       setGroceryCategory(editingIngredient.groceryCategory);
       setUnitCategory(editingIngredient.unitCategory);
       setBuyThisWeek(false);
+      const meta = publishedCommunityIngredients[editingIngredient.id];
+      setShareToCommunity(
+        Boolean(
+          editingIngredient.origin === 'custom' &&
+            meta?.isShared &&
+            authUser &&
+            meta.ownerId === authUser.id,
+        ),
+      );
     } else {
       setName('');
       setUnit('g');
@@ -156,8 +217,12 @@ export function IngredientFormSheetModal({
       setBuyThisWeek(defaultBuyThisWeek);
       setBuyAmountInput(String(INGREDIENT_CATALOG_CONSTANTS.DEFAULT_BUY_AMOUNT_G));
       setBuyBatch(1);
+      setShareToCommunity(false);
     }
-  }, [opened, editingIngredient, defaultBuyThisWeek]);
+    setDisplayNameDialogOpen(false);
+    setDisplayNameDraft('');
+    setDisplayNameError(null);
+  }, [opened, editingIngredient, defaultBuyThisWeek, publishedCommunityIngredients, authUser]);
 
   useEffect(() => {
     return () => {
@@ -209,10 +274,43 @@ export function IngredientFormSheetModal({
     }
   };
 
+  const handleToggleShareToCommunity = (checked: boolean) => {
+    if (isGuestMode) return;
+    if (!checked) {
+      setShareToCommunity(false);
+      return;
+    }
+    const effectiveProfile = resolveEffectivePublicProfile(publicProfile, authUser);
+    if (!effectiveProfile) {
+      setDisplayNameDraft('');
+      setDisplayNameError(null);
+      setDisplayNameDialogOpen(true);
+      return;
+    }
+    setShareToCommunity(true);
+  };
+
+  const handleConfirmDisplayName = () => {
+    if (!onSavePublicProfile) return;
+    const res = onSavePublicProfile(displayNameDraft);
+    if (!res.ok) {
+      setDisplayNameError(res.error);
+      return;
+    }
+    setDisplayNameDialogOpen(false);
+    setDisplayNameError(null);
+    setShareToCommunity(true);
+  };
+
   const handleSave = async () => {
     setErrorMessage(null);
     const multiplier = unit === 'piece' ? 1 : 1000;
     const marketPrice = Number(marketPriceDigits || '0');
+    const isCommunityForkMode =
+      editingIngredient?.origin === 'community' &&
+      Boolean(editingCommunityRef) &&
+      Boolean(onForkCommunityIngredient);
+    const isCustomOrCreate = editingIngredient === null || editingIngredient.origin === 'custom';
     const draft: CatalogIngredientDraft = {
       name,
       unit,
@@ -224,10 +322,11 @@ export function IngredientFormSheetModal({
       groceryCategory,
       pricePerUnitVnd: marketPrice / multiplier,
       scalable: editingIngredient ? editingIngredient.scalable : undefined,
+      ...(isCustomOrCreate && !isCommunityForkMode ? { shareToCommunity } : {}),
     };
 
-    if (editingIngredient) {
-      const result = onUpdate(editingIngredient.id, {
+    if (isCommunityForkMode && editingCommunityRef && onForkCommunityIngredient) {
+      const result = onForkCommunityIngredient(editingCommunityRef.communityId, {
         ...draft,
         ...(pendingImage.kind === 'reset' ? { imageUrl: null } : {}),
       });
@@ -236,9 +335,41 @@ export function IngredientFormSheetModal({
         return;
       }
       if (pendingImage.kind === 'replace') {
-        await onSetImage(editingIngredient.id, pendingImage.blob, { silent: true });
+        await onSetImage(result.item.id, pendingImage.blob, {
+          silent: true,
+          communitySync: 'none',
+        });
+      }
+      handleClose();
+      return;
+    }
+
+    const hasDeferredImageAction = isCustomOrCreate && pendingImage.kind !== 'keep';
+    const communitySyncMode = hasDeferredImageAction ? 'flush' : 'publish';
+
+    if (editingIngredient) {
+      const result = onUpdate(
+        editingIngredient.id,
+        {
+          ...draft,
+          ...(pendingImage.kind === 'reset' ? { imageUrl: null } : {}),
+        },
+        { deferCommunitySync: hasDeferredImageAction },
+      );
+      if (!result.ok) {
+        setErrorMessage(result.error);
+        return;
+      }
+      if (pendingImage.kind === 'replace') {
+        await onSetImage(editingIngredient.id, pendingImage.blob, {
+          silent: true,
+          communitySync: communitySyncMode,
+        });
       } else if (pendingImage.kind === 'reset') {
-        await onResetImage(editingIngredient.id, { silent: true });
+        await onResetImage(editingIngredient.id, {
+          silent: true,
+          communitySync: communitySyncMode,
+        });
       }
       handleClose();
       return;
@@ -249,13 +380,17 @@ export function IngredientFormSheetModal({
       buyThisWeek,
       buyAmount: buyAmount > 0 ? buyAmount : undefined,
       buyBatch,
+      deferCommunitySync: hasDeferredImageAction,
     });
     if (!result.ok) {
       setErrorMessage(result.error);
       return;
     }
     if (pendingImage.kind === 'replace') {
-      await onSetImage(result.item.id, pendingImage.blob, { silent: true });
+      await onSetImage(result.item.id, pendingImage.blob, {
+        silent: true,
+        communitySync: communitySyncMode,
+      });
     }
     handleClose();
   };
@@ -283,7 +418,11 @@ export function IngredientFormSheetModal({
         <div className="fm-sheet-handle" />
         <div className="fm-sheet-head">
           <h2 className="fm-sheet-title">
-            {editingIngredient ? 'Sửa nguyên liệu' : 'Thêm nguyên liệu'}
+            {editingIngredient
+              ? editingIngredient.origin === 'community'
+                ? 'Chỉnh sửa thành bản riêng'
+                : 'Sửa nguyên liệu'
+              : 'Thêm nguyên liệu'}
           </h2>
           <button
             type="button"
@@ -296,6 +435,36 @@ export function IngredientFormSheetModal({
         </div>
 
         <PageContent style={{ paddingTop: 0, paddingBottom: '28px' }}>
+          {editingIngredient?.origin === 'community' && editingCommunityRef && (
+            <>
+              <div className="fm-community-fork-banner">
+                Lưu thay đổi sẽ tạo bản riêng trong Kho nguyên liệu của bạn, giữ ghi nguồn tác giả và ngừng nhận cập nhật.
+              </div>
+              {editingCommunityLifecycle === 'update-available' && onOpenCommunityUpdate && (
+                <div className="fm-community-detail-notice is-update">
+                  <span>Tác giả vừa cập nhật thông tin mới cho nguyên liệu này.</span>
+                  <button
+                    type="button"
+                    className="fm-community-update-pill"
+                    onClick={() => {
+                      const targetIng = editingIngredient;
+                      const targetRef = editingCommunityRef;
+                      handleClose();
+                      onOpenCommunityUpdate(targetIng, targetRef);
+                    }}
+                  >
+                    <span className="fm-community-update-dot" aria-hidden="true" />
+                    <span>Xem bản cập nhật mới</span>
+                  </button>
+                </div>
+              )}
+              {editingCommunityLifecycle === 'removed' && (
+                <div className="fm-community-detail-notice is-removed">
+                  Tác giả đã gỡ nguyên liệu này khỏi Cộng đồng. Bạn vẫn có thể tiếp tục dùng hoặc chỉnh sửa thành bản riêng.
+                </div>
+              )}
+            </>
+          )}
           <div className="fm-ing-photo-row">
             <div className="fm-ing-photo-preview">
               {previewUrl ? (
@@ -490,6 +659,46 @@ export function IngredientFormSheetModal({
             </div>
           )}
 
+          {(!editingIngredient || editingIngredient.origin === 'custom') && (
+            <div className="fm-community-share-card">
+              {isGuestMode ? (
+                <div className="fm-community-guest-row" style={{ borderTop: 'none', paddingTop: 0 }}>
+                  <span className="fm-community-guest-hint">
+                    Chế độ Khách chưa thể chia sẻ lên cộng đồng.
+                  </span>
+                  {onRequestAuthPrompt && (
+                    <button
+                      type="button"
+                      className="fm-swap-pill is-primary-soft"
+                      onClick={onRequestAuthPrompt}
+                    >
+                      Đăng nhập
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="fm-community-share-row">
+                  <div className="fm-community-share-text">
+                    <div className="fm-community-share-title">Chia sẻ cho cộng đồng</div>
+                    <div className="fm-community-share-sub">
+                      Công khai thông tin nguyên liệu kèm tên hiển thị của bạn
+                    </div>
+                  </div>
+                  <label className="toggle toggle-init">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      aria-label="Chia sẻ cho cộng đồng"
+                      checked={shareToCommunity}
+                      onChange={(e) => handleToggleShareToCommunity(e.target.checked)}
+                    />
+                    <span className="toggle-icon" />
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
+
           {errorMessage && (
             <div className="fm-ing-form-error" role="alert">
               {errorMessage}
@@ -499,11 +708,30 @@ export function IngredientFormSheetModal({
           <Block style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <button type="button" className="fm-btn-primary" onClick={() => void handleSave()}>
               {editingIngredient
-                ? 'Lưu nguyên liệu'
+                ? editingIngredient.origin === 'community'
+                  ? 'Lưu thành bản riêng'
+                  : 'Lưu nguyên liệu'
                 : buyThisWeek
                   ? 'Lưu & Thêm vào Cần mua'
                   : 'Lưu nguyên liệu'}
             </button>
+
+            {editingIngredient &&
+              editingIngredient.origin === 'community' &&
+              editingCommunityRef &&
+              onRemoveCommunityIngredient && (
+                <button
+                  type="button"
+                  className="fm-btn-danger-soft"
+                  onClick={() => {
+                    onRemoveCommunityIngredient(editingCommunityRef.communityId);
+                    handleClose();
+                  }}
+                >
+                  <TrashIcon size={15} />
+                  <span>Gỡ khỏi Kho nguyên liệu</span>
+                </button>
+              )}
 
             {editingIngredient && editingIngredient.origin === 'custom' && (
               <button
@@ -534,6 +762,76 @@ export function IngredientFormSheetModal({
           </Block>
         </PageContent>
       </Sheet>
+
+      {displayNameDialogOpen && (
+        <>
+          <div
+            className="dialog-backdrop backdrop-in"
+            onClick={() => setDisplayNameDialogOpen(false)}
+          />
+          <div
+            className="dialog dialog-buttons-2 modal-in"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ing-community-display-name-title"
+            style={{ display: 'block' }}
+          >
+            <div className="dialog-inner">
+              <div id="ing-community-display-name-title" className="dialog-title">
+                Tên hiển thị cộng đồng
+              </div>
+              <div className="dialog-text">
+                Tên này sẽ hiển thị cùng nguyên liệu bạn chia sẻ (không dùng email).
+              </div>
+              <div className="dialog-input-field">
+                <input
+                  type="text"
+                  className="dialog-input"
+                  aria-label="Tên hiển thị cộng đồng"
+                  placeholder="VD: Bếp Nhà Minh"
+                  maxLength={50}
+                  value={displayNameDraft}
+                  onChange={(e) => {
+                    setDisplayNameDraft(e.target.value);
+                    if (displayNameError) setDisplayNameError(null);
+                  }}
+                />
+              </div>
+              {displayNameError && (
+                <div
+                  role="alert"
+                  style={{
+                    marginTop: '8px',
+                    color: '#ef4444',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    textAlign: 'left',
+                  }}
+                >
+                  {displayNameError}
+                </div>
+              )}
+            </div>
+            <div className="dialog-buttons">
+              <button
+                type="button"
+                className="dialog-button"
+                onClick={() => setDisplayNameDialogOpen(false)}
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                className="dialog-button dialog-button-bold"
+                aria-label="Xác nhận tên hiển thị"
+                onClick={handleConfirmDisplayName}
+              >
+                Xác nhận
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </SheetPortal>
   );
 }

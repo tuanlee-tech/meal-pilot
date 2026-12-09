@@ -645,3 +645,14 @@
   font-size: var(--fm-text-caption);
   font-weight: 600;
 }
+
+.fm-catalog-byline-row {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.fm-community-ing-row {
+  align-items: flex-start;
+}

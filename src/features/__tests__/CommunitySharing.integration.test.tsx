@@ -10,6 +10,8 @@ import type {
   CommunityCatalogAdapter,
   CommunityFoodItem,
   CommunityFoodPayload,
+  CommunityIngredientItem,
+  CommunityIngredientPayload,
   PublicProfile,
 } from '../../core/community-catalog';
 import {
@@ -166,6 +168,40 @@ function createInMemoryCommunityAdapter(options?: { isOnline?: () => boolean }) 
         publicUrl: `https://cdn.example.test/storage/v1/object/public/community-images/${path}`,
       };
     }),
+    publishCommunityIngredient: vi.fn(async ({ communityId, ownerId, payload }) => ({
+      ok: true as const,
+      communityId,
+      ownerId,
+      version: 1,
+      updatedAt: '2026-12-09T12:00:00.000Z',
+      payload,
+    })),
+    archiveCommunityIngredient: vi.fn(async ({ communityId }) => ({
+      ok: true as const,
+      communityId,
+      updatedAt: '2026-12-09T12:05:00.000Z',
+    })),
+    listCommunityIngredients: vi.fn(async () => ({
+      ok: true as const,
+      items: [] as CommunityIngredientItem[],
+    })),
+    getCommunityIngredientVersion: vi.fn(async () => ({
+      ok: true as const,
+      item: null as {
+        communityId: string;
+        version: number;
+        payload: CommunityIngredientPayload;
+      } | null,
+    })),
+    getCommunityIngredientStatuses: vi.fn(async () => ({
+      ok: true as const,
+      statuses: {},
+    })),
+    uploadCommunityIngredientImage: vi.fn(async ({ ownerId, communityId, version }) => ({
+      ok: true as const,
+      path: `${ownerId}/ing-${communityId}-v${version ?? 1}.webp`,
+      publicUrl: `https://cdn.example.test/storage/v1/object/public/community-images/${ownerId}/ing-${communityId}-v${version ?? 1}.webp`,
+    })),
   };
 
   return { adapter, profiles, foods, versions, publicImages };
@@ -334,6 +370,10 @@ describe('Community Sharing Ticket 01 (UI Integration)', () => {
     expect(shareSwitch).toBeChecked();
 
     fireEvent.click(screen.getByRole('button', { name: /Lưu món ăn/i }));
+
+    await waitFor(() => {
+      expect(adapter.publishCommunityFood).toHaveBeenCalled();
+    });
 
     fireEvent.click(screen.getByRole('tab', { name: /^Cộng đồng$/i }));
     expect(await screen.findByText('Salad ức gà Google')).toBeInTheDocument();

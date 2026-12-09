@@ -1,28 +1,42 @@
 import { AUTH_CONSTANTS } from '../config/constants';
 import type { AuthScope, AuthUser } from '../core/auth-scope';
 import {
+  attachPublicImageToCommunityIngredientPayload,
   attachPublicImageToCommunityPayload,
   dequeueCommunityFoodOp,
+  dequeueCommunityIngredientOp,
   enqueueCommunityFoodArchive,
   enqueueCommunityFoodPublish,
+  enqueueCommunityIngredientArchive,
+  enqueueCommunityIngredientPublish,
   enqueueCommunityProfileSync,
   findMissingCommunityFoodRefs,
+  findMissingCommunityIngredientRefs,
   getCheckableCommunityFoodRefs,
+  getCheckableCommunityIngredientRefs,
   markCommunityFoodRefsRemoved,
+  markCommunityIngredientRefsRemoved,
   markCommunityProfileSynced,
   readCommunityFoodCache,
+  readCommunityIngredientCache,
   readPendingCommunityQueue,
   resolveEffectivePublicProfile,
   writeCommunityFoodCache,
+  writeCommunityIngredientCache,
   writePendingCommunityQueue,
   type CachedCommunityFood,
+  type CachedCommunityIngredient,
   type CommunityCatalogAdapter,
   type CommunityFoodItem,
   type CommunityFoodPayload,
   type CommunityFoodReference,
   type CommunityFoodStatusSummary,
+  type CommunityIngredientItem,
+  type CommunityIngredientPayload,
+  type CommunityIngredientReference,
   type PublicProfile,
   type PublishedCommunityFoodMeta,
+  type PublishedCommunityIngredientMeta,
 } from '../core/community-catalog';
 import { getActiveAsyncStorageAdapter } from '../storage/app-storage';
 import type { SourceMealImageBlobResult } from '../storage/meal-media-storage';
@@ -40,6 +54,13 @@ export interface CommunityStoreSlice {
   communityFoodRefs: CommunityFoodReference[];
   communityFoodCache: Record<string, CachedCommunityFood>;
   communityFoodStatuses: Record<string, CommunityFoodStatusSummary | null>;
+  publishedCommunityIngredients: Record<string, PublishedCommunityIngredientMeta>;
+  communityIngredients: CommunityIngredientItem[];
+  communityIngredientsLoading: boolean;
+  communityIngredientsStatus: CommunityBrowseStatus;
+  communityIngredientRefs: CommunityIngredientReference[];
+  communityIngredientCache: Record<string, CachedCommunityIngredient>;
+  communityIngredientStatuses: Record<string, CommunityFoodStatusSummary | null>;
 }
 
 export interface CommunityRuntimeContext {
@@ -49,10 +70,19 @@ export interface CommunityRuntimeContext {
     foodId: string,
     patch: Partial<PublishedCommunityFoodMeta>,
   ) => void;
+  persistPublishedIngredientMeta: (
+    ingredientId: string,
+    patch: Partial<PublishedCommunityIngredientMeta>,
+  ) => void;
   persistPublicProfile: (profile: PublicProfile) => void;
   persistCommunityFoodRefs: (refs: CommunityFoodReference[]) => void;
+  persistCommunityIngredientRefs: (refs: CommunityIngredientReference[]) => void;
   resolveAdapter: () => Promise<CommunityCatalogAdapter>;
   resolveSourceImageBlob: (foodId: string, sourceImageRef: string) => Promise<SourceMealImageBlobResult>;
+  resolveSourceIngredientImageBlob: (
+    ingredientId: string,
+    sourceImageRef: string,
+  ) => Promise<SourceMealImageBlobResult>;
   isEnabled: () => boolean;
   isOnline: () => boolean;
   onSyncError?: (message: string) => void;
@@ -133,6 +163,50 @@ export async function enqueueFoodArchiveRuntime(params: {
   });
 }
 
+export async function enqueueIngredientPublishRuntime(params: {
+  scope: AuthScope;
+  ingredientId: string;
+  communityId: string;
+  payload: CommunityIngredientPayload;
+  sourceImageRef?: string;
+}): Promise<void> {
+  if (params.scope === AUTH_CONSTANTS.GUEST_SCOPE) return;
+  return serializeQueueWrite(async () => {
+    const storage = getActiveAsyncStorageAdapter();
+    const current = await readPendingCommunityQueue(storage, params.scope);
+    await writePendingCommunityQueue(
+      storage,
+      params.scope,
+      enqueueCommunityIngredientPublish(current, {
+        ingredientId: params.ingredientId,
+        communityId: params.communityId,
+        payload: params.payload,
+        ...(params.sourceImageRef ? { sourceImageRef: params.sourceImageRef } : {}),
+      }),
+    );
+  });
+}
+
+export async function enqueueIngredientArchiveRuntime(params: {
+  scope: AuthScope;
+  ingredientId: string;
+  communityId: string;
+}): Promise<void> {
+  if (params.scope === AUTH_CONSTANTS.GUEST_SCOPE) return;
+  return serializeQueueWrite(async () => {
+    const storage = getActiveAsyncStorageAdapter();
+    const current = await readPendingCommunityQueue(storage, params.scope);
+    await writePendingCommunityQueue(
+      storage,
+      params.scope,
+      enqueueCommunityIngredientArchive(current, {
+        ingredientId: params.ingredientId,
+        communityId: params.communityId,
+      }),
+    );
+  });
+}
+
 async function runDrainOnce(ctx: CommunityRuntimeContext): Promise<void> {
   const initialState = ctx.getState();
   if (
@@ -154,7 +228,7 @@ async function runDrainOnce(ctx: CommunityRuntimeContext): Promise<void> {
   const storage = getActiveAsyncStorageAdapter();
   let queue = await readPendingCommunityQueue(storage, scope);
 
-  if (!queue.profilePending && queue.foodOps.length === 0) {
+  if (!queue.profilePending && queue.foodOps.length === 0 && queue.ingredientOps.length === 0) {
     return;
   }
 
@@ -163,7 +237,12 @@ async function runDrainOnce(ctx: CommunityRuntimeContext): Promise<void> {
     ctx.getState().authUser,
   );
 
-  if ((queue.profilePending || queue.foodOps.some((op) => op.kind === 'publish')) && effectiveProfile) {
+  if (
+    (queue.profilePending ||
+      queue.foodOps.some((op) => op.kind === 'publish') ||
+      queue.ingredientOps.some((op) => op.kind === 'publish')) &&
+    effectiveProfile
+  ) {
     const profileRes = await adapter.upsertPublicProfile(userId, effectiveProfile);
     if (!profileRes.ok) {
       if (profileRes.reason === 'error') {
@@ -252,7 +331,93 @@ async function runDrainOnce(ctx: CommunityRuntimeContext): Promise<void> {
     }
   }
 
-  await refreshCommunityFoodsRuntime(ctx);
+  const hadFoodOps = queue.foodOps.length > 0;
+  const hadIngredientOps = queue.ingredientOps.length > 0;
+
+  for (const op of [...queue.ingredientOps]) {
+    const latestState = ctx.getState();
+    if (latestState.authScope !== scope || latestState.authUser?.id !== userId || !ctx.isOnline()) {
+      return;
+    }
+
+    if (op.kind === 'publish') {
+      let resolvedPayload = op.payload;
+      if (op.sourceImageRef) {
+        const blobRes = await ctx.resolveSourceIngredientImageBlob(op.ingredientId, op.sourceImageRef);
+        if (blobRes.status === 'retry') {
+          return;
+        }
+        if (blobRes.status === 'ok') {
+          const targetVersion = Math.max(
+            1,
+            ctx.getState().publishedCommunityIngredients[op.ingredientId]?.latestVersion ?? 1,
+          );
+          const uploadRes = await adapter.uploadCommunityIngredientImage({
+            ownerId: userId,
+            communityId: op.communityId,
+            blob: blobRes.blob,
+            version: targetVersion,
+          });
+          if (!uploadRes.ok) {
+            if (uploadRes.reason === 'error') {
+              console.warn('[MealPilot] Community ingredient image upload failed:', uploadRes.error);
+              ctx.onSyncError?.(
+                'Chưa thể đồng bộ nguyên liệu lên Cộng đồng lúc này. Hệ thống sẽ tự thử lại sau.',
+              );
+            }
+            return;
+          }
+          resolvedPayload = attachPublicImageToCommunityIngredientPayload(
+            resolvedPayload,
+            uploadRes.publicUrl,
+          );
+        }
+      }
+
+      const res = await adapter.publishCommunityIngredient({
+        communityId: op.communityId,
+        ownerId: userId,
+        payload: resolvedPayload,
+      });
+      if (!res.ok) {
+        if (res.reason === 'error') {
+          console.warn('[MealPilot] Community ingredient publish failed:', res.error);
+          ctx.onSyncError?.(
+            'Chưa thể đồng bộ nguyên liệu lên Cộng đồng lúc này. Hệ thống sẽ tự thử lại sau.',
+          );
+        }
+        return;
+      }
+      ctx.persistPublishedIngredientMeta(op.ingredientId, {
+        latestVersion: res.version,
+      });
+      queue = dequeueCommunityIngredientOp(queue, op.communityId);
+      await writePendingCommunityQueue(storage, scope, queue);
+    } else {
+      const res = await adapter.archiveCommunityIngredient({
+        communityId: op.communityId,
+        ownerId: userId,
+      });
+      if (!res.ok) {
+        if (res.reason === 'error') {
+          console.warn('[MealPilot] Community ingredient archive failed:', res.error);
+          ctx.onSyncError?.(
+            'Chưa thể đồng bộ nguyên liệu lên Cộng đồng lúc này. Hệ thống sẽ tự thử lại sau.',
+          );
+        }
+        return;
+      }
+      queue = dequeueCommunityIngredientOp(queue, op.communityId);
+      await writePendingCommunityQueue(storage, scope, queue);
+    }
+  }
+
+  if (hadFoodOps) {
+    await refreshCommunityFoodsRuntime(ctx);
+  }
+  if (hadIngredientOps) {
+    await refreshCommunityIngredientsRuntime(ctx);
+  }
 }
 
 export async function drainPendingCommunityQueue(ctx: CommunityRuntimeContext): Promise<void> {
@@ -523,6 +688,284 @@ export async function fetchCommunityFoodVersionRuntime(
     return { ok: false, error: 'Tính năng cộng đồng hiện chưa sẵn sàng.' };
   }
   const res = await adapter.getCommunityFoodVersion({ communityId, version });
+  if (!res.ok) {
+    return {
+      ok: false,
+      error: res.reason === 'offline' ? res.error : 'Không thể tải thông tin bản cập nhật lúc này.',
+    };
+  }
+  if (!res.item) {
+    return { ok: false, error: 'Không tìm thấy nội dung bản cập nhật.' };
+  }
+  return {
+    ok: true,
+    payload: res.item.payload,
+    version: res.item.version,
+  };
+}
+
+// ============================================================================
+// Nguyên liệu cộng đồng runtime (Ticket 05)
+// ============================================================================
+
+export async function refreshCommunityIngredientsRuntime(
+  ctx: CommunityRuntimeContext,
+): Promise<void> {
+  const state = ctx.getState();
+  if (!state.authUser || state.authScope === AUTH_CONSTANTS.GUEST_SCOPE || !ctx.isEnabled()) {
+    ctx.setState({
+      communityIngredients: [],
+      communityIngredientsLoading: false,
+      communityIngredientsStatus: 'idle',
+    });
+    return;
+  }
+  if (!ctx.isOnline()) {
+    ctx.setState({
+      communityIngredients: [],
+      communityIngredientsLoading: false,
+      communityIngredientsStatus: 'offline',
+    });
+    return;
+  }
+
+  const adapter = await ctx.resolveAdapter();
+  if (!adapter.isConfigured()) {
+    ctx.setState({ communityIngredientsLoading: false, communityIngredientsStatus: 'idle' });
+    return;
+  }
+
+  const targetUserId = state.authUser.id;
+  const targetScope = state.authScope;
+  ctx.setState({ communityIngredientsLoading: true, communityIngredientsStatus: 'loading' });
+
+  try {
+    if (!state.publicProfile) {
+      const profileRes = await adapter.getPublicProfile(targetUserId);
+      if (
+        profileRes.ok &&
+        profileRes.profile &&
+        ctx.getState().authScope === targetScope &&
+        ctx.getState().authUser?.id === targetUserId
+      ) {
+        ctx.persistPublicProfile(profileRes.profile);
+      }
+    }
+
+    const listRes = await adapter.listCommunityIngredients();
+    if (ctx.getState().authScope !== targetScope || ctx.getState().authUser?.id !== targetUserId) {
+      return;
+    }
+    if (listRes.ok) {
+      ctx.setState({
+        communityIngredients: listRes.items,
+        communityIngredientsLoading: false,
+        communityIngredientsStatus: 'ready',
+      });
+    } else if (listRes.reason === 'offline') {
+      ctx.setState({
+        communityIngredients: [],
+        communityIngredientsLoading: false,
+        communityIngredientsStatus: 'offline',
+      });
+    } else {
+      ctx.setState({ communityIngredientsLoading: false, communityIngredientsStatus: 'error' });
+    }
+  } catch {
+    if (ctx.getState().authScope === targetScope && ctx.getState().authUser?.id === targetUserId) {
+      ctx.setState({ communityIngredientsLoading: false, communityIngredientsStatus: 'error' });
+    }
+  }
+}
+
+export async function loadCommunityIngredientCacheRuntime(
+  scope: AuthScope,
+): Promise<Record<string, CachedCommunityIngredient>> {
+  const storage = getActiveAsyncStorageAdapter();
+  return readCommunityIngredientCache(storage, scope);
+}
+
+export async function saveCommunityIngredientCacheEntryRuntime(
+  scope: AuthScope,
+  entry: CachedCommunityIngredient,
+): Promise<void> {
+  return serializeCacheWrite(async () => {
+    const storage = getActiveAsyncStorageAdapter();
+    const current = await readCommunityIngredientCache(storage, scope);
+    await writeCommunityIngredientCache(storage, scope, {
+      ...current,
+      [entry.communityId]: entry,
+    });
+  });
+}
+
+export async function removeCommunityIngredientCacheEntryRuntime(
+  scope: AuthScope,
+  communityId: string,
+): Promise<void> {
+  return serializeCacheWrite(async () => {
+    const storage = getActiveAsyncStorageAdapter();
+    const current = await readCommunityIngredientCache(storage, scope);
+    if (!(communityId in current)) return;
+    const next = { ...current };
+    delete next[communityId];
+    await writeCommunityIngredientCache(storage, scope, next);
+  });
+}
+
+export async function clearCommunityIngredientCacheRuntime(scope: AuthScope): Promise<void> {
+  return serializeCacheWrite(async () => {
+    const storage = getActiveAsyncStorageAdapter();
+    await writeCommunityIngredientCache(storage, scope, {});
+  });
+}
+
+export async function hydratePinnedCommunityIngredientsRuntime(
+  ctx: CommunityRuntimeContext,
+): Promise<void> {
+  const state = ctx.getState();
+  if (
+    !state.authUser ||
+    state.authScope === AUTH_CONSTANTS.GUEST_SCOPE ||
+    !ctx.isEnabled() ||
+    !ctx.isOnline()
+  ) {
+    return;
+  }
+
+  const missing = findMissingCommunityIngredientRefs(
+    state.communityIngredientRefs,
+    state.communityIngredientCache,
+  );
+  if (missing.length === 0) {
+    return;
+  }
+
+  const adapter = await ctx.resolveAdapter();
+  if (!adapter.isConfigured()) {
+    return;
+  }
+
+  const targetUserId = state.authUser.id;
+  const targetScope = state.authScope;
+
+  const fetched = await Promise.all(
+    missing.map(async (ref) => {
+      const res = await adapter.getCommunityIngredientVersion({
+        communityId: ref.communityId,
+        version: ref.pinnedVersion,
+      });
+      if (!res.ok || !res.item) return null;
+      return {
+        communityId: res.item.communityId,
+        pinnedVersion: res.item.version,
+        payload: res.item.payload,
+        cachedAt: new Date().toISOString(),
+      } satisfies CachedCommunityIngredient;
+    }),
+  );
+
+  if (ctx.getState().authScope !== targetScope || ctx.getState().authUser?.id !== targetUserId) {
+    return;
+  }
+
+  const validEntries = fetched.filter((e): e is CachedCommunityIngredient => e !== null);
+  if (validEntries.length === 0) {
+    return;
+  }
+
+  const nextCache: Record<string, CachedCommunityIngredient> = {
+    ...ctx.getState().communityIngredientCache,
+  };
+  for (const entry of validEntries) {
+    nextCache[entry.communityId] = entry;
+  }
+  ctx.setState({ communityIngredientCache: nextCache });
+
+  await serializeCacheWrite(async () => {
+    const storage = getActiveAsyncStorageAdapter();
+    const persisted = await readCommunityIngredientCache(storage, targetScope);
+    const merged = { ...persisted };
+    for (const entry of validEntries) {
+      merged[entry.communityId] = entry;
+    }
+    await writeCommunityIngredientCache(storage, targetScope, merged);
+  });
+}
+
+export async function checkCommunityIngredientUpdatesRuntime(
+  ctx: CommunityRuntimeContext,
+): Promise<void> {
+  const state = ctx.getState();
+  if (
+    !state.authUser ||
+    state.authScope === AUTH_CONSTANTS.GUEST_SCOPE ||
+    !ctx.isEnabled() ||
+    !ctx.isOnline()
+  ) {
+    return;
+  }
+
+  const checkable = getCheckableCommunityIngredientRefs(state.communityIngredientRefs);
+  if (checkable.length === 0) {
+    return;
+  }
+
+  const adapter = await ctx.resolveAdapter();
+  if (!adapter.isConfigured()) {
+    return;
+  }
+
+  const targetUserId = state.authUser.id;
+  const targetScope = state.authScope;
+  const ids = checkable.map((r) => r.communityId);
+
+  const res = await adapter.getCommunityIngredientStatuses(ids);
+  if (ctx.getState().authScope !== targetScope || ctx.getState().authUser?.id !== targetUserId) {
+    return;
+  }
+  if (!res.ok) {
+    return;
+  }
+
+  const nextStatuses: Record<string, CommunityFoodStatusSummary | null> = {
+    ...ctx.getState().communityIngredientStatuses,
+  };
+  for (const id of ids) {
+    nextStatuses[id] = res.statuses[id] ?? null;
+  }
+
+  const marked = markCommunityIngredientRefsRemoved(
+    ctx.getState().communityIngredientRefs,
+    ids,
+    nextStatuses,
+  );
+  if (marked.changed) {
+    ctx.persistCommunityIngredientRefs(marked.refs);
+  }
+  ctx.setState({ communityIngredientStatuses: nextStatuses });
+}
+
+export async function fetchCommunityIngredientVersionRuntime(
+  ctx: CommunityRuntimeContext,
+  communityId: string,
+  version: number,
+): Promise<
+  | { ok: true; payload: CommunityIngredientPayload; version: number }
+  | { ok: false; error: string }
+> {
+  const state = ctx.getState();
+  if (!state.authUser || state.authScope === AUTH_CONSTANTS.GUEST_SCOPE) {
+    return { ok: false, error: 'Vui lòng đăng nhập để tải bản cập nhật.' };
+  }
+  if (!ctx.isOnline()) {
+    return { ok: false, error: 'Không có kết nối mạng. Vui lòng thử lại khi có mạng.' };
+  }
+  const adapter = await ctx.resolveAdapter();
+  if (!adapter.isConfigured()) {
+    return { ok: false, error: 'Tính năng cộng đồng hiện chưa sẵn sàng.' };
+  }
+  const res = await adapter.getCommunityIngredientVersion({ communityId, version });
   if (!res.ok) {
     return {
       ok: false,

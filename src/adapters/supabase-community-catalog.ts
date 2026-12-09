@@ -3,6 +3,7 @@ import { ENV, isSupabaseConfigured } from '../config/env';
 import { isLikelyNetworkOfflineError } from '../core/cloud-sync';
 import {
   buildCommunityFoodImageStoragePath,
+  buildCommunityIngredientImageStoragePath,
   validateCommunityDisplayName,
   type CommunityAdapterFailure,
   type CommunityCatalogAdapter,
@@ -15,6 +16,10 @@ import {
   type CommunityFoodStatusSummary,
   type CommunityFoodVersionFetchResult,
   type CommunityImageUploadResult,
+  type CommunityIngredientItem,
+  type CommunityIngredientListResult,
+  type CommunityIngredientPayload,
+  type CommunityIngredientVersionFetchResult,
   type CommunityProfileFetchResult,
   type CommunityProfileUpsertResult,
   type PublicProfile,
@@ -684,6 +689,443 @@ export function createSupabaseCommunityCatalogAdapter(
         };
       } catch (err) {
         return mapFailure(err, isOnline, 'Không thể tải ảnh món cộng đồng lên đám mây.');
+      }
+    },
+
+    async publishCommunityIngredient(params): Promise<CommunityFoodPublishResult> {
+      if (!isConfigured()) {
+        return {
+          ok: false,
+          reason: 'unconfigured',
+          error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+        };
+      }
+      if (!isOnline()) {
+        return { ok: false, reason: 'offline', error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE };
+      }
+
+      const nowIso = new Date().toISOString();
+      try {
+        const client = await getClient();
+        if (!client) {
+          return {
+            ok: false,
+            reason: 'unconfigured',
+            error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+          };
+        }
+
+        const existingRes = await client
+          .from(COMMUNITY_CATALOG_CONSTANTS.INGREDIENTS_TABLE)
+          .select('id, owner_id, status, latest_version, updated_at')
+          .eq('id', params.communityId)
+          .maybeSingle();
+
+        if (existingRes.error) {
+          return mapFailure(existingRes.error, isOnline, 'Không thể kiểm tra nguyên liệu cộng đồng.');
+        }
+
+        const existing = existingRes.data as SupabaseCommunityFoodRow | null;
+        if (!existing) {
+          const insertQuery = client
+            .from(COMMUNITY_CATALOG_CONSTANTS.INGREDIENTS_TABLE)
+            .insert({
+              id: params.communityId,
+              owner_id: params.ownerId,
+              status: 'active',
+              latest_version: 1,
+              updated_at: nowIso,
+            });
+          const inserted =
+            'select' in insertQuery
+              ? await insertQuery.select('id, latest_version, updated_at').single()
+              : await insertQuery;
+          if (inserted.error) {
+            return mapFailure(inserted.error, isOnline, 'Không thể đăng nguyên liệu lên cộng đồng.');
+          }
+
+          const insertedVer = await (client
+            .from(COMMUNITY_CATALOG_CONSTANTS.INGREDIENT_VERSIONS_TABLE)
+            .insert({
+              community_id: params.communityId,
+              version: 1,
+              payload: params.payload,
+            }) as Promise<{ error: { message: string } | null }>);
+          if (insertedVer.error) {
+            return mapFailure(
+              insertedVer.error,
+              isOnline,
+              'Không thể lưu chi tiết nguyên liệu cộng đồng.',
+            );
+          }
+
+          return {
+            ok: true,
+            communityId: params.communityId,
+            version: 1,
+            updatedAt: nowIso,
+          };
+        }
+
+        const nextVersion = existing.latest_version + 1;
+        const insertedVer = await (client
+          .from(COMMUNITY_CATALOG_CONSTANTS.INGREDIENT_VERSIONS_TABLE)
+          .insert({
+            community_id: params.communityId,
+            version: nextVersion,
+            payload: params.payload,
+          }) as Promise<{ error: { message: string } | null }>);
+        if (insertedVer.error) {
+          return mapFailure(
+            insertedVer.error,
+            isOnline,
+            'Không thể cập nhật chi tiết nguyên liệu cộng đồng.',
+          );
+        }
+
+        const updated = await client
+          .from(COMMUNITY_CATALOG_CONSTANTS.INGREDIENTS_TABLE)
+          .update({
+            status: 'active',
+            latest_version: nextVersion,
+            updated_at: nowIso,
+          })
+          .eq('id', params.communityId)
+          .eq('owner_id', params.ownerId)
+          .select('id, latest_version, updated_at')
+          .single();
+
+        if (updated.error) {
+          return mapFailure(updated.error, isOnline, 'Không thể cập nhật nguyên liệu cộng đồng.');
+        }
+
+        return {
+          ok: true,
+          communityId: params.communityId,
+          version: nextVersion,
+          updatedAt: nowIso,
+        };
+      } catch (err) {
+        return mapFailure(err, isOnline, 'Không thể chia sẻ nguyên liệu lên cộng đồng.');
+      }
+    },
+
+    async archiveCommunityIngredient(params): Promise<CommunityFoodArchiveResult> {
+      if (!isConfigured()) {
+        return {
+          ok: false,
+          reason: 'unconfigured',
+          error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+        };
+      }
+      if (!isOnline()) {
+        return { ok: false, reason: 'offline', error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE };
+      }
+
+      const nowIso = new Date().toISOString();
+      try {
+        const client = await getClient();
+        if (!client) {
+          return {
+            ok: false,
+            reason: 'unconfigured',
+            error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+          };
+        }
+
+        const { error } = await client
+          .from(COMMUNITY_CATALOG_CONSTANTS.INGREDIENTS_TABLE)
+          .update({
+            status: 'archived',
+            updated_at: nowIso,
+          })
+          .eq('id', params.communityId)
+          .eq('owner_id', params.ownerId)
+          .select('id, updated_at')
+          .single();
+
+        if (error) {
+          return mapFailure(error, isOnline, 'Không thể gỡ nguyên liệu khỏi cộng đồng.');
+        }
+
+        return { ok: true, communityId: params.communityId, updatedAt: nowIso };
+      } catch (err) {
+        return mapFailure(err, isOnline, 'Không thể gỡ nguyên liệu khỏi cộng đồng.');
+      }
+    },
+
+    async listCommunityIngredients(opts): Promise<CommunityIngredientListResult> {
+      if (!isConfigured()) {
+        return {
+          ok: false,
+          reason: 'unconfigured',
+          error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+        };
+      }
+      if (!isOnline()) {
+        return { ok: false, reason: 'offline', error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE };
+      }
+
+      try {
+        const client = await getClient();
+        if (!client) {
+          return {
+            ok: false,
+            reason: 'unconfigured',
+            error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+          };
+        }
+
+        const limit = opts?.limit ?? COMMUNITY_CATALOG_CONSTANTS.DEFAULT_LIST_LIMIT;
+        const rowsRes = await client
+          .from(COMMUNITY_CATALOG_CONSTANTS.INGREDIENTS_TABLE)
+          .select('id, owner_id, status, latest_version, updated_at')
+          .eq('status', 'active')
+          .order('updated_at', { ascending: false })
+          .limit(limit);
+
+        if (rowsRes.error) {
+          return mapFailure(rowsRes.error, isOnline, 'Không thể tải danh sách nguyên liệu cộng đồng.');
+        }
+
+        const ingRows = (rowsRes.data ?? []) as SupabaseCommunityFoodRow[];
+        if (ingRows.length === 0) {
+          return { ok: true, items: [] };
+        }
+
+        const ownerIds = Array.from(new Set(ingRows.map((r) => r.owner_id)));
+        const ingIds = ingRows.map((r) => r.id);
+
+        const [profilesRes, versionsRes] = await Promise.all([
+          client
+            .from(COMMUNITY_CATALOG_CONSTANTS.PROFILES_TABLE)
+            .select('user_id, display_name, avatar_url')
+            .in('user_id', ownerIds),
+          client
+            .from(COMMUNITY_CATALOG_CONSTANTS.INGREDIENT_VERSIONS_TABLE)
+            .select('community_id, version, payload')
+            .in('community_id', ingIds),
+        ]);
+
+        if (profilesRes.error) {
+          return mapFailure(profilesRes.error, isOnline, 'Không thể tải hồ sơ người đóng góp.');
+        }
+        if (versionsRes.error) {
+          return mapFailure(
+            versionsRes.error,
+            isOnline,
+            'Không thể tải chi tiết nguyên liệu cộng đồng.',
+          );
+        }
+
+        const profileByUserId = new Map<string, SupabaseProfileRow>();
+        for (const row of (profilesRes.data ?? []) as SupabaseProfileRow[]) {
+          profileByUserId.set(row.user_id, row);
+        }
+
+        const versionMap = new Map<
+          string,
+          { community_id: string; version: number; payload: CommunityIngredientPayload }
+        >();
+        for (const row of (versionsRes.data ?? []) as Array<{
+          community_id: string;
+          version: number;
+          payload: CommunityIngredientPayload;
+        }>) {
+          versionMap.set(`${row.community_id}::${row.version}`, row);
+        }
+
+        const items: CommunityIngredientItem[] = [];
+        for (const row of ingRows) {
+          const ver = versionMap.get(`${row.id}::${row.latest_version}`);
+          if (!ver?.payload) continue;
+          const profile = profileByUserId.get(row.owner_id);
+          const avatarUrl = profile?.avatar_url?.trim() || undefined;
+          items.push({
+            communityId: row.id,
+            ownerId: row.owner_id,
+            status: row.status,
+            latestVersion: row.latest_version,
+            contributorName: sanitizeContributorName(profile?.display_name),
+            ...(avatarUrl ? { contributorAvatarUrl: avatarUrl } : {}),
+            updatedAt: row.updated_at,
+            payload: ver.payload,
+          });
+        }
+
+        return { ok: true, items };
+      } catch (err) {
+        return mapFailure(err, isOnline, 'Không thể tải danh sách nguyên liệu cộng đồng.');
+      }
+    },
+
+    async getCommunityIngredientVersion(params): Promise<CommunityIngredientVersionFetchResult> {
+      if (!isConfigured()) {
+        return {
+          ok: false,
+          reason: 'unconfigured',
+          error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+        };
+      }
+      if (!isOnline()) {
+        return { ok: false, reason: 'offline', error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE };
+      }
+
+      try {
+        const client = await getClient();
+        if (!client) {
+          return {
+            ok: false,
+            reason: 'unconfigured',
+            error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+          };
+        }
+
+        const { data, error } = await client
+          .from(COMMUNITY_CATALOG_CONSTANTS.INGREDIENT_VERSIONS_TABLE)
+          .select('community_id, version, payload')
+          .eq('community_id', params.communityId)
+          .eq('version', params.version)
+          .maybeSingle();
+
+        if (error) {
+          return mapFailure(error, isOnline, 'Không thể tải chi tiết nguyên liệu cộng đồng.');
+        }
+
+        const row = data as {
+          community_id: string;
+          version: number;
+          payload: CommunityIngredientPayload;
+        } | null;
+        if (!row?.payload) {
+          return { ok: true, item: null };
+        }
+        return {
+          ok: true,
+          item: {
+            communityId: row.community_id,
+            version: row.version,
+            payload: row.payload,
+          },
+        };
+      } catch (err) {
+        return mapFailure(err, isOnline, 'Không thể tải chi tiết nguyên liệu cộng đồng.');
+      }
+    },
+
+    async getCommunityIngredientStatuses(
+      communityIds: readonly string[],
+    ): Promise<CommunityFoodStatusesFetchResult> {
+      const uniqueIds = Array.from(
+        new Set(communityIds.map((id) => id.trim()).filter((id) => id.length > 0)),
+      );
+      if (uniqueIds.length === 0) {
+        return { ok: true, statuses: {} };
+      }
+      if (!isConfigured()) {
+        return {
+          ok: false,
+          reason: 'unconfigured',
+          error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+        };
+      }
+      if (!isOnline()) {
+        return { ok: false, reason: 'offline', error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE };
+      }
+
+      try {
+        const client = await getClient();
+        if (!client) {
+          return {
+            ok: false,
+            reason: 'unconfigured',
+            error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+          };
+        }
+
+        const { data, error } = await client
+          .from(COMMUNITY_CATALOG_CONSTANTS.INGREDIENTS_TABLE)
+          .select('id, status, latest_version, updated_at')
+          .in('id', uniqueIds);
+
+        if (error) {
+          return mapFailure(
+            error,
+            isOnline,
+            'Không thể kiểm tra cập nhật nguyên liệu cộng đồng.',
+          );
+        }
+
+        const statuses: Record<string, CommunityFoodStatusSummary> = {};
+        for (const row of (data ?? []) as SupabaseCommunityFoodRow[]) {
+          statuses[row.id] = {
+            communityId: row.id,
+            status: row.status,
+            latestVersion: row.latest_version,
+            updatedAt: row.updated_at,
+          };
+        }
+
+        return { ok: true, statuses };
+      } catch (err) {
+        return mapFailure(err, isOnline, 'Không thể kiểm tra cập nhật nguyên liệu cộng đồng.');
+      }
+    },
+
+    async uploadCommunityIngredientImage(params): Promise<CommunityImageUploadResult> {
+      if (!isConfigured()) {
+        return {
+          ok: false,
+          reason: 'unconfigured',
+          error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+        };
+      }
+      if (!isOnline()) {
+        return { ok: false, reason: 'offline', error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE };
+      }
+
+      try {
+        const storagePath = buildCommunityIngredientImageStoragePath(
+          params.ownerId,
+          params.communityId,
+          params.version,
+        );
+        const client = await getClient();
+        if (!client?.storage) {
+          return {
+            ok: false,
+            reason: 'unconfigured',
+            error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+          };
+        }
+
+        const bucket = client.storage.from(COMMUNITY_CATALOG_CONSTANTS.IMAGES_BUCKET_NAME);
+        const { data, error } = await bucket.upload(storagePath, params.blob, {
+          contentType: MEAL_IMAGE_CONSTANTS.CUSTOM_WEBP_MIME,
+          cacheControl: COMMUNITY_CATALOG_CONSTANTS.IMAGES_CACHE_CONTROL_SECONDS,
+          upsert: true,
+        });
+
+        if (error) {
+          return mapFailure(
+            error,
+            isOnline,
+            'Không thể tải ảnh nguyên liệu cộng đồng lên đám mây.',
+          );
+        }
+
+        const resolvedPath = data?.path ?? storagePath;
+        const publicUrl = bucket.getPublicUrl(resolvedPath).data.publicUrl?.trim();
+        if (!publicUrl) {
+          return { ok: false, reason: 'error', error: 'Không thể lấy đường dẫn ảnh công khai.' };
+        }
+        return {
+          ok: true,
+          path: resolvedPath,
+          publicUrl,
+        };
+      } catch (err) {
+        return mapFailure(err, isOnline, 'Không thể tải ảnh nguyên liệu cộng đồng lên đám mây.');
       }
     },
   };

@@ -35,6 +35,31 @@ import {
   writePendingCommunityQueue,
   type CommunityFoodItem,
   type CommunityQueueStorageLike,
+  attachPublicImageToCommunityIngredientPayload,
+  buildCommunityIngredientImageStoragePath,
+  buildCommunityIngredientLocalId,
+  buildCommunityIngredientPayload,
+  buildEffectiveIngredientCatalog,
+  buildForkedCommunityIngredient,
+  computeCommunityIngredientNutritionDiff,
+  createCachedCommunityIngredient,
+  createCommunityIngredientReference,
+  dequeueCommunityIngredientOp,
+  enqueueCommunityIngredientArchive,
+  enqueueCommunityIngredientPublish,
+  filterAndSortCommunityIngredients,
+  findMissingCommunityIngredientRefs,
+  getCheckableCommunityIngredientRefs,
+  hasAddedCommunityIngredient,
+  isCommunityIngredientLocalId,
+  markCommunityIngredientRefsRemoved,
+  materializeCommunityIngredientItem,
+  readCommunityIngredientCache,
+  resolveAddedCommunityIngredientItems,
+  resolveCommunityIngredientLifecycleStatus,
+  writeCommunityIngredientCache,
+  type CommunityIngredientItem,
+  type CommunityIngredientPayload,
 } from '../community-catalog';
 
 function createMemoryQueueStorage(): CommunityQueueStorageLike {
@@ -249,7 +274,7 @@ describe('community-catalog core', () => {
     it('xếp hàng, gộp thao tác theo communityId và giải phóng hàng đợi chính xác', async () => {
       const storage = createMemoryQueueStorage();
       let queue = await readPendingCommunityQueue(storage, 'user:u1');
-      expect(queue).toEqual({ profilePending: false, foodOps: [] });
+      expect(queue).toEqual({ profilePending: false, foodOps: [], ingredientOps: [] });
 
       queue = enqueueCommunityProfileSync(queue);
       expect(queue.profilePending).toBe(true);
@@ -300,7 +325,7 @@ describe('community-catalog core', () => {
         markCommunityProfileSynced(reloaded),
         'comm-1',
       );
-      expect(afterDequeue).toEqual({ profilePending: false, foodOps: [] });
+      expect(afterDequeue).toEqual({ profilePending: false, foodOps: [], ingredientOps: [] });
     });
   });
 
@@ -691,6 +716,245 @@ describe('community-catalog core', () => {
         communityId: 'comm-1',
         sourceImageRef: 'media:u1/custom_1.webp',
       });
+    });
+  });
+
+  describe('Nguyên liệu cộng đồng (Ticket 05)', () => {
+    const sampleIngredient: CatalogIngredient = {
+      id: 'ing_custom_salmon',
+      name: 'Cá hồi Na Uy',
+      unit: 'g',
+      referenceAmount: 100,
+      caloriesPerRef: 208,
+      proteinPerRef: 20,
+      carbsPerRef: 0,
+      fatPerRef: 13,
+      unitCategory: 'protein_meat',
+      groceryCategory: 'meat_seafood',
+      pricePerUnitVnd: 450,
+      scalable: true,
+      imageUrl: 'media:ing:ing_custom_salmon',
+      origin: 'custom',
+    };
+
+    it('buildCommunityIngredientPayload từ chối nguyên liệu > 900 kcal/100g hoặc 100ml và dọn ref ảnh cục bộ', () => {
+      const tooHigh = buildCommunityIngredientPayload({
+        ...sampleIngredient,
+        caloriesPerRef: 901,
+      });
+      expect(tooHigh.ok).toBe(false);
+      if (!tooHigh.ok) {
+        expect(tooHigh.error).toContain('900');
+      }
+
+      const tooHighMl = buildCommunityIngredientPayload({
+        ...sampleIngredient,
+        unit: 'ml',
+        caloriesPerRef: 950,
+      });
+      expect(tooHighMl.ok).toBe(false);
+
+      const okRes = buildCommunityIngredientPayload({
+        ...sampleIngredient,
+        caloriesPerRef: 900,
+      });
+      expect(okRes.ok).toBe(true);
+      if (okRes.ok) {
+        expect(okRes.payload.name).toBe('Cá hồi Na Uy');
+        expect(okRes.payload.caloriesPerRef).toBe(900);
+        expect(okRes.payload.imageUrl).toBeUndefined();
+      }
+    });
+
+    it('buildCommunityIngredientImageStoragePath và attachPublicImageToCommunityIngredientPayload hoạt động an toàn', () => {
+      expect(buildCommunityIngredientImageStoragePath('user-1', 'comm-ing-1', 2)).toBe(
+        'user-1/ing-comm-ing-1-v2.webp',
+      );
+      expect(() => buildCommunityIngredientImageStoragePath('../bad', 'comm-1')).toThrow();
+
+      const basePayload: CommunityIngredientPayload = {
+        name: 'Cá hồi Na Uy',
+        unit: 'g',
+        referenceAmount: 100,
+        caloriesPerRef: 208,
+        proteinPerRef: 20,
+        carbsPerRef: 0,
+        fatPerRef: 13,
+        unitCategory: 'protein_meat',
+        groceryCategory: 'meat_seafood',
+        pricePerUnitVnd: 450,
+        scalable: true,
+      };
+      const withImg = attachPublicImageToCommunityIngredientPayload(
+        basePayload,
+        'https://cdn.example.com/ing.webp',
+      );
+      expect(withImg.imageUrl).toBe('https://cdn.example.com/ing.webp');
+      const stripped = attachPublicImageToCommunityIngredientPayload(withImg, 'blob:local');
+      expect(stripped.imageUrl).toBeUndefined();
+    });
+
+    it('tham chiếu cố định phiên bản, gộp vào Kho nguyên liệu hiệu lực, lọc/sắp xếp và lưu cache cục bộ', async () => {
+      const item: CommunityIngredientItem = {
+        communityId: 'ci-1',
+        ownerId: 'u2',
+        status: 'active',
+        latestVersion: 2,
+        contributorName: 'Minh Anh',
+        contributorAvatarUrl: 'https://example.com/a.jpg',
+        updatedAt: '2026-12-09T10:00:00.000Z',
+        payload: {
+          name: 'Cá hồi Na Uy',
+          unit: 'g',
+          referenceAmount: 100,
+          caloriesPerRef: 208,
+          proteinPerRef: 20,
+          carbsPerRef: 0,
+          fatPerRef: 13,
+          unitCategory: 'protein_meat',
+          groceryCategory: 'meat_seafood',
+          pricePerUnitVnd: 450,
+          scalable: true,
+          imageUrl: 'https://cdn.example.com/salmon.webp',
+        },
+      };
+      const ref = createCommunityIngredientReference(item, '2026-12-09T10:05:00.000Z');
+      const cached = createCachedCommunityIngredient(item, '2026-12-09T10:05:00.000Z');
+
+      expect(isCommunityIngredientLocalId(buildCommunityIngredientLocalId('ci-1'))).toBe(true);
+      expect(hasAddedCommunityIngredient([ref], 'ci-1')).toBe(true);
+      expect(findMissingCommunityIngredientRefs([ref], {})).toHaveLength(1);
+      expect(findMissingCommunityIngredientRefs([ref], { 'ci-1': cached })).toHaveLength(0);
+
+      const materialized = materializeCommunityIngredientItem(ref, cached);
+      expect(materialized.id).toBe('comm_ing_ci-1');
+      expect(materialized.origin).toBe('community');
+      expect(resolveAddedCommunityIngredientItems([ref], { 'ci-1': cached })).toHaveLength(1);
+
+      const effective = buildEffectiveIngredientCatalog([sampleIngredient], [ref], { 'ci-1': cached });
+      expect(effective.map((i) => i.id)).toEqual(['comm_ing_ci-1', 'ing_custom_salmon']);
+
+      const sorted = filterAndSortCommunityIngredients(
+        [
+          { ...item, communityId: 'ci-old', updatedAt: '2026-12-08T10:00:00.000Z' },
+          item,
+        ],
+        'ca hoi',
+      );
+      expect(sorted.map((i) => i.communityId)).toEqual(['ci-1', 'ci-old']);
+
+      const backing: Record<string, string> = {};
+      const storage = {
+        getItem: async (k: string) => backing[k] ?? null,
+        setItem: async (k: string, v: string) => {
+          backing[k] = v;
+        },
+      };
+      await writeCommunityIngredientCache(storage, 'user:u1', { 'ci-1': cached });
+      const loaded = await readCommunityIngredientCache(storage, 'user:u1');
+      expect(loaded['ci-1']?.payload.name).toBe('Cá hồi Na Uy');
+    });
+
+    it('vòng đời update-available, removed, nutrition diff và fork-on-edit cho Nguyên liệu cộng đồng', () => {
+      const ref = {
+        communityId: 'ci-life',
+        pinnedVersion: 1,
+        contributorName: 'Bếp Nhà Minh',
+        addedAt: '2026-12-09T09:00:00.000Z',
+      };
+      expect(getCheckableCommunityIngredientRefs([ref, { ...ref, communityId: 'ci-f', forked: true }])).toHaveLength(1);
+      expect(
+        resolveCommunityIngredientLifecycleStatus(ref, {
+          communityId: 'ci-life',
+          status: 'active',
+          latestVersion: 2,
+          updatedAt: '2026-12-09T10:00:00.000Z',
+        }),
+      ).toBe('update-available');
+      expect(
+        resolveCommunityIngredientLifecycleStatus(ref, {
+          communityId: 'ci-life',
+          status: 'archived',
+          latestVersion: 1,
+          updatedAt: '2026-12-09T10:00:00.000Z',
+        }),
+      ).toBe('removed');
+
+      const marked = markCommunityIngredientRefsRemoved([ref], ['ci-life'], { 'ci-life': null });
+      expect(marked.changed).toBe(true);
+      expect(marked.refs[0].removed).toBe(true);
+
+      const diff = computeCommunityIngredientNutritionDiff(
+        {
+          name: 'Cá hồi',
+          caloriesPerRef: 200,
+          proteinPerRef: 20,
+          carbsPerRef: 0,
+          fatPerRef: 12,
+        },
+        {
+          name: 'Cá hồi Na Uy',
+          caloriesPerRef: 220,
+          proteinPerRef: 21.5,
+          carbsPerRef: 0,
+          fatPerRef: 14,
+        },
+      );
+      expect(diff.nameChanged).toBe(true);
+      expect(diff.calories.delta).toBe(20);
+      expect(diff.protein.delta).toBe(1.5);
+
+      const { forkedIngredient, forkedRef } = buildForkedCommunityIngredient(ref, sampleIngredient);
+      expect(forkedIngredient.forkedFrom).toEqual({
+        communityId: 'ci-life',
+        contributorName: 'Bếp Nhà Minh',
+      });
+      expect(forkedRef.forked).toBe(true);
+      expect(forkedRef.forkedIngredientId).toBe(sampleIngredient.id);
+    });
+
+    it('hàng đợi offline hỗ trợ publish/archive/dequeue nguyên liệu cộng đồng', async () => {
+      const backing: Record<string, string> = {};
+      const storage = {
+        getItem: async (k: string) => backing[k] ?? null,
+        setItem: async (k: string, v: string) => {
+          backing[k] = v;
+        },
+      };
+      let queue = await readPendingCommunityQueue(storage, 'user:u1');
+      expect(queue.ingredientOps).toEqual([]);
+
+      queue = enqueueCommunityIngredientPublish(queue, {
+        ingredientId: 'ing_custom_salmon',
+        communityId: 'ci-q1',
+        payload: {
+          name: 'Cá hồi',
+          unit: 'g',
+          referenceAmount: 100,
+          caloriesPerRef: 208,
+          proteinPerRef: 20,
+          carbsPerRef: 0,
+          fatPerRef: 13,
+          unitCategory: 'protein_meat',
+          groceryCategory: 'meat_seafood',
+          pricePerUnitVnd: 450,
+          scalable: true,
+        },
+        sourceImageRef: 'media:ing:ing_custom_salmon',
+      });
+      await writePendingCommunityQueue(storage, 'user:u1', queue);
+      let loaded = await readPendingCommunityQueue(storage, 'user:u1');
+      expect(loaded.ingredientOps).toHaveLength(1);
+
+      loaded = enqueueCommunityIngredientArchive(loaded, {
+        ingredientId: 'ing_custom_salmon',
+        communityId: 'ci-q1',
+      });
+      expect(loaded.ingredientOps).toHaveLength(1);
+      expect(loaded.ingredientOps[0].kind).toBe('archive');
+
+      loaded = dequeueCommunityIngredientOp(loaded, 'ci-q1');
+      expect(loaded.ingredientOps).toHaveLength(0);
     });
   });
 });

@@ -298,17 +298,26 @@ export const COMMUNITY_CATALOG_CONSTANTS = {
   PROFILES_TABLE: 'public_profiles',
   FOODS_TABLE: 'community_foods',
   FOOD_VERSIONS_TABLE: 'community_food_versions',
+  INGREDIENTS_TABLE: 'community_ingredients',
+  INGREDIENT_VERSIONS_TABLE: 'community_ingredient_versions',
   IMAGES_BUCKET_NAME: 'community-images',
   IMAGES_CACHE_CONTROL_SECONDS: '3600',
   QUEUE_KEY_PREFIX: 'fitmacro_community_queue_v1:',
   LOCAL_CACHE_KEY_PREFIX: 'fitmacro_community_food_cache_v1:',
+  INGREDIENT_LOCAL_CACHE_KEY_PREFIX: 'fitmacro_community_ingredient_cache_v1:',
   FOOD_ID_PREFIX: 'comm_',
+  INGREDIENT_ID_PREFIX: 'comm_ing_',
+  MAX_INGREDIENT_KCAL_PER_100G: 900,
   MAX_DISPLAY_NAME_LENGTH: 50,
   DEFAULT_LIST_LIMIT: 50,
   OFFLINE_SHARE_SAVED_MESSAGE: 'Đã lưu món ăn. Sẽ tự đồng bộ lên Cộng đồng khi có mạng.',
+  OFFLINE_INGREDIENT_SHARE_SAVED_MESSAGE:
+    'Đã lưu nguyên liệu. Sẽ tự đồng bộ lên Cộng đồng khi có mạng.',
   OFFLINE_BROWSE_TITLE: 'Không có kết nối mạng',
   OFFLINE_BROWSE_MESSAGE:
     'Hãy kết nối mạng để duyệt và tìm thêm món từ cộng đồng. Các món bạn đã thêm vào Kho món vẫn dùng được bình thường.',
+  OFFLINE_INGREDIENT_BROWSE_MESSAGE:
+    'Hãy kết nối mạng để duyệt và tìm thêm nguyên liệu từ cộng đồng. Các nguyên liệu bạn đã thêm vào Kho nguyên liệu vẫn dùng được bình thường.',
   UNCONFIGURED_MESSAGE: AUTH_CONSTANTS.UNCONFIGURED_MESSAGE,
 } as const;
 

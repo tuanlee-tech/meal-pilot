@@ -1604,7 +1604,14 @@ export function CustomFoodsPage({
                     <div key={cat.id} className="fm-food-ing-picker-row">
                       <IngredientThumbnail name={cat.name} imageUrl={cat.imageUrl} size={36} />
                       <div className="fm-food-ing-picker-info">
-                        <div className="fm-food-ing-picker-name">{cat.name}</div>
+                        <div className="fm-food-ing-picker-name">
+                          <span>{cat.name}</span>
+                          {cat.origin === 'community' && (
+                            <span className="fm-catalog-tag is-yours" style={{ marginLeft: '6px' }}>
+                              Cộng đồng
+                            </span>
+                          )}
+                        </div>
                         <div className="fm-food-ing-picker-meta">
                           {formatCatalogIngredientMeta(cat)}
                         </div>

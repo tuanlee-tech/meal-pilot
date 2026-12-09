@@ -12,7 +12,7 @@ import {
   RefreshIcon,
 } from '../../components/ui/ModernIcons';
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs';
-import { INGREDIENT_CATALOG_CONSTANTS, LAYOUT_PERF_CONSTANTS } from '../../config/constants';
+import { AUTH_CONSTANTS, INGREDIENT_CATALOG_CONSTANTS, LAYOUT_PERF_CONSTANTS } from '../../config/constants';
 import {
   PROGRESS_SPRING_TRANSITION,
   widgetContainerVariants,
@@ -21,6 +21,7 @@ import {
 import { clampUnitRatio } from '../../core/calculator';
 import type {
   CatalogIngredient,
+  CommunityIngredientReference,
   GroceryCategory,
   GroceryItem,
   GroceryMode,
@@ -146,11 +147,37 @@ function GroceryTabContent({
   const {
     viewMode,
     setViewMode,
+    catalogSection,
+    setCatalogSection,
     catalogQuery,
     setCatalogQuery,
+    communityQuery,
+    setCommunityQuery,
     catalogCategoryFilter,
     setCatalogCategoryFilter,
     filteredCatalogIngredients,
+    authUser,
+    authScope,
+    publicProfile,
+    publishedCommunityIngredients,
+    filteredCommunityIngredients,
+    communityIngredientsLoading,
+    communityIngredientsStatus,
+    communityIngredientRefById,
+    addedCommunityIngredientIdSet,
+    hasCheckableCommunityIngredientRefs,
+    getCommunityIngredientLifecycleStatus,
+    getCommunityIngredientLatestVersion,
+    savePublicProfile,
+    requestAuthPrompt,
+    showToast,
+    refreshCommunityIngredients,
+    checkCommunityIngredientUpdates,
+    fetchCommunityIngredientVersion,
+    applyCommunityIngredientUpdate,
+    forkCommunityIngredient,
+    addCommunityIngredientToCatalog,
+    removeCommunityIngredientFromCatalog,
     items,
     groupedCategories,
     stats,
@@ -185,6 +212,19 @@ function GroceryTabContent({
   const [priceSheetMounted, setPriceSheetMounted] = useState(false);
   const [formSheetMounted, setFormSheetMounted] = useState(false);
   const [quickBuyAmount, setQuickBuyAmount] = useState('');
+  const [externalUpdateTarget, setExternalUpdateTarget] = useState<{
+    ingredient: CatalogIngredient;
+    ref: CommunityIngredientReference;
+  } | null>(null);
+
+  const isGuestMode = !authUser || authScope === AUTH_CONSTANTS.GUEST_SCOPE;
+  const editingCommunityRef =
+    editingCatalogIngredient?.origin === 'community'
+      ? (communityIngredientRefById.get(editingCatalogIngredient.id) ?? null)
+      : null;
+  const editingCommunityLifecycle = editingCommunityRef
+    ? getCommunityIngredientLifecycleStatus(editingCommunityRef)
+    : null;
 
   if (editingItem !== null && !priceSheetMounted) setPriceSheetMounted(true);
   if ((formSheetOpen || editingCatalogIngredient !== null) && !formSheetMounted) {
@@ -555,8 +595,12 @@ function GroceryTabContent({
       ) : (
         <Suspense fallback={null}>
           <LazyIngredientCatalogPanel
+            catalogSection={catalogSection}
+            onCatalogSectionChange={setCatalogSection}
             catalogQuery={catalogQuery}
             onCatalogQueryChange={setCatalogQuery}
+            communityQuery={communityQuery}
+            onCommunityQueryChange={setCommunityQuery}
             catalogCategoryFilter={catalogCategoryFilter}
             onCatalogCategoryFilterChange={setCatalogCategoryFilter}
             filteredCatalogIngredients={filteredCatalogIngredients}
@@ -567,6 +611,25 @@ function GroceryTabContent({
             onCancelQuickBuy={() => setQuickBuyIngredient(null)}
             onOpenQuickBuy={openQuickBuy}
             onOpenEditIngredient={openEditIngredient}
+            isGuestMode={isGuestMode}
+            authUser={authUser}
+            filteredCommunityIngredients={filteredCommunityIngredients}
+            communityIngredientsLoading={communityIngredientsLoading}
+            communityIngredientsStatus={communityIngredientsStatus}
+            addedCommunityIngredientIdSet={addedCommunityIngredientIdSet}
+            communityIngredientRefById={communityIngredientRefById}
+            hasCheckableCommunityIngredientRefs={hasCheckableCommunityIngredientRefs}
+            getCommunityIngredientLifecycleStatus={getCommunityIngredientLifecycleStatus}
+            getCommunityIngredientLatestVersion={getCommunityIngredientLatestVersion}
+            onRefreshCommunityIngredients={refreshCommunityIngredients}
+            onCheckCommunityIngredientUpdates={checkCommunityIngredientUpdates}
+            onFetchCommunityIngredientVersion={fetchCommunityIngredientVersion}
+            onApplyCommunityIngredientUpdate={applyCommunityIngredientUpdate}
+            onAddCommunityIngredient={addCommunityIngredientToCatalog}
+            onRequestAuthPrompt={requestAuthPrompt}
+            onShowToast={showToast}
+            externalUpdateTarget={externalUpdateTarget}
+            onClearExternalUpdateTarget={() => setExternalUpdateTarget(null)}
           />
         </Suspense>
       )}
@@ -588,6 +651,19 @@ function GroceryTabContent({
             editingIngredient={editingCatalogIngredient}
             defaultBuyThisWeek={viewMode === 'shopping'}
             splitMode={groceryMode === 'split_2'}
+            isGuestMode={isGuestMode}
+            authUser={authUser}
+            publicProfile={publicProfile}
+            publishedCommunityIngredients={publishedCommunityIngredients}
+            editingCommunityRef={editingCommunityRef}
+            editingCommunityLifecycle={editingCommunityLifecycle}
+            onSavePublicProfile={savePublicProfile}
+            onRequestAuthPrompt={requestAuthPrompt}
+            onForkCommunityIngredient={forkCommunityIngredient}
+            onRemoveCommunityIngredient={removeCommunityIngredientFromCatalog}
+            onOpenCommunityUpdate={(ingredient, ref) =>
+              setExternalUpdateTarget({ ingredient, ref })
+            }
             onClose={() => {
               setFormSheetOpen(false);
               setEditingCatalogIngredient(null);

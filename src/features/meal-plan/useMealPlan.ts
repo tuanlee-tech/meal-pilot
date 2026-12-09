@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import { calculateNutritionPlan } from '../../core/calculator';
-import { resolveAddedCommunityFoodItems } from '../../core/community-catalog';
+import {
+  buildEffectiveIngredientCatalog,
+  resolveAddedCommunityFoodItems,
+} from '../../core/community-catalog';
 import { resolveEffectiveFoodPool } from '../../core/food-catalog';
 import {
   filterFoodPoolForPicker,
@@ -30,6 +33,17 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
   const defaultFoodOverrides = useActiveAppStore((s) => s.defaultFoodOverrides, isActive);
   const deletedDefaultFoodIds = useActiveAppStore((s) => s.deletedDefaultFoodIds, isActive);
   const ingredientCatalog = useActiveAppStore((s) => s.ingredientCatalog, isActive);
+  const communityIngredientRefs = useActiveAppStore((s) => s.communityIngredientRefs, isActive);
+  const communityIngredientCache = useActiveAppStore((s) => s.communityIngredientCache, isActive);
+  const effectiveIngredientCatalog = useMemo(
+    () =>
+      buildEffectiveIngredientCatalog(
+        ingredientCatalog,
+        communityIngredientRefs,
+        communityIngredientCache,
+      ),
+    [ingredientCatalog, communityIngredientRefs, communityIngredientCache],
+  );
   const communityFoodRefs = useActiveAppStore((s) => s.communityFoodRefs, isActive);
   const communityFoodCache = useActiveAppStore((s) => s.communityFoodCache, isActive);
   const pendingMealFocus = useActiveAppStore((s) => s.pendingMealFocus, isActive);
@@ -76,14 +90,14 @@ export function useMealPlan({ isActive = true }: { isActive?: boolean } = {}) {
         customFoods,
         defaultFoodOverrides,
         deletedDefaultFoodIds,
-        ingredientCatalog,
+        effectiveIngredientCatalog,
         resolveAddedCommunityFoodItems(communityFoodRefs, communityFoodCache),
       ),
     [
       customFoods,
       defaultFoodOverrides,
       deletedDefaultFoodIds,
-      ingredientCatalog,
+      effectiveIngredientCatalog,
       communityFoodRefs,
       communityFoodCache,
     ],

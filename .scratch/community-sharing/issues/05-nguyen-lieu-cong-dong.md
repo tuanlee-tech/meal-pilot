@@ -10,15 +10,15 @@ Mở rộng toàn bộ cơ chế chia sẻ cộng đồng sang **Kho nguyên li�
 
 **Blocked by:** community-sharing/issues/03-ban-cap-nhat-tach-nhanh-va-tac-gia-da-go.md, community-sharing/issues/04-anh-cong-khai-cho-mon-cong-dong.md
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Model tier:** Vừa — áp dụng lại mô hình và adapter đã hoàn thiện ở các ticket trước cho thực thể Nguyên liệu.
 
 ## Acceptance criteria
 
-- [ ] Migration SQL tạo bảng `community_ingredients`, `community_ingredient_versions` và chính sách RLS tương ứng.
-- [ ] Form thêm/sửa **Nguyên liệu** có ô tích chia sẻ (mặc định tắt, kiểm tra <= 900 kcal/100g); hỗ trợ hàng đợi offline và nhắc tên hiển thị lần đầu.
-- [ ] **Tab Mua sắm → Kho nguyên liệu** có mục *"Cộng đồng"* cho phép tìm kiếm, thêm về theo tham chiếu cố định phiên bản, chống thêm trùng và hiển thị dấu vết tác giả.
-- [ ] Hỗ trợ đầy đủ đèn *"Có bản cập nhật"*, **Bản tách nhánh** khi sửa và nhãn *"Tác giả đã gỡ"* cho **Nguyên liệu cộng đồng**.
-- [ ] Ô chọn nguyên liệu khi tạo/sửa **Món ăn** chỉ liệt kê nguyên liệu đã có trong **Kho nguyên liệu** cá nhân.
-- [ ] Viết test trước (TDD red-green), `npm run verify` xanh 100%.
+- [x] Migration SQL tạo bảng `community_ingredients`, `community_ingredient_versions` và chính sách RLS tương ứng.
+- [x] Form thêm/sửa **Nguyên liệu** có ô tích chia sẻ (mặc định tắt, kiểm tra <= 900 kcal/100g); hỗ trợ hàng đợi offline và nhắc tên hiển thị lần đầu.
+- [x] **Tab Mua sắm → Kho nguyên liệu** có mục *"Cộng đồng"* cho phép tìm kiếm, thêm về theo tham chiếu cố định phiên bản, chống thêm trùng và hiển thị dấu vết tác giả.
+- [x] Hỗ trợ đầy đủ đèn *"Có bản cập nhật"*, **Bản tách nhánh** khi sửa và nhãn *"Tác giả đã gỡ"* cho **Nguyên liệu cộng đồng**.
+- [x] Ô chọn nguyên liệu khi tạo/sửa **Món ăn** chỉ liệt kê nguyên liệu đã có trong **Kho nguyên liệu** cá nhân.
+- [x] Viết test trước (TDD red-green), `npm run verify` xanh 100%.

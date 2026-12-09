@@ -34,7 +34,7 @@ Kho dùng chung **Món cộng đồng** và **Nguyên liệu cộng đồng** th
 | 2 | [community-sharing/02 — Duyệt, tìm và thêm Món cộng đồng về Kho món (tham chiếu cố định phiên bản)](community-sharing/issues/02-duyet-tim-va-them-mon-cong-dong.md) | `community-sharing/01` | `resolved` | Mạnh |
 | 3a *(song song được với 3b)* | [community-sharing/03 — Đèn "Có bản cập nhật", tách nhánh khi sửa và nhãn "Tác giả đã gỡ"](community-sharing/issues/03-ban-cap-nhat-tach-nhanh-va-tac-gia-da-go.md) | `community-sharing/02` | `resolved` | Mạnh |
 | 3b *(song song được với 3a)* | [community-sharing/04 — Ảnh công khai cho Món cộng đồng](community-sharing/issues/04-anh-cong-khai-cho-mon-cong-dong.md) | `community-sharing/02` | `resolved` | Vừa |
-| 4 | [community-sharing/05 — Nguyên liệu cộng đồng (đối xứng với Món cộng đồng)](community-sharing/issues/05-nguyen-lieu-cong-dong.md) | `community-sharing/03`, `community-sharing/04` | `ready-for-agent` | Vừa |
+| 4 | [community-sharing/05 — Nguyên liệu cộng đồng (đối xứng với Món cộng đồng)](community-sharing/issues/05-nguyen-lieu-cong-dong.md) | `community-sharing/03`, `community-sharing/04` | `resolved` | Vừa |
 | 5 | [community-sharing/06 — Báo cáo nội dung và tự ẩn sau 3 báo cáo](community-sharing/issues/06-bao-cao-va-tu-an-noi-dung.md) | `community-sharing/05` | `ready-for-agent` | Vừa |
 
 ## Phase 4 (Đã hoàn thành)

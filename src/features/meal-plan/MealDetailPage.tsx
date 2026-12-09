@@ -17,6 +17,7 @@ import {
 } from '../../components/ui';
 import { MEAL_STRUCTURE_CONSTANTS } from '../../config/constants';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
+import { buildEffectiveIngredientCatalog } from '../../core/community-catalog';
 import { isEmptyMeal } from '../../core/meal-matcher';
 import { buildIngredientBreakdownRow, formatMacroGrams } from '../../core/unit-converter';
 import { parsePrepNote } from '../../core/prep-note';
@@ -44,13 +45,24 @@ export function MealDetailPage({ dayIndex = '0', mealIndex = '0', f7router }: Me
 
   const day = useAppStore((s) => s.days[dIdx]);
   const ingredientCatalog = useAppStore((s) => s.ingredientCatalog);
+  const communityIngredientRefs = useAppStore((s) => s.communityIngredientRefs);
+  const communityIngredientCache = useAppStore((s) => s.communityIngredientCache);
+  const effectiveIngredientCatalog = useMemo(
+    () =>
+      buildEffectiveIngredientCatalog(
+        ingredientCatalog,
+        communityIngredientRefs,
+        communityIngredientCache,
+      ),
+    [ingredientCatalog, communityIngredientRefs, communityIngredientCache],
+  );
   const catalogById = useMemo(() => {
     const map = new Map<string, CatalogIngredient>();
-    for (const ing of ingredientCatalog) {
+    for (const ing of effectiveIngredientCatalog) {
       map.set(ing.id, ing);
     }
     return map;
-  }, [ingredientCatalog]);
+  }, [effectiveIngredientCatalog]);
   const toggleMealEaten = useAppStore((s) => s.toggleMealEaten);
   const rerollMeal = useAppStore((s) => s.rerollMeal);
   const excludeFoodItem = useAppStore((s) => s.excludeFoodItem);

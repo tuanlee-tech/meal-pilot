@@ -510,4 +510,223 @@ describe('supabase-community-catalog adapter', () => {
       error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE,
     });
   });
+
+  describe('Nguyên liệu cộng đồng (Ticket 05)', () => {
+    const SAMPLE_ING_PAYLOAD = {
+      name: 'Cá hồi Na Uy',
+      unit: 'g' as const,
+      referenceAmount: 100 as const,
+      caloriesPerRef: 208,
+      proteinPerRef: 20,
+      carbsPerRef: 0,
+      fatPerRef: 13,
+      unitCategory: 'protein_meat' as const,
+      groceryCategory: 'meat_seafood' as const,
+      pricePerUnitVnd: 450,
+      scalable: true,
+    };
+
+    it('trả về unconfigured và offline cho các thao tác nguyên liệu khi chưa cấu hình hoặc ngoại tuyến', async () => {
+      const unconfigured = createSupabaseCommunityCatalogAdapter({ url: '', anonKey: '' });
+      expect(await unconfigured.listCommunityIngredients()).toEqual({
+        ok: false,
+        reason: 'unconfigured',
+        error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+      });
+
+      const offline = createSupabaseCommunityCatalogAdapter({
+        url: 'https://example.supabase.co',
+        anonKey: 'anon-key',
+        isOnline: () => false,
+      });
+      expect(
+        await offline.publishCommunityIngredient({
+          communityId: 'ci-1',
+          ownerId: 'u1',
+          payload: SAMPLE_ING_PAYLOAD,
+        }),
+      ).toEqual({
+        ok: false,
+        reason: 'offline',
+        error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE,
+      });
+      expect(await offline.getCommunityIngredientStatuses(['ci-1'])).toEqual({
+        ok: false,
+        reason: 'offline',
+        error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE,
+      });
+    });
+
+    it('publishCommunityIngredient, archiveCommunityIngredient, listCommunityIngredients, getCommunityIngredientVersion, getCommunityIngredientStatuses và uploadCommunityIngredientImage hoạt động đúng', async () => {
+      const mockClient = {
+        storage: {
+          from: vi.fn((bucket: string) => {
+            expect(bucket).toBe(COMMUNITY_CATALOG_CONSTANTS.IMAGES_BUCKET_NAME);
+            return {
+              upload: vi.fn().mockResolvedValueOnce({
+                data: { path: 'u1/ing-ci-1-v1.webp' },
+                error: null,
+              }),
+              getPublicUrl: vi.fn((path: string) => ({
+                data: {
+                  publicUrl: `https://example.supabase.co/storage/v1/object/public/community-images/${path}`,
+                },
+              })),
+            };
+          }),
+        },
+        from: vi.fn((table: string) => {
+          if (table === COMMUNITY_CATALOG_CONSTANTS.INGREDIENTS_TABLE) {
+            return {
+              select: vi.fn((cols: string) => {
+                if (cols === 'id, status, latest_version, updated_at') {
+                  return {
+                    in: vi.fn().mockResolvedValueOnce({
+                      data: [
+                        {
+                          id: 'ci-1',
+                          status: 'active',
+                          latest_version: 2,
+                          updated_at: '2026-12-09T10:00:00.000Z',
+                        },
+                      ],
+                      error: null,
+                    }),
+                  };
+                }
+                return {
+                  eq: vi.fn((col: string) => {
+                    if (col === 'id') {
+                      return {
+                        maybeSingle: vi.fn().mockResolvedValueOnce({ data: null, error: null }),
+                      };
+                    }
+                    return {
+                      order: vi.fn(() => ({
+                        limit: vi.fn().mockResolvedValueOnce({
+                          data: [
+                            {
+                              id: 'ci-1',
+                              owner_id: 'u1',
+                              status: 'active',
+                              latest_version: 1,
+                              updated_at: '2026-12-09T10:00:00.000Z',
+                            },
+                          ],
+                          error: null,
+                        }),
+                      })),
+                    };
+                  }),
+                };
+              }),
+              insert: vi.fn(() => ({
+                select: vi.fn(() => ({
+                  single: vi.fn().mockResolvedValueOnce({
+                    data: { id: 'ci-1', latest_version: 1, updated_at: '2026-12-09T10:00:00.000Z' },
+                    error: null,
+                  }),
+                })),
+              })),
+              update: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  eq: vi.fn(() => ({
+                    select: vi.fn(() => ({
+                      single: vi.fn().mockResolvedValueOnce({
+                        data: { id: 'ci-1', updated_at: '2026-12-09T10:05:00.000Z' },
+                        error: null,
+                      }),
+                    })),
+                  })),
+                })),
+              })),
+            };
+          }
+          if (table === COMMUNITY_CATALOG_CONSTANTS.INGREDIENT_VERSIONS_TABLE) {
+            return {
+              insert: vi.fn().mockResolvedValueOnce({ error: null }),
+              select: vi.fn(() => ({
+                in: vi.fn().mockResolvedValueOnce({
+                  data: [{ community_id: 'ci-1', version: 1, payload: SAMPLE_ING_PAYLOAD }],
+                  error: null,
+                }),
+                eq: vi.fn(() => ({
+                  eq: vi.fn(() => ({
+                    maybeSingle: vi.fn().mockResolvedValueOnce({
+                      data: { community_id: 'ci-1', version: 1, payload: SAMPLE_ING_PAYLOAD },
+                      error: null,
+                    }),
+                  })),
+                })),
+              })),
+            };
+          }
+          return {
+            select: vi.fn(() => ({
+              in: vi.fn().mockResolvedValueOnce({
+                data: [{ user_id: 'u1', display_name: 'Minh Anh', avatar_url: null }],
+                error: null,
+              }),
+            })),
+          };
+        }),
+      } as unknown as SupabaseCommunityClientLike;
+
+      const adapter = createSupabaseCommunityCatalogAdapter({
+        url: 'https://example.supabase.co',
+        anonKey: 'anon-key',
+        isOnline: () => true,
+        clientFactory: async () => mockClient,
+      });
+
+      const pubRes = await adapter.publishCommunityIngredient({
+        communityId: 'ci-1',
+        ownerId: 'u1',
+        payload: SAMPLE_ING_PAYLOAD,
+      });
+      expect(pubRes).toMatchObject({ ok: true, communityId: 'ci-1', version: 1 });
+
+      const listRes = await adapter.listCommunityIngredients();
+      expect(listRes.ok).toBe(true);
+      if (listRes.ok) {
+        expect(listRes.items).toHaveLength(1);
+        expect(listRes.items[0].payload.name).toBe('Cá hồi Na Uy');
+        expect(listRes.items[0].contributorName).toBe('Minh Anh');
+      }
+
+      const verRes = await adapter.getCommunityIngredientVersion({
+        communityId: 'ci-1',
+        version: 1,
+      });
+      expect(verRes.ok).toBe(true);
+      if (verRes.ok) {
+        expect(verRes.item?.payload.caloriesPerRef).toBe(208);
+      }
+
+      const statusesRes = await adapter.getCommunityIngredientStatuses(['ci-1']);
+      expect(statusesRes.ok).toBe(true);
+      if (statusesRes.ok) {
+        expect(statusesRes.statuses['ci-1']?.latestVersion).toBe(2);
+      }
+
+      const archRes = await adapter.archiveCommunityIngredient({
+        communityId: 'ci-1',
+        ownerId: 'u1',
+      });
+      expect(archRes.ok).toBe(true);
+
+      const uploadRes = await adapter.uploadCommunityIngredientImage({
+        ownerId: 'u1',
+        communityId: 'ci-1',
+        blob: new Blob(['webp'], { type: 'image/webp' }),
+        version: 1,
+      });
+      expect(uploadRes).toEqual({
+        ok: true,
+        path: 'u1/ing-ci-1-v1.webp',
+        publicUrl:
+          'https://example.supabase.co/storage/v1/object/public/community-images/u1/ing-ci-1-v1.webp',
+      });
+    });
+  });
 });

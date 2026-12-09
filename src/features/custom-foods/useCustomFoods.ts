@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
+  buildEffectiveIngredientCatalog,
   filterAndSortCommunityFoods,
   getCheckableCommunityFoodRefs,
   materializeCommunityFoodItem,
@@ -224,6 +225,8 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
   const defaultFoodOverrides = useAppStore((s) => s.defaultFoodOverrides);
   const deletedDefaultFoodIds = useAppStore((s) => s.deletedDefaultFoodIds);
   const ingredientCatalog = useAppStore((s) => s.ingredientCatalog);
+  const communityIngredientRefs = useAppStore((s) => s.communityIngredientRefs);
+  const communityIngredientCache = useAppStore((s) => s.communityIngredientCache);
   const authUser = useAppStore((s) => s.authUser);
   const authScope = useAppStore((s) => s.authScope);
   const publicProfile = useAppStore((s) => s.publicProfile);
@@ -262,17 +265,27 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
   const [originFilter, setOriginFilter] = useState<CatalogOriginFilter>('all');
   const [showDeleted, setShowDeleted] = useState(false);
 
+  const effectiveIngredientCatalog = useMemo(
+    () =>
+      buildEffectiveIngredientCatalog(
+        ingredientCatalog,
+        communityIngredientRefs,
+        communityIngredientCache,
+      ),
+    [ingredientCatalog, communityIngredientRefs, communityIngredientCache],
+  );
+
   const catalogById = useMemo(() => {
     const map = new Map<string, CatalogIngredient>();
-    for (const ing of ingredientCatalog) {
+    for (const ing of effectiveIngredientCatalog) {
       map.set(ing.id, ing);
     }
     return map;
-  }, [ingredientCatalog]);
+  }, [effectiveIngredientCatalog]);
 
   const filteredCatalogIngredients = useMemo(
-    () => filterCatalogIngredients(ingredientCatalog, { query: ingSearchQuery }),
-    [ingredientCatalog, ingSearchQuery],
+    () => filterCatalogIngredients(effectiveIngredientCatalog, { query: ingSearchQuery }),
+    [effectiveIngredientCatalog, ingSearchQuery],
   );
 
   const addedCommunityFoodsWithRef = useMemo(() => {
@@ -309,14 +322,14 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
         customFoods,
         defaultFoodOverrides,
         deletedDefaultFoodIds,
-        ingredientCatalog,
+        effectiveIngredientCatalog,
         addedCommunityFoodsWithRef,
       ),
     [
       customFoods,
       defaultFoodOverrides,
       deletedDefaultFoodIds,
-      ingredientCatalog,
+      effectiveIngredientCatalog,
       addedCommunityFoodsWithRef,
     ],
   );

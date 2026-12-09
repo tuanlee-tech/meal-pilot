@@ -1,4 +1,8 @@
-import { CUSTOM_FOOD_CONSTANTS, INGREDIENT_CATALOG_CONSTANTS } from '../config/constants';
+import {
+  COMMUNITY_CATALOG_CONSTANTS,
+  CUSTOM_FOOD_CONSTANTS,
+  INGREDIENT_CATALOG_CONSTANTS,
+} from '../config/constants';
 import type {
   CatalogIngredient,
   DefaultFoodOverrides,
@@ -30,6 +34,7 @@ export interface CatalogIngredientDraft {
   scalable?: boolean;
   imageUrl?: string | null;
   origin?: IngredientOrigin;
+  shareToCommunity?: boolean;
 }
 
 export type ValidateCatalogIngredientResult =
@@ -476,7 +481,10 @@ function migrateFoodListWithCatalog(
     const hydratedIngredients = food.ingredients.map((ing, idx) => {
       const existingCat = byId.get(ing.ingredientId);
       if (ing.calories !== undefined) {
-        if (!existingCat) {
+        if (
+          !existingCat &&
+          !ing.ingredientId.startsWith(COMMUNITY_CATALOG_CONSTANTS.INGREDIENT_ID_PREFIX)
+        ) {
           byId.set(
             ing.ingredientId,
             foodIngredientToCatalogIngredient(ing, 'custom', customPrices[ing.ingredientId]),

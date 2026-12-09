@@ -1,9 +1,18 @@
 import { useCallback, useMemo, useState } from 'react';
+import {
+  buildCommunityIngredientLocalId,
+  buildEffectiveIngredientCatalog,
+  filterAndSortCommunityIngredients,
+  getCheckableCommunityIngredientRefs,
+  resolveCommunityIngredientLifecycleStatus,
+  type CommunityFoodLifecycleStatus,
+} from '../../core/community-catalog';
 import { buildTrackedGroceryList } from '../../core/grocery-tracker';
 import { filterCatalogIngredients } from '../../core/ingredient-catalog';
 import { useActiveAppStore } from '../../store/useAppStore';
 import type {
   CatalogIngredient,
+  CommunityIngredientReference,
   GroceryCategory,
   GroceryItem,
   TrackedGroceryItem,
@@ -34,6 +43,28 @@ export function useGrocery({ isActive = true }: { isActive?: boolean } = {}) {
   const customPrices = useActiveAppStore((s) => s.customPrices, isActive);
   const ingredientCatalog = useActiveAppStore((s) => s.ingredientCatalog, isActive);
   const extraGroceryItems = useActiveAppStore((s) => s.extraGroceryItems, isActive);
+  const authUser = useActiveAppStore((s) => s.authUser, isActive);
+  const authScope = useActiveAppStore((s) => s.authScope, isActive);
+  const publicProfile = useActiveAppStore((s) => s.publicProfile, isActive);
+  const publishedCommunityIngredients = useActiveAppStore(
+    (s) => s.publishedCommunityIngredients,
+    isActive,
+  );
+  const communityIngredients = useActiveAppStore((s) => s.communityIngredients, isActive);
+  const communityIngredientsLoading = useActiveAppStore(
+    (s) => s.communityIngredientsLoading,
+    isActive,
+  );
+  const communityIngredientsStatus = useActiveAppStore(
+    (s) => s.communityIngredientsStatus,
+    isActive,
+  );
+  const communityIngredientRefs = useActiveAppStore((s) => s.communityIngredientRefs, isActive);
+  const communityIngredientCache = useActiveAppStore((s) => s.communityIngredientCache, isActive);
+  const communityIngredientStatuses = useActiveAppStore(
+    (s) => s.communityIngredientStatuses,
+    isActive,
+  );
 
   const setGroceryMode = useActiveAppStore((s) => s.setGroceryMode, isActive);
   const toggleCustomGroceryDay = useActiveAppStore((s) => s.toggleCustomGroceryDay, isActive);
@@ -52,9 +83,39 @@ export function useGrocery({ isActive = true }: { isActive?: boolean } = {}) {
     (s) => s.removeExtraGroceryByIngredient,
     isActive,
   );
+  const savePublicProfile = useActiveAppStore((s) => s.savePublicProfile, isActive);
+  const requestAuthPrompt = useActiveAppStore((s) => s.requestAuthPrompt, isActive);
+  const showToast = useActiveAppStore((s) => s.showToast, isActive);
+  const refreshCommunityIngredients = useActiveAppStore(
+    (s) => s.refreshCommunityIngredients,
+    isActive,
+  );
+  const checkCommunityIngredientUpdates = useActiveAppStore(
+    (s) => s.checkCommunityIngredientUpdates,
+    isActive,
+  );
+  const fetchCommunityIngredientVersion = useActiveAppStore(
+    (s) => s.fetchCommunityIngredientVersion,
+    isActive,
+  );
+  const applyCommunityIngredientUpdate = useActiveAppStore(
+    (s) => s.applyCommunityIngredientUpdate,
+    isActive,
+  );
+  const forkCommunityIngredient = useActiveAppStore((s) => s.forkCommunityIngredient, isActive);
+  const addCommunityIngredientToCatalog = useActiveAppStore(
+    (s) => s.addCommunityIngredientToCatalog,
+    isActive,
+  );
+  const removeCommunityIngredientFromCatalog = useActiveAppStore(
+    (s) => s.removeCommunityIngredientFromCatalog,
+    isActive,
+  );
 
   const [viewMode, setViewMode] = useState<GroceryTabViewMode>('shopping');
+  const [catalogSection, setCatalogSection] = useState<'personal' | 'community'>('personal');
   const [catalogQuery, setCatalogQuery] = useState('');
+  const [communityQuery, setCommunityQuery] = useState('');
   const [catalogCategoryFilter, setCatalogCategoryFilter] = useState<GroceryCategory | 'all'>('all');
   const [editingItem, setEditingItem] = useState<GroceryItem | null>(null);
   const [editingCatalogIngredient, setEditingCatalogIngredient] =
@@ -63,6 +124,51 @@ export function useGrocery({ isActive = true }: { isActive?: boolean } = {}) {
   const [batchFilter, setBatchFilter] = useState<'all' | '1' | '2'>('all');
   const [expandedScopeKeys, setExpandedScopeKeys] = useState<Record<string, boolean>>({});
 
+  const effectiveIngredientCatalog = useMemo(
+    () =>
+      buildEffectiveIngredientCatalog(
+        ingredientCatalog,
+        communityIngredientRefs,
+        communityIngredientCache,
+      ),
+    [ingredientCatalog, communityIngredientRefs, communityIngredientCache],
+  );
+
+  const communityIngredientRefById = useMemo(() => {
+    const map = new Map<string, CommunityIngredientReference>();
+    for (const ref of communityIngredientRefs) {
+      map.set(buildCommunityIngredientLocalId(ref.communityId), ref);
+    }
+    return map;
+  }, [communityIngredientRefs]);
+
+  const addedCommunityIngredientIdSet = useMemo(
+    () => new Set(communityIngredientRefs.map((r) => r.communityId)),
+    [communityIngredientRefs],
+  );
+
+  const hasCheckableCommunityIngredientRefs = useMemo(
+    () => getCheckableCommunityIngredientRefs(communityIngredientRefs).length > 0,
+    [communityIngredientRefs],
+  );
+
+  const getCommunityIngredientLifecycleStatus = useCallback(
+    (ref: CommunityIngredientReference): CommunityFoodLifecycleStatus =>
+      resolveCommunityIngredientLifecycleStatus(ref, communityIngredientStatuses[ref.communityId]),
+    [communityIngredientStatuses],
+  );
+
+  const getCommunityIngredientLatestVersion = useCallback(
+    (communityId: string): number | null =>
+      communityIngredientStatuses[communityId]?.latestVersion ?? null,
+    [communityIngredientStatuses],
+  );
+
+  const filteredCommunityIngredients = useMemo(
+    () => filterAndSortCommunityIngredients(communityIngredients, communityQuery),
+    [communityIngredients, communityQuery],
+  );
+
   const items = useMemo<GroceryViewItem[]>(() => {
     const tracked = buildTrackedGroceryList(days, {
       mode: groceryMode,
@@ -70,7 +176,7 @@ export function useGrocery({ isActive = true }: { isActive?: boolean } = {}) {
       customPrices,
       purchasedGroceryAmounts,
       checkedGroceryKeys,
-      ingredientCatalog,
+      ingredientCatalog: effectiveIngredientCatalog,
       extraGroceryItems,
     });
     if (groceryMode !== 'split_2' || batchFilter === 'all') {
@@ -84,18 +190,18 @@ export function useGrocery({ isActive = true }: { isActive?: boolean } = {}) {
     customPrices,
     purchasedGroceryAmounts,
     checkedGroceryKeys,
-    ingredientCatalog,
+    effectiveIngredientCatalog,
     extraGroceryItems,
     batchFilter,
   ]);
 
   const filteredCatalogIngredients = useMemo(
     () =>
-      filterCatalogIngredients(ingredientCatalog, {
+      filterCatalogIngredients(effectiveIngredientCatalog, {
         query: catalogQuery,
         category: catalogCategoryFilter,
       }),
-    [ingredientCatalog, catalogQuery, catalogCategoryFilter],
+    [effectiveIngredientCatalog, catalogQuery, catalogCategoryFilter],
   );
 
   const stats = useMemo(() => {
@@ -135,12 +241,39 @@ export function useGrocery({ isActive = true }: { isActive?: boolean } = {}) {
   return {
     viewMode,
     setViewMode,
+    catalogSection,
+    setCatalogSection,
     catalogQuery,
     setCatalogQuery,
+    communityQuery,
+    setCommunityQuery,
     catalogCategoryFilter,
     setCatalogCategoryFilter,
-    ingredientCatalog,
+    ingredientCatalog: effectiveIngredientCatalog,
     filteredCatalogIngredients,
+    authUser,
+    authScope,
+    publicProfile,
+    publishedCommunityIngredients,
+    communityIngredients,
+    filteredCommunityIngredients,
+    communityIngredientsLoading,
+    communityIngredientsStatus,
+    communityIngredientRefById,
+    addedCommunityIngredientIdSet,
+    hasCheckableCommunityIngredientRefs,
+    getCommunityIngredientLifecycleStatus,
+    getCommunityIngredientLatestVersion,
+    savePublicProfile,
+    requestAuthPrompt,
+    showToast,
+    refreshCommunityIngredients,
+    checkCommunityIngredientUpdates,
+    fetchCommunityIngredientVersion,
+    applyCommunityIngredientUpdate,
+    forkCommunityIngredient,
+    addCommunityIngredientToCatalog,
+    removeCommunityIngredientFromCatalog,
     items,
     groupedCategories,
     stats,

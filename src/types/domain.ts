@@ -272,7 +272,18 @@ export type GroceryPurchaseStatus = 'unpurchased' | 'partial' | 'purchased';
 
 export type PurchasedGroceryAmounts = Record<string, number>;
 
-export type IngredientOrigin = 'default' | 'custom';
+export type IngredientOrigin = 'default' | 'custom' | 'community';
+
+export interface CommunityIngredientReference {
+  communityId: string;
+  pinnedVersion: number;
+  contributorName: string;
+  contributorAvatarUrl?: string;
+  addedAt: string;
+  forked?: boolean;
+  forkedIngredientId?: string;
+  removed?: boolean;
+}
 
 export type IngredientReferenceAmount = 100 | 1;
 
@@ -291,6 +302,7 @@ export interface CatalogIngredient {
   scalable: boolean;
   imageUrl?: string;
   origin: IngredientOrigin;
+  forkedFrom?: CommunityForkAttribution;
 }
 
 export interface ExtraGroceryItem {

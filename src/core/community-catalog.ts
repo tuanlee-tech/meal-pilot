@@ -6,8 +6,13 @@ import {
 import type {
   CatalogIngredient,
   CommunityFoodReference,
+  CommunityIngredientReference,
   FoodIngredient,
   FoodItem,
+  GroceryCategory,
+  IngredientReferenceAmount,
+  IngredientUnit,
+  IngredientUnitCategory,
 } from '../types/domain';
 import type { AuthScope, AuthUser } from './auth-scope';
 import { normalizeVietnameseSearchText } from './food-catalog';
@@ -15,7 +20,7 @@ import { computeFoodNutritionTotals, projectFoodWithCatalog } from './ingredient
 import { isLocalMealMediaRef } from './meal-image';
 import { roundMacroToTenth } from './unit-converter';
 
-export type { CommunityFoodReference };
+export type { CommunityFoodReference, CommunityIngredientReference };
 
 export interface PublicProfile {
   displayName: string;
@@ -160,7 +165,102 @@ export interface CommunityCatalogAdapter {
     blob: Blob;
     version?: number;
   }) => Promise<CommunityImageUploadResult>;
+  publishCommunityIngredient: (params: {
+    communityId: string;
+    ownerId: string;
+    payload: CommunityIngredientPayload;
+  }) => Promise<CommunityFoodPublishResult>;
+  archiveCommunityIngredient: (params: {
+    communityId: string;
+    ownerId: string;
+  }) => Promise<CommunityFoodArchiveResult>;
+  listCommunityIngredients: (options?: { limit?: number }) => Promise<CommunityIngredientListResult>;
+  getCommunityIngredientVersion: (params: {
+    communityId: string;
+    version: number;
+  }) => Promise<CommunityIngredientVersionFetchResult>;
+  getCommunityIngredientStatuses: (
+    communityIds: readonly string[],
+  ) => Promise<CommunityFoodStatusesFetchResult>;
+  uploadCommunityIngredientImage: (params: {
+    ownerId: string;
+    communityId: string;
+    blob: Blob;
+    version?: number;
+  }) => Promise<CommunityImageUploadResult>;
 }
+
+export type PublishedCommunityIngredientMeta = PublishedCommunityFoodMeta;
+
+export interface CommunityIngredientPayload {
+  name: string;
+  unit: IngredientUnit;
+  referenceAmount: IngredientReferenceAmount;
+  caloriesPerRef: number;
+  proteinPerRef: number;
+  carbsPerRef: number;
+  fatPerRef: number;
+  unitCategory: IngredientUnitCategory;
+  groceryCategory: GroceryCategory;
+  pricePerUnitVnd: number;
+  scalable: boolean;
+  imageUrl?: string;
+}
+
+export interface CommunityIngredientItem {
+  communityId: string;
+  ownerId: string;
+  status: CommunityFoodRemoteStatus;
+  latestVersion: number;
+  contributorName: string;
+  contributorAvatarUrl?: string;
+  updatedAt: string;
+  payload: CommunityIngredientPayload;
+}
+
+export type CommunityIngredientListResult =
+  | { ok: true; items: CommunityIngredientItem[] }
+  | CommunityAdapterFailure;
+
+export interface CachedCommunityIngredient {
+  communityId: string;
+  pinnedVersion: number;
+  payload: CommunityIngredientPayload;
+  cachedAt: string;
+}
+
+export type CommunityIngredientVersionFetchResult =
+  | {
+      ok: true;
+      item: { communityId: string; version: number; payload: CommunityIngredientPayload } | null;
+    }
+  | CommunityAdapterFailure;
+
+export interface CommunityIngredientUpdateComparison {
+  nameChanged: boolean;
+  beforeName: string;
+  afterName: string;
+  calories: NutritionMetricDiff;
+  protein: NutritionMetricDiff;
+  carbs: NutritionMetricDiff;
+  fat: NutritionMetricDiff;
+}
+
+export type CommunityQueueIngredientOp =
+  | {
+      kind: 'publish';
+      ingredientId: string;
+      communityId: string;
+      payload: CommunityIngredientPayload;
+      sourceImageRef?: string;
+      queuedAt: string;
+    }
+  | {
+      kind: 'archive';
+      ingredientId: string;
+      communityId: string;
+      queuedAt: string;
+    };
 
 export type CommunityQueueFoodOp =
   | {
@@ -181,6 +281,7 @@ export type CommunityQueueFoodOp =
 export interface PendingCommunitySyncQueue {
   profilePending: boolean;
   foodOps: CommunityQueueFoodOp[];
+  ingredientOps: CommunityQueueIngredientOp[];
 }
 
 export interface CommunityQueueStorageLike {
@@ -398,7 +499,7 @@ export async function readPendingCommunityQueue(
   try {
     const raw = await adapter.getItem(resolveCommunityQueueStorageKey(scope));
     if (!raw) {
-      return { profilePending: false, foodOps: [] };
+      return { profilePending: false, foodOps: [], ingredientOps: [] };
     }
     const parsed = JSON.parse(raw) as Partial<PendingCommunitySyncQueue>;
     const foodOps = Array.isArray(parsed.foodOps)
@@ -427,12 +528,39 @@ export async function readPendingCommunityQueue(
             };
           })
       : [];
+    const ingredientOps = Array.isArray(parsed.ingredientOps)
+      ? parsed.ingredientOps
+          .filter(
+            (op): op is CommunityQueueIngredientOp =>
+              Boolean(op) &&
+              typeof op === 'object' &&
+              (op.kind === 'publish' || op.kind === 'archive') &&
+              typeof op.ingredientId === 'string' &&
+              typeof op.communityId === 'string',
+          )
+          .map((op) => {
+            if (op.kind !== 'publish') return op;
+            const cleanSource =
+              typeof op.sourceImageRef === 'string' && op.sourceImageRef.trim().length > 0
+                ? op.sourceImageRef.trim()
+                : undefined;
+            return {
+              kind: 'publish' as const,
+              ingredientId: op.ingredientId,
+              communityId: op.communityId,
+              payload: op.payload,
+              ...(cleanSource ? { sourceImageRef: cleanSource } : {}),
+              queuedAt: op.queuedAt,
+            };
+          })
+      : [];
     return {
       profilePending: Boolean(parsed.profilePending),
       foodOps,
+      ingredientOps,
     };
   } catch {
-    return { profilePending: false, foodOps: [] };
+    return { profilePending: false, foodOps: [], ingredientOps: [] };
   }
 }
 
@@ -822,6 +950,466 @@ export async function writeCommunityFoodCache(
 ): Promise<void> {
   try {
     await adapter.setItem(resolveCommunityFoodCacheStorageKey(scope), JSON.stringify(cache));
+  } catch {
+    // Bỏ qua lỗi ghi cache cục bộ để không gián đoạn luồng chính
+  }
+}
+
+// ============================================================================
+// Nguyên liệu cộng đồng (Ticket 05) — đối xứng với Món cộng đồng
+// ============================================================================
+
+export function buildCommunityIngredientImageStoragePath(
+  ownerId: string,
+  communityId: string,
+  version?: number,
+): string {
+  const cleanOwnerId = ownerId.trim();
+  const cleanCommunityId = communityId.trim();
+  if (!isSafeStorageSegment(cleanOwnerId) || !isSafeStorageSegment(cleanCommunityId)) {
+    throw new Error('Định danh ownerId hoặc communityId không hợp lệ cho đường dẫn Storage.');
+  }
+  const versionSuffix =
+    typeof version === 'number' && Number.isFinite(version) && version >= 1
+      ? `-v${Math.floor(version)}`
+      : '';
+  return `${cleanOwnerId}/ing-${cleanCommunityId}${versionSuffix}${MEAL_IMAGE_CONSTANTS.FORMAT_EXTENSION}`;
+}
+
+export function attachPublicImageToCommunityIngredientPayload(
+  payload: CommunityIngredientPayload,
+  publicImageUrl: string | undefined,
+): CommunityIngredientPayload {
+  const cleanUrl = sanitizeCommunityImageUrl(publicImageUrl);
+  if (!cleanUrl) {
+    if (!payload.imageUrl) {
+      return payload;
+    }
+    const { imageUrl: _removed, ...rest } = payload;
+    return rest;
+  }
+  return {
+    ...payload,
+    imageUrl: cleanUrl,
+  };
+}
+
+export function buildCommunityIngredientPayload(
+  ingredient: CatalogIngredient,
+): { ok: true; payload: CommunityIngredientPayload } | { ok: false; error: string } {
+  const trimmedName = ingredient.name.trim();
+  if (!trimmedName) {
+    return { ok: false, error: 'Vui lòng nhập tên nguyên liệu' };
+  }
+  if (trimmedName.length > CUSTOM_FOOD_CONSTANTS.MAX_INGREDIENT_NAME_LENGTH) {
+    return {
+      ok: false,
+      error: `Tên nguyên liệu tối đa ${CUSTOM_FOOD_CONSTANTS.MAX_INGREDIENT_NAME_LENGTH} ký tự`,
+    };
+  }
+  if (!Number.isFinite(ingredient.caloriesPerRef) || ingredient.caloriesPerRef < 0) {
+    return { ok: false, error: 'Năng lượng nguyên liệu phải là số không âm' };
+  }
+  if (
+    (ingredient.unit === 'g' || ingredient.unit === 'ml') &&
+    ingredient.caloriesPerRef > COMMUNITY_CATALOG_CONSTANTS.MAX_INGREDIENT_KCAL_PER_100G
+  ) {
+    return {
+      ok: false,
+      error:
+        ingredient.unit === 'ml'
+          ? `Nguyên liệu chia sẻ cho cộng đồng không được vượt quá ${COMMUNITY_CATALOG_CONSTANTS.MAX_INGREDIENT_KCAL_PER_100G} kcal/100ml`
+          : `Nguyên liệu chia sẻ cho cộng đồng không được vượt quá ${COMMUNITY_CATALOG_CONSTANTS.MAX_INGREDIENT_KCAL_PER_100G} kcal/100g`,
+    };
+  }
+  if (
+    [ingredient.proteinPerRef, ingredient.carbsPerRef, ingredient.fatPerRef].some(
+      (v) => !Number.isFinite(v) || v < CUSTOM_FOOD_CONSTANTS.MIN_MACRO_GRAMS,
+    )
+  ) {
+    return { ok: false, error: 'Đạm, tinh bột và chất béo phải là số không âm' };
+  }
+  if (!Number.isFinite(ingredient.pricePerUnitVnd) || ingredient.pricePerUnitVnd < 0) {
+    return { ok: false, error: 'Đơn giá phải lớn hơn hoặc bằng 0 VNĐ' };
+  }
+
+  const cleanImage = sanitizeCommunityImageUrl(ingredient.imageUrl);
+  return {
+    ok: true,
+    payload: {
+      name: trimmedName,
+      unit: ingredient.unit,
+      referenceAmount: ingredient.referenceAmount,
+      caloriesPerRef: Math.round(ingredient.caloriesPerRef),
+      proteinPerRef: roundMacroToTenth(ingredient.proteinPerRef),
+      carbsPerRef: roundMacroToTenth(ingredient.carbsPerRef),
+      fatPerRef: roundMacroToTenth(ingredient.fatPerRef),
+      unitCategory: ingredient.unitCategory,
+      groceryCategory: ingredient.groceryCategory,
+      pricePerUnitVnd: Math.max(0, Math.round(ingredient.pricePerUnitVnd)),
+      scalable: Boolean(ingredient.scalable),
+      ...(cleanImage ? { imageUrl: cleanImage } : {}),
+    },
+  };
+}
+
+export function enqueueCommunityIngredientPublish(
+  queue: PendingCommunitySyncQueue,
+  op: {
+    ingredientId: string;
+    communityId: string;
+    payload: CommunityIngredientPayload;
+    sourceImageRef?: string;
+    queuedAt?: string;
+  },
+): PendingCommunitySyncQueue {
+  const cleanSourceRef = op.sourceImageRef?.trim() || undefined;
+  const nextOp: CommunityQueueIngredientOp = {
+    kind: 'publish',
+    ingredientId: op.ingredientId,
+    communityId: op.communityId,
+    payload: op.payload,
+    ...(cleanSourceRef ? { sourceImageRef: cleanSourceRef } : {}),
+    queuedAt: op.queuedAt ?? new Date().toISOString(),
+  };
+  return {
+    ...queue,
+    ingredientOps: [
+      ...queue.ingredientOps.filter((item) => item.communityId !== op.communityId),
+      nextOp,
+    ],
+  };
+}
+
+export function enqueueCommunityIngredientArchive(
+  queue: PendingCommunitySyncQueue,
+  op: {
+    ingredientId: string;
+    communityId: string;
+    queuedAt?: string;
+  },
+): PendingCommunitySyncQueue {
+  const nextOp: CommunityQueueIngredientOp = {
+    kind: 'archive',
+    ingredientId: op.ingredientId,
+    communityId: op.communityId,
+    queuedAt: op.queuedAt ?? new Date().toISOString(),
+  };
+  return {
+    ...queue,
+    ingredientOps: [
+      ...queue.ingredientOps.filter((item) => item.communityId !== op.communityId),
+      nextOp,
+    ],
+  };
+}
+
+export function dequeueCommunityIngredientOp(
+  queue: PendingCommunitySyncQueue,
+  communityId: string,
+): PendingCommunitySyncQueue {
+  return {
+    ...queue,
+    ingredientOps: queue.ingredientOps.filter((item) => item.communityId !== communityId),
+  };
+}
+
+export function buildCommunityIngredientLocalId(communityId: string): string {
+  return `${COMMUNITY_CATALOG_CONSTANTS.INGREDIENT_ID_PREFIX}${communityId}`;
+}
+
+export function isCommunityIngredientLocalId(ingredientId: string): boolean {
+  return ingredientId.startsWith(COMMUNITY_CATALOG_CONSTANTS.INGREDIENT_ID_PREFIX);
+}
+
+function cloneCommunityIngredientPayload(
+  payload: CommunityIngredientPayload,
+): CommunityIngredientPayload {
+  return {
+    name: payload.name,
+    unit: payload.unit,
+    referenceAmount: payload.referenceAmount,
+    caloriesPerRef: payload.caloriesPerRef,
+    proteinPerRef: payload.proteinPerRef,
+    carbsPerRef: payload.carbsPerRef,
+    fatPerRef: payload.fatPerRef,
+    unitCategory: payload.unitCategory,
+    groceryCategory: payload.groceryCategory,
+    pricePerUnitVnd: payload.pricePerUnitVnd,
+    scalable: payload.scalable,
+    ...(payload.imageUrl ? { imageUrl: payload.imageUrl } : {}),
+  };
+}
+
+export function createCommunityIngredientReference(
+  item: CommunityIngredientItem,
+  addedAt: string = new Date().toISOString(),
+): CommunityIngredientReference {
+  const avatarUrl = item.contributorAvatarUrl?.trim() || undefined;
+  return {
+    communityId: item.communityId,
+    pinnedVersion: item.latestVersion,
+    contributorName: item.contributorName,
+    ...(avatarUrl ? { contributorAvatarUrl: avatarUrl } : {}),
+    addedAt,
+  };
+}
+
+export function createCachedCommunityIngredient(
+  item: CommunityIngredientItem,
+  cachedAt: string = new Date().toISOString(),
+): CachedCommunityIngredient {
+  return {
+    communityId: item.communityId,
+    pinnedVersion: item.latestVersion,
+    payload: cloneCommunityIngredientPayload(item.payload),
+    cachedAt,
+  };
+}
+
+export function materializeCommunityIngredientItem(
+  ref: CommunityIngredientReference,
+  cached: CachedCommunityIngredient,
+): CatalogIngredient {
+  const p = cached.payload;
+  return {
+    id: buildCommunityIngredientLocalId(ref.communityId),
+    name: p.name,
+    unit: p.unit,
+    referenceAmount: p.referenceAmount,
+    caloriesPerRef: p.caloriesPerRef,
+    proteinPerRef: p.proteinPerRef,
+    carbsPerRef: p.carbsPerRef,
+    fatPerRef: p.fatPerRef,
+    unitCategory: p.unitCategory,
+    groceryCategory: p.groceryCategory,
+    pricePerUnitVnd: p.pricePerUnitVnd,
+    scalable: p.scalable,
+    ...(p.imageUrl ? { imageUrl: p.imageUrl } : {}),
+    origin: 'community',
+  };
+}
+
+export function resolveAddedCommunityIngredientItems(
+  refs: readonly CommunityIngredientReference[],
+  cache: Readonly<Record<string, CachedCommunityIngredient>>,
+): CatalogIngredient[] {
+  const items: CatalogIngredient[] = [];
+  for (const ref of refs) {
+    if (ref.forked) continue;
+    const cached = cache[ref.communityId];
+    if (!cached || cached.pinnedVersion !== ref.pinnedVersion) {
+      continue;
+    }
+    items.push(materializeCommunityIngredientItem(ref, cached));
+  }
+  return items;
+}
+
+export function buildEffectiveIngredientCatalog(
+  ingredientCatalog: readonly CatalogIngredient[],
+  refs: readonly CommunityIngredientReference[],
+  cache: Readonly<Record<string, CachedCommunityIngredient>>,
+): CatalogIngredient[] {
+  const communityItems = resolveAddedCommunityIngredientItems(refs, cache);
+  if (communityItems.length === 0) {
+    return [...ingredientCatalog];
+  }
+  const seen = new Set(communityItems.map((i) => i.id));
+  return [...communityItems, ...ingredientCatalog.filter((i) => !seen.has(i.id))];
+}
+
+export function findMissingCommunityIngredientRefs(
+  refs: readonly CommunityIngredientReference[],
+  cache: Readonly<Record<string, CachedCommunityIngredient>>,
+): CommunityIngredientReference[] {
+  return refs.filter((ref) => {
+    if (ref.forked) return false;
+    const cached = cache[ref.communityId];
+    return !cached || cached.pinnedVersion !== ref.pinnedVersion;
+  });
+}
+
+export function getCheckableCommunityIngredientRefs(
+  refs: readonly CommunityIngredientReference[],
+): CommunityIngredientReference[] {
+  return refs.filter((ref) => !ref.forked && !ref.removed);
+}
+
+export function resolveCommunityIngredientLifecycleStatus(
+  ref: CommunityIngredientReference,
+  remoteStatus?: CommunityFoodStatusSummary | null,
+): CommunityFoodLifecycleStatus {
+  if (ref.forked) return 'forked';
+  if (ref.removed) return 'removed';
+  if (remoteStatus === null) return 'removed';
+  if (remoteStatus && (remoteStatus.status === 'archived' || remoteStatus.status === 'removed')) {
+    return 'removed';
+  }
+  if (
+    remoteStatus &&
+    remoteStatus.status === 'active' &&
+    remoteStatus.latestVersion > ref.pinnedVersion
+  ) {
+    return 'update-available';
+  }
+  return 'latest';
+}
+
+export function markCommunityIngredientRefsRemoved(
+  refs: readonly CommunityIngredientReference[],
+  checkedIds: readonly string[],
+  remoteStatuses: Readonly<Record<string, CommunityFoodStatusSummary | null>>,
+): { refs: CommunityIngredientReference[]; changed: boolean } {
+  const checkedSet = new Set(checkedIds);
+  let changed = false;
+  const nextRefs = refs.map((ref) => {
+    if (!checkedSet.has(ref.communityId) || ref.forked || ref.removed) {
+      return ref;
+    }
+    const remote = remoteStatuses[ref.communityId];
+    if (remote === null || (remote && (remote.status === 'archived' || remote.status === 'removed'))) {
+      changed = true;
+      return { ...ref, removed: true };
+    }
+    return ref;
+  });
+  return { refs: nextRefs, changed };
+}
+
+export function computeCommunityIngredientNutritionDiff(
+  before: Pick<
+    CommunityIngredientPayload,
+    'name' | 'caloriesPerRef' | 'proteinPerRef' | 'carbsPerRef' | 'fatPerRef'
+  >,
+  after: Pick<
+    CommunityIngredientPayload,
+    'name' | 'caloriesPerRef' | 'proteinPerRef' | 'carbsPerRef' | 'fatPerRef'
+  >,
+): CommunityIngredientUpdateComparison {
+  const calBefore = Math.round(before.caloriesPerRef);
+  const calAfter = Math.round(after.caloriesPerRef);
+  const pBefore = roundMacroToTenth(before.proteinPerRef);
+  const pAfter = roundMacroToTenth(after.proteinPerRef);
+  const cBefore = roundMacroToTenth(before.carbsPerRef);
+  const cAfter = roundMacroToTenth(after.carbsPerRef);
+  const fBefore = roundMacroToTenth(before.fatPerRef);
+  const fAfter = roundMacroToTenth(after.fatPerRef);
+
+  return {
+    nameChanged: before.name.trim() !== after.name.trim(),
+    beforeName: before.name,
+    afterName: after.name,
+    calories: { before: calBefore, after: calAfter, delta: calAfter - calBefore },
+    protein: { before: pBefore, after: pAfter, delta: roundMacroToTenth(pAfter - pBefore) },
+    carbs: { before: cBefore, after: cAfter, delta: roundMacroToTenth(cAfter - cBefore) },
+    fat: { before: fBefore, after: fAfter, delta: roundMacroToTenth(fAfter - fBefore) },
+  };
+}
+
+export function buildForkedCommunityIngredient(
+  ref: CommunityIngredientReference,
+  customIngredient: CatalogIngredient,
+): { forkedIngredient: CatalogIngredient; forkedRef: CommunityIngredientReference } {
+  const forkedIngredient: CatalogIngredient = {
+    ...customIngredient,
+    origin: 'custom',
+    forkedFrom: {
+      communityId: ref.communityId,
+      contributorName: ref.contributorName,
+      ...(ref.contributorAvatarUrl ? { contributorAvatarUrl: ref.contributorAvatarUrl } : {}),
+    },
+  };
+  const { removed: _removed, ...restRef } = ref;
+  const forkedRef: CommunityIngredientReference = {
+    ...restRef,
+    forked: true,
+    forkedIngredientId: customIngredient.id,
+  };
+  return { forkedIngredient, forkedRef };
+}
+
+export function buildUpdatedCommunityIngredientCacheEntry(
+  communityId: string,
+  nextVersion: number,
+  nextPayload: CommunityIngredientPayload,
+  cachedAt: string = new Date().toISOString(),
+): CachedCommunityIngredient {
+  return {
+    communityId,
+    pinnedVersion: nextVersion,
+    payload: cloneCommunityIngredientPayload(nextPayload),
+    cachedAt,
+  };
+}
+
+export function hasAddedCommunityIngredient(
+  refs: readonly CommunityIngredientReference[],
+  communityId: string,
+): boolean {
+  return refs.some((ref) => ref.communityId === communityId);
+}
+
+export function filterAndSortCommunityIngredients(
+  items: readonly CommunityIngredientItem[],
+  query: string,
+): CommunityIngredientItem[] {
+  const normalizedQuery = normalizeVietnameseSearchText(query);
+  const filtered = normalizedQuery
+    ? items.filter((item) =>
+        normalizeVietnameseSearchText(item.payload.name).includes(normalizedQuery),
+      )
+    : [...items];
+  return filtered.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export function resolveCommunityIngredientCacheStorageKey(scope: AuthScope): string {
+  return `${COMMUNITY_CATALOG_CONSTANTS.INGREDIENT_LOCAL_CACHE_KEY_PREFIX}${scope}`;
+}
+
+export async function readCommunityIngredientCache(
+  adapter: CommunityQueueStorageLike,
+  scope: AuthScope,
+): Promise<Record<string, CachedCommunityIngredient>> {
+  try {
+    const raw = await adapter.getItem(resolveCommunityIngredientCacheStorageKey(scope));
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {};
+    }
+    const result: Record<string, CachedCommunityIngredient> = {};
+    for (const [key, val] of Object.entries(parsed)) {
+      if (!val || typeof val !== 'object') continue;
+      const candidate = val as Partial<CachedCommunityIngredient>;
+      if (
+        typeof candidate.communityId === 'string' &&
+        typeof candidate.pinnedVersion === 'number' &&
+        candidate.payload &&
+        typeof candidate.payload === 'object' &&
+        typeof candidate.payload.name === 'string'
+      ) {
+        result[key] = {
+          communityId: candidate.communityId,
+          pinnedVersion: candidate.pinnedVersion,
+          payload: cloneCommunityIngredientPayload(candidate.payload),
+          cachedAt: typeof candidate.cachedAt === 'string' ? candidate.cachedAt : '',
+        };
+      }
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+export async function writeCommunityIngredientCache(
+  adapter: CommunityQueueStorageLike,
+  scope: AuthScope,
+  cache: Readonly<Record<string, CachedCommunityIngredient>>,
+): Promise<void> {
+  try {
+    await adapter.setItem(resolveCommunityIngredientCacheStorageKey(scope), JSON.stringify(cache));
   } catch {
     // Bỏ qua lỗi ghi cache cục bộ để không gián đoạn luồng chính
   }

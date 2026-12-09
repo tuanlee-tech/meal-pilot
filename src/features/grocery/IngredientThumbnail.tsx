@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { BasketBagIcon } from '../../components/ui/ModernIcons';
 import { useResolvedMealImage } from '../meal-plan/useResolvedMealImage';
 
@@ -14,6 +14,12 @@ export function IngredientThumbnail({
   size = 44,
 }: IngredientThumbnailProps) {
   const resolvedUrl = useResolvedMealImage(imageUrl);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [resolvedUrl]);
+
   const style: React.CSSProperties = {
     width: `${size}px`,
     height: `${size}px`,
@@ -21,7 +27,7 @@ export function IngredientThumbnail({
 
   return (
     <div className="fm-ing-thumb" style={style} aria-hidden="true">
-      {resolvedUrl ? (
+      {resolvedUrl && !failed ? (
         <img
           src={resolvedUrl}
           alt={name}
@@ -30,6 +36,7 @@ export function IngredientThumbnail({
           loading="lazy"
           decoding="async"
           className="fm-ing-thumb-img"
+          onError={() => setFailed(true)}
         />
       ) : (
         <BasketBagIcon size={Math.max(16, Math.round(size * 0.42))} />

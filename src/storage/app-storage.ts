@@ -11,7 +11,11 @@ import {
 } from '../config/constants';
 import { ENV } from '../config/env';
 import { resolveScopedStorageKey, type AuthScope } from '../core/auth-scope';
-import type { PublicProfile, PublishedCommunityFoodMeta } from '../core/community-catalog';
+import type {
+  PublicProfile,
+  PublishedCommunityFoodMeta,
+  PublishedCommunityIngredientMeta,
+} from '../core/community-catalog';
 import { calculateNutritionPlan } from '../core/calculator';
 import {
   buildDefaultIngredientCatalog,
@@ -31,6 +35,7 @@ import type {
   BodyProfileInput,
   CatalogIngredient,
   CommunityFoodReference,
+  CommunityIngredientReference,
   CookingStyleFilter,
   DayMealPlan,
   DefaultFoodOverrides,
@@ -122,6 +127,8 @@ export interface PersistedAppState {
   publicProfile: PublicProfile | null;
   publishedCommunityFoods: Record<string, PublishedCommunityFoodMeta>;
   communityFoodRefs: CommunityFoodReference[];
+  publishedCommunityIngredients: Record<string, PublishedCommunityIngredientMeta>;
+  communityIngredientRefs: CommunityIngredientReference[];
 }
 
 const CatalogIngredientSchema = z.object({
@@ -145,6 +152,13 @@ const CatalogIngredientSchema = z.object({
   scalable: z.boolean(),
   imageUrl: z.string().optional(),
   origin: z.enum(['default', 'custom']),
+  forkedFrom: z
+    .object({
+      communityId: z.string().min(1),
+      contributorName: z.string().min(1),
+      contributorAvatarUrl: z.string().optional(),
+    })
+    .optional(),
 });
 
 const ExtraGroceryItemSchema = z.object({
@@ -292,6 +306,17 @@ const CommunityFoodReferenceSchema = z.object({
   removed: z.boolean().optional(),
 });
 
+const CommunityIngredientReferenceSchema = z.object({
+  communityId: z.string().min(1),
+  pinnedVersion: z.number().int().min(1),
+  contributorName: z.string().min(1),
+  contributorAvatarUrl: z.string().optional(),
+  addedAt: z.string(),
+  forked: z.boolean().optional(),
+  forkedIngredientId: z.string().min(1).optional(),
+  removed: z.boolean().optional(),
+});
+
 export const AppStateSchema = z.object({
   schemaVersion: z.literal(STORAGE_KEYS.SCHEMA_VERSION),
   onboardingCompleted: z.boolean().optional().default(false),
@@ -415,6 +440,23 @@ export const AppStateSchema = z.object({
         return true;
       });
     }),
+  publishedCommunityIngredients: z
+    .record(z.string(), PublishedCommunityFoodMetaSchema)
+    .optional()
+    .default({})
+    .transform((v) => v),
+  communityIngredientRefs: z
+    .array(CommunityIngredientReferenceSchema)
+    .optional()
+    .default([])
+    .transform((refs) => {
+      const seen = new Set<string>();
+      return refs.filter((ref) => {
+        if (seen.has(ref.communityId)) return false;
+        seen.add(ref.communityId);
+        return true;
+      });
+    }),
 });
 
 const memoryFallback: Record<string, string> = {};
@@ -518,6 +560,8 @@ export function createDefaultAppState(now: Date = new Date()): PersistedAppState
     publicProfile: null,
     publishedCommunityFoods: {},
     communityFoodRefs: [],
+    publishedCommunityIngredients: {},
+    communityIngredientRefs: [],
   };
 }
 
