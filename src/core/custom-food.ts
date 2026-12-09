@@ -52,6 +52,7 @@ export interface CustomFoodDraft {
   imageUrl?: string | null;
   videoUrl?: string;
   ingredients?: CustomFoodIngredientInput[];
+  shareToCommunity?: boolean;
 }
 
 export interface ValidateCustomFoodOptions {

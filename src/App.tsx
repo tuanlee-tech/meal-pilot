@@ -24,12 +24,19 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
   const hydrated = useAppStore((s) => s.hydrated);
   const initAuthAndHydrate = useAppStore((s) => s.initAuthAndHydrate);
   const showOnboarding = useAppStore((s) => shouldShowOnboarding(s));
+  const authPromptRequestedAt = useAppStore((s) => s.authPromptRequestedAt);
   const isDark = themeMode === 'dark';
 
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
   const [authSheetOpen, setAuthSheetOpen] = useState(false);
   const [authSheetMounted, setAuthSheetMounted] = useState(false);
   if (authSheetOpen && !authSheetMounted) setAuthSheetMounted(true);
+
+  useEffect(() => {
+    if (authPromptRequestedAt > 0) {
+      setAuthSheetOpen(true);
+    }
+  }, [authPromptRequestedAt]);
 
   const handleRequestAuth = useCallback(() => {
     if (onRequestAuth) {

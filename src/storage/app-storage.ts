@@ -2,6 +2,7 @@ import { get as idbGet, set as idbSet } from 'idb-keyval';
 import { z } from 'zod';
 import {
   AUTH_CONSTANTS,
+  COMMUNITY_CATALOG_CONSTANTS,
   CUSTOM_FOOD_CONSTANTS,
   MEAL_STRUCTURE_CONSTANTS,
   NUTRITION_CONSTANTS,
@@ -10,6 +11,7 @@ import {
 } from '../config/constants';
 import { ENV } from '../config/env';
 import { resolveScopedStorageKey, type AuthScope } from '../core/auth-scope';
+import type { PublicProfile, PublishedCommunityFoodMeta } from '../core/community-catalog';
 import { calculateNutritionPlan } from '../core/calculator';
 import {
   buildDefaultIngredientCatalog,
@@ -116,6 +118,8 @@ export interface PersistedAppState {
   gasUrl: string;
   themeMode: 'dark' | 'light';
   osTheme: 'ios' | 'material';
+  publicProfile: PublicProfile | null;
+  publishedCommunityFoods: Record<string, PublishedCommunityFoodMeta>;
 }
 
 const CatalogIngredientSchema = z.object({
@@ -251,6 +255,23 @@ const MetabolicAdjustmentSchema = z.object({
   referenceBodyFatPct: z.number().nonnegative().nullable(),
 });
 
+const PublicProfileSchema = z.object({
+  displayName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(COMMUNITY_CATALOG_CONSTANTS.MAX_DISPLAY_NAME_LENGTH)
+    .refine((v) => !v.includes('@')),
+  avatarUrl: z.string().optional(),
+});
+
+const PublishedCommunityFoodMetaSchema = z.object({
+  communityId: z.string().min(1),
+  ownerId: z.string().min(1),
+  isShared: z.boolean(),
+  latestVersion: z.number().int().min(1),
+});
+
 export const AppStateSchema = z.object({
   schemaVersion: z.literal(STORAGE_KEYS.SCHEMA_VERSION),
   onboardingCompleted: z.boolean().optional().default(false),
@@ -356,6 +377,12 @@ export const AppStateSchema = z.object({
   gasUrl: z.string(),
   themeMode: z.enum(['dark', 'light']),
   osTheme: z.enum(['ios', 'material']),
+  publicProfile: PublicProfileSchema.nullable().optional().default(null),
+  publishedCommunityFoods: z
+    .record(z.string(), PublishedCommunityFoodMetaSchema)
+    .optional()
+    .default({})
+    .transform((v) => v),
 });
 
 const memoryFallback: Record<string, string> = {};
@@ -456,6 +483,8 @@ export function createDefaultAppState(now: Date = new Date()): PersistedAppState
     gasUrl: '',
     themeMode: 'dark',
     osTheme: 'ios',
+    publicProfile: null,
+    publishedCommunityFoods: {},
   };
 }
 

@@ -15,6 +15,8 @@ export interface SupabaseRawUser {
   user_metadata?: {
     full_name?: string;
     name?: string;
+    avatar_url?: string;
+    picture?: string;
   } | null;
   app_metadata?: {
     provider?: string;
@@ -64,10 +66,12 @@ function mapSupabaseUser(raw: SupabaseRawUser | null | undefined): AuthUser | nu
   const provider: AuthProvider | undefined =
     providerRaw === 'google' || providerRaw === 'email' ? providerRaw : undefined;
   const displayName = raw.user_metadata?.full_name || raw.user_metadata?.name || undefined;
+  const avatarUrl = raw.user_metadata?.avatar_url || raw.user_metadata?.picture || undefined;
   return {
     id: raw.id,
     email: raw.email ?? '',
     displayName,
+    ...(avatarUrl ? { avatarUrl } : {}),
     provider,
   };
 }

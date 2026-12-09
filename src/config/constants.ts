@@ -281,3 +281,14 @@ export const CLOUD_SYNC_CONSTANTS = {
   UNCONFIGURED_MESSAGE: AUTH_CONSTANTS.UNCONFIGURED_MESSAGE,
 } as const;
 
+export const COMMUNITY_CATALOG_CONSTANTS = {
+  PROFILES_TABLE: 'public_profiles',
+  FOODS_TABLE: 'community_foods',
+  FOOD_VERSIONS_TABLE: 'community_food_versions',
+  QUEUE_KEY_PREFIX: 'fitmacro_community_queue_v1:',
+  MAX_DISPLAY_NAME_LENGTH: 50,
+  DEFAULT_LIST_LIMIT: 50,
+  OFFLINE_SHARE_SAVED_MESSAGE: 'Đã lưu món ăn. Sẽ tự đồng bộ lên Cộng đồng khi có mạng.',
+  UNCONFIGURED_MESSAGE: AUTH_CONSTANTS.UNCONFIGURED_MESSAGE,
+} as const;
+

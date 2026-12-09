@@ -1,0 +1,379 @@
+import { COMMUNITY_CATALOG_CONSTANTS, CUSTOM_FOOD_CONSTANTS } from '../config/constants';
+import type { CatalogIngredient, FoodIngredient, FoodItem } from '../types/domain';
+import type { AuthScope, AuthUser } from './auth-scope';
+import { computeFoodNutritionTotals, projectFoodWithCatalog } from './ingredient-catalog';
+import { isLocalMealMediaRef } from './meal-image';
+
+export interface PublicProfile {
+  displayName: string;
+  avatarUrl?: string;
+}
+
+export interface PublishedCommunityFoodMeta {
+  communityId: string;
+  ownerId: string;
+  isShared: boolean;
+  latestVersion: number;
+}
+
+export interface CommunityFoodPayload {
+  name: string;
+  baseCalories: number;
+  baseProtein: number;
+  baseCarbs: number;
+  baseFat: number;
+  prepNote: string;
+  imageUrl?: string;
+  videoUrl?: string;
+  ingredients: FoodIngredient[];
+}
+
+export interface CommunityFoodItem {
+  communityId: string;
+  ownerId: string;
+  status: 'active' | 'archived' | 'hidden' | 'removed';
+  latestVersion: number;
+  contributorName: string;
+  contributorAvatarUrl?: string;
+  updatedAt: string;
+  payload: CommunityFoodPayload;
+}
+
+export type CommunityAdapterFailure = {
+  ok: false;
+  reason: 'unconfigured' | 'offline' | 'error';
+  error: string;
+};
+
+export type CommunityProfileFetchResult =
+  | { ok: true; profile: PublicProfile | null }
+  | CommunityAdapterFailure;
+
+export type CommunityProfileUpsertResult =
+  | { ok: true; profile: PublicProfile }
+  | CommunityAdapterFailure;
+
+export type CommunityFoodPublishResult =
+  | { ok: true; communityId: string; version: number; updatedAt: string }
+  | CommunityAdapterFailure;
+
+export type CommunityFoodArchiveResult =
+  | { ok: true; communityId: string; updatedAt: string }
+  | CommunityAdapterFailure;
+
+export type CommunityFoodListResult =
+  | { ok: true; items: CommunityFoodItem[] }
+  | CommunityAdapterFailure;
+
+export interface CommunityCatalogAdapter {
+  isConfigured: () => boolean;
+  getPublicProfile: (userId: string) => Promise<CommunityProfileFetchResult>;
+  upsertPublicProfile: (userId: string, profile: PublicProfile) => Promise<CommunityProfileUpsertResult>;
+  publishCommunityFood: (params: {
+    communityId: string;
+    ownerId: string;
+    payload: CommunityFoodPayload;
+  }) => Promise<CommunityFoodPublishResult>;
+  archiveCommunityFood: (params: {
+    communityId: string;
+    ownerId: string;
+  }) => Promise<CommunityFoodArchiveResult>;
+  listCommunityFoods: (options?: { limit?: number }) => Promise<CommunityFoodListResult>;
+}
+
+export type CommunityQueueFoodOp =
+  | {
+      kind: 'publish';
+      foodId: string;
+      communityId: string;
+      payload: CommunityFoodPayload;
+      queuedAt: string;
+    }
+  | {
+      kind: 'archive';
+      foodId: string;
+      communityId: string;
+      queuedAt: string;
+    };
+
+export interface PendingCommunitySyncQueue {
+  profilePending: boolean;
+  foodOps: CommunityQueueFoodOp[];
+}
+
+export interface CommunityQueueStorageLike {
+  getItem: (key: string) => Promise<string | null>;
+  setItem: (key: string, value: string) => Promise<void>;
+}
+
+export function validateCommunityDisplayName(
+  rawName: string,
+): { ok: true; displayName: string } | { ok: false; error: string } {
+  const displayName = rawName.trim().replace(/\s+/g, ' ');
+  if (!displayName) {
+    return { ok: false, error: 'Vui lòng nhập Tên hiển thị cộng đồng' };
+  }
+  if (displayName.includes('@')) {
+    return { ok: false, error: 'Vui lòng đặt tên hiển thị thay vì địa chỉ email' };
+  }
+  if (displayName.length > COMMUNITY_CATALOG_CONSTANTS.MAX_DISPLAY_NAME_LENGTH) {
+    return {
+      ok: false,
+      error: `Tên hiển thị cộng đồng tối đa ${COMMUNITY_CATALOG_CONSTANTS.MAX_DISPLAY_NAME_LENGTH} ký tự`,
+    };
+  }
+  return { ok: true, displayName };
+}
+
+export function resolveEffectivePublicProfile(
+  persistedProfile: PublicProfile | null | undefined,
+  authUser: AuthUser | null | undefined,
+): PublicProfile | null {
+  if (persistedProfile) {
+    const validated = validateCommunityDisplayName(persistedProfile.displayName);
+    if (validated.ok) {
+      const avatarUrl = persistedProfile.avatarUrl?.trim() || authUser?.avatarUrl?.trim() || undefined;
+      return {
+        displayName: validated.displayName,
+        ...(avatarUrl ? { avatarUrl } : {}),
+      };
+    }
+  }
+
+  if (!authUser?.displayName) {
+    return null;
+  }
+
+  const normalizedEmail = authUser.email.trim().toLowerCase();
+  const validated = validateCommunityDisplayName(authUser.displayName);
+  if (!validated.ok || validated.displayName.toLowerCase() === normalizedEmail) {
+    return null;
+  }
+
+  const avatarUrl = authUser.avatarUrl?.trim() || undefined;
+  return {
+    displayName: validated.displayName,
+    ...(avatarUrl ? { avatarUrl } : {}),
+  };
+}
+
+export function getContributorInitial(displayName: string): string {
+  const trimmed = displayName.trim();
+  if (!trimmed) {
+    return 'N';
+  }
+  return trimmed.charAt(0).toUpperCase();
+}
+
+function sanitizeCommunityImageUrl(imageUrl: string | undefined): string | undefined {
+  const trimmed = typeof imageUrl === 'string' ? imageUrl.trim() : '';
+  if (!trimmed || isLocalMealMediaRef(trimmed)) {
+    return undefined;
+  }
+  return trimmed;
+}
+
+export function buildCommunityFoodPayload(
+  food: FoodItem,
+  ingredientCatalog?: readonly CatalogIngredient[],
+): { ok: true; payload: CommunityFoodPayload } | { ok: false; error: string } {
+  const trimmedName = food.name.trim();
+  if (!trimmedName) {
+    return { ok: false, error: 'Vui lòng nhập tên món ăn' };
+  }
+  if (trimmedName.length > CUSTOM_FOOD_CONSTANTS.MAX_NAME_LENGTH) {
+    return {
+      ok: false,
+      error: `Tên món ăn tối đa ${CUSTOM_FOOD_CONSTANTS.MAX_NAME_LENGTH} ký tự`,
+    };
+  }
+  if (!food.ingredients || food.ingredients.length === 0) {
+    return { ok: false, error: 'Món chia sẻ cho cộng đồng cần có ít nhất 1 nguyên liệu' };
+  }
+
+  const projected =
+    ingredientCatalog && ingredientCatalog.length > 0
+      ? projectFoodWithCatalog(food, ingredientCatalog, { forceRecompute: true })
+      : food;
+
+  const clonedIngredients: FoodIngredient[] = [];
+  for (const ing of projected.ingredients) {
+    const ingName = ing.name.trim();
+    if (!ingName || !Number.isFinite(ing.baseAmount) || ing.baseAmount <= 0) {
+      return { ok: false, error: 'Nguyên liệu trong món chia sẻ phải có tên và định lượng hợp lệ' };
+    }
+    const cleanImg = sanitizeCommunityImageUrl(ing.imageUrl);
+    const cloned: FoodIngredient = {
+      ingredientId: ing.ingredientId,
+      name: ingName,
+      baseAmount: ing.baseAmount,
+      unit: ing.unit,
+      unitCategory: ing.unitCategory,
+      groceryCategory: ing.groceryCategory,
+      pricePerUnitVnd: ing.pricePerUnitVnd,
+      ...(ing.portionNote ? { portionNote: ing.portionNote } : {}),
+      ...(ing.calories !== undefined ? { calories: ing.calories } : {}),
+      ...(ing.proteinGrams !== undefined ? { proteinGrams: ing.proteinGrams } : {}),
+      ...(ing.carbsGrams !== undefined ? { carbsGrams: ing.carbsGrams } : {}),
+      ...(ing.fatGrams !== undefined ? { fatGrams: ing.fatGrams } : {}),
+      ...(typeof ing.scalable === 'boolean' ? { scalable: ing.scalable } : {}),
+      ...(cleanImg ? { imageUrl: cleanImg } : {}),
+    };
+    clonedIngredients.push(cloned);
+  }
+
+  const totals = computeFoodNutritionTotals(clonedIngredients);
+  const resolvedCalories =
+    totals.baseCalories > 0 ? totals.baseCalories : Math.round(projected.baseCalories);
+  if (!Number.isFinite(resolvedCalories) || resolvedCalories <= 0) {
+    return {
+      ok: false,
+      error: 'Món chia sẻ cho cộng đồng cần có tổng năng lượng lớn hơn 0 kcal',
+    };
+  }
+
+  const cleanFoodImage = sanitizeCommunityImageUrl(projected.imageUrl);
+  const cleanVideoUrl = projected.videoUrl?.trim() || undefined;
+
+  return {
+    ok: true,
+    payload: {
+      name: trimmedName,
+      baseCalories: resolvedCalories,
+      baseProtein: totals.baseCalories > 0 ? totals.baseProtein : projected.baseProtein,
+      baseCarbs: totals.baseCalories > 0 ? totals.baseCarbs : projected.baseCarbs,
+      baseFat: totals.baseCalories > 0 ? totals.baseFat : projected.baseFat,
+      prepNote: projected.prepNote.trim(),
+      ...(cleanFoodImage ? { imageUrl: cleanFoodImage } : {}),
+      ...(cleanVideoUrl ? { videoUrl: cleanVideoUrl } : {}),
+      ingredients: clonedIngredients,
+    },
+  };
+}
+
+export function generateCommunityId(): string {
+  const cryptoObj = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (cryptoObj && typeof cryptoObj.randomUUID === 'function') {
+    return cryptoObj.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+    const r = (Math.random() * 16) | 0;
+    const v = ch === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+export function resolveCommunityQueueStorageKey(scope: AuthScope): string {
+  return `${COMMUNITY_CATALOG_CONSTANTS.QUEUE_KEY_PREFIX}${scope}`;
+}
+
+export async function readPendingCommunityQueue(
+  adapter: CommunityQueueStorageLike,
+  scope: AuthScope,
+): Promise<PendingCommunitySyncQueue> {
+  try {
+    const raw = await adapter.getItem(resolveCommunityQueueStorageKey(scope));
+    if (!raw) {
+      return { profilePending: false, foodOps: [] };
+    }
+    const parsed = JSON.parse(raw) as Partial<PendingCommunitySyncQueue>;
+    const foodOps = Array.isArray(parsed.foodOps)
+      ? parsed.foodOps.filter(
+          (op): op is CommunityQueueFoodOp =>
+            Boolean(op) &&
+            typeof op === 'object' &&
+            (op.kind === 'publish' || op.kind === 'archive') &&
+            typeof op.foodId === 'string' &&
+            typeof op.communityId === 'string',
+        )
+      : [];
+    return {
+      profilePending: Boolean(parsed.profilePending),
+      foodOps,
+    };
+  } catch {
+    return { profilePending: false, foodOps: [] };
+  }
+}
+
+export async function writePendingCommunityQueue(
+  adapter: CommunityQueueStorageLike,
+  scope: AuthScope,
+  queue: PendingCommunitySyncQueue,
+): Promise<void> {
+  try {
+    await adapter.setItem(resolveCommunityQueueStorageKey(scope), JSON.stringify(queue));
+  } catch {
+    // Bỏ qua lỗi ghi hàng đợi cục bộ để không gián đoạn luồng chính
+  }
+}
+
+export function enqueueCommunityProfileSync(
+  queue: PendingCommunitySyncQueue,
+): PendingCommunitySyncQueue {
+  return {
+    ...queue,
+    profilePending: true,
+  };
+}
+
+export function markCommunityProfileSynced(
+  queue: PendingCommunitySyncQueue,
+): PendingCommunitySyncQueue {
+  return {
+    ...queue,
+    profilePending: false,
+  };
+}
+
+export function enqueueCommunityFoodPublish(
+  queue: PendingCommunitySyncQueue,
+  op: {
+    foodId: string;
+    communityId: string;
+    payload: CommunityFoodPayload;
+    queuedAt?: string;
+  },
+): PendingCommunitySyncQueue {
+  const nextOp: CommunityQueueFoodOp = {
+    kind: 'publish',
+    foodId: op.foodId,
+    communityId: op.communityId,
+    payload: op.payload,
+    queuedAt: op.queuedAt ?? new Date().toISOString(),
+  };
+  return {
+    ...queue,
+    foodOps: [...queue.foodOps.filter((item) => item.communityId !== op.communityId), nextOp],
+  };
+}
+
+export function enqueueCommunityFoodArchive(
+  queue: PendingCommunitySyncQueue,
+  op: {
+    foodId: string;
+    communityId: string;
+    queuedAt?: string;
+  },
+): PendingCommunitySyncQueue {
+  const nextOp: CommunityQueueFoodOp = {
+    kind: 'archive',
+    foodId: op.foodId,
+    communityId: op.communityId,
+    queuedAt: op.queuedAt ?? new Date().toISOString(),
+  };
+  return {
+    ...queue,
+    foodOps: [...queue.foodOps.filter((item) => item.communityId !== op.communityId), nextOp],
+  };
+}
+
+export function dequeueCommunityFoodOp(
+  queue: PendingCommunitySyncQueue,
+  communityId: string,
+): PendingCommunitySyncQueue {
+  return {
+    ...queue,
+    foodOps: queue.foodOps.filter((item) => item.communityId !== communityId),
+  };
+}

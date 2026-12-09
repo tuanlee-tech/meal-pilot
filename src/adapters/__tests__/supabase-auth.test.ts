@@ -44,7 +44,10 @@ describe('supabase-auth adapter', () => {
               user: {
                 id: 'usr-google-1',
                 email: 'Tuan@Example.com',
-                user_metadata: { full_name: 'Tuan Lee' },
+                user_metadata: {
+                  full_name: 'Tuan Lee',
+                  avatar_url: 'https://lh3.googleusercontent.com/a/tuan.jpg',
+                },
                 app_metadata: { provider: 'google' },
               },
             },
@@ -97,6 +100,7 @@ describe('supabase-auth adapter', () => {
       id: 'usr-google-1',
       email: 'Tuan@Example.com',
       displayName: 'Tuan Lee',
+      avatarUrl: 'https://lh3.googleusercontent.com/a/tuan.jpg',
       provider: 'google',
     });
 

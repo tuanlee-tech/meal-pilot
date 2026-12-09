@@ -168,6 +168,15 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
   const defaultFoodOverrides = useAppStore((s) => s.defaultFoodOverrides);
   const deletedDefaultFoodIds = useAppStore((s) => s.deletedDefaultFoodIds);
   const ingredientCatalog = useAppStore((s) => s.ingredientCatalog);
+  const authUser = useAppStore((s) => s.authUser);
+  const authScope = useAppStore((s) => s.authScope);
+  const publicProfile = useAppStore((s) => s.publicProfile);
+  const publishedCommunityFoods = useAppStore((s) => s.publishedCommunityFoods);
+  const communityFoods = useAppStore((s) => s.communityFoods);
+  const communityLoading = useAppStore((s) => s.communityLoading);
+  const savePublicProfile = useAppStore((s) => s.savePublicProfile);
+  const refreshCommunityFoods = useAppStore((s) => s.refreshCommunityFoods);
+  const requestAuthPrompt = useAppStore((s) => s.requestAuthPrompt);
   const addCustomFoodStore = useAppStore((s) => s.addCustomFood);
   const updateCustomFoodStore = useAppStore((s) => s.updateCustomFood);
   const deleteCustomFoodStore = useAppStore((s) => s.deleteCustomFood);
@@ -393,6 +402,15 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
     defaultFoodOverrides,
     deletedDefaultFoodIds,
     ingredientCatalog,
+    authUser,
+    authScope,
+    publicProfile,
+    publishedCommunityFoods,
+    communityFoods,
+    communityLoading,
+    savePublicProfile,
+    refreshCommunityFoods,
+    requestAuthPrompt,
     catalogById,
     filteredCatalogIngredients,
     ingSearchQuery,

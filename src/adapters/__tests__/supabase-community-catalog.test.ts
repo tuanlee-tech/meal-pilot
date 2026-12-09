@@ -1,0 +1,275 @@
+import { describe, expect, it, vi } from 'vitest';
+import { CLOUD_SYNC_CONSTANTS, COMMUNITY_CATALOG_CONSTANTS } from '../../config/constants';
+import {
+  createSupabaseCommunityCatalogAdapter,
+  type SupabaseCommunityClientLike,
+} from '../supabase-community-catalog';
+
+const SAMPLE_PAYLOAD = {
+  name: 'Ức gà áp chảo',
+  baseCalories: 230,
+  baseProtein: 46,
+  baseCarbs: 0,
+  baseFat: 3,
+  prepNote: 'Áp chảo 5 phút',
+  ingredients: [
+    {
+      ingredientId: 'ing_chicken_breast',
+      name: 'Ức gà phi lê',
+      baseAmount: 200,
+      unit: 'g' as const,
+      unitCategory: 'protein_meat' as const,
+      groceryCategory: 'meat_seafood' as const,
+      pricePerUnitVnd: 120,
+      calories: 230,
+      proteinGrams: 46,
+      carbsGrams: 0,
+      fatGrams: 3,
+    },
+  ],
+};
+
+describe('supabase-community-catalog adapter', () => {
+  it('trả về unconfigured và không gọi clientFactory khi chưa cấu hình env', async () => {
+    const clientFactory = vi.fn();
+    const adapter = createSupabaseCommunityCatalogAdapter({
+      url: '',
+      anonKey: '',
+      clientFactory,
+    });
+
+    expect(adapter.isConfigured()).toBe(false);
+    expect(await adapter.getPublicProfile('u1')).toEqual({
+      ok: false,
+      reason: 'unconfigured',
+      error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+    });
+    expect(await adapter.listCommunityFoods()).toEqual({
+      ok: false,
+      reason: 'unconfigured',
+      error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+    });
+    expect(clientFactory).not.toHaveBeenCalled();
+  });
+
+  it('trả về offline khi thiết bị ngoại tuyến và không gọi clientFactory', async () => {
+    const clientFactory = vi.fn();
+    const adapter = createSupabaseCommunityCatalogAdapter({
+      url: 'https://example.supabase.co',
+      anonKey: 'anon-key',
+      isOnline: () => false,
+      clientFactory,
+    });
+
+    expect(await adapter.upsertPublicProfile('u1', { displayName: 'Minh Anh' })).toEqual({
+      ok: false,
+      reason: 'offline',
+      error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE,
+    });
+    expect(
+      await adapter.publishCommunityFood({
+        communityId: 'comm-1',
+        ownerId: 'u1',
+        payload: SAMPLE_PAYLOAD,
+      }),
+    ).toEqual({
+      ok: false,
+      reason: 'offline',
+      error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE,
+    });
+    expect(clientFactory).not.toHaveBeenCalled();
+  });
+
+  it('đọc và ghi public_profiles, từ chối tên chứa email trước khi gọi Supabase', async () => {
+    const maybeSingle = vi.fn().mockResolvedValueOnce({
+      data: {
+        user_id: 'u1',
+        display_name: 'Minh Anh',
+        avatar_url: 'https://example.com/a.jpg',
+      },
+      error: null,
+    });
+    const eq = vi.fn(() => ({ maybeSingle }));
+    const select = vi.fn(() => ({ eq }));
+    const upsertSingle = vi.fn().mockResolvedValueOnce({
+      data: {
+        user_id: 'u1',
+        display_name: 'Bếp Nhà Minh',
+        avatar_url: null,
+      },
+      error: null,
+    });
+    const upsertSelect = vi.fn(() => ({ single: upsertSingle }));
+    const upsert = vi.fn(() => ({ select: upsertSelect }));
+
+    const mockClient = {
+      from: vi.fn((table: string) => {
+        expect(table).toBe(COMMUNITY_CATALOG_CONSTANTS.PROFILES_TABLE);
+        return { select, upsert };
+      }),
+    } as unknown as SupabaseCommunityClientLike;
+
+    const adapter = createSupabaseCommunityCatalogAdapter({
+      url: 'https://example.supabase.co',
+      anonKey: 'anon-key',
+      isOnline: () => true,
+      clientFactory: async () => mockClient,
+    });
+
+    const fetched = await adapter.getPublicProfile('u1');
+    expect(fetched).toEqual({
+      ok: true,
+      profile: { displayName: 'Minh Anh', avatarUrl: 'https://example.com/a.jpg' },
+    });
+
+    const badUpsert = await adapter.upsertPublicProfile('u1', { displayName: 'bad@email.com' });
+    expect(badUpsert).toEqual({
+      ok: false,
+      reason: 'error',
+      error: 'Vui lòng đặt tên hiển thị thay vì địa chỉ email',
+    });
+    expect(upsert).not.toHaveBeenCalled();
+
+    const okUpsert = await adapter.upsertPublicProfile('u1', { displayName: 'Bếp Nhà Minh' });
+    expect(okUpsert).toEqual({
+      ok: true,
+      profile: { displayName: 'Bếp Nhà Minh' },
+    });
+  });
+
+  it('publishCommunityFood tạo mới v1, tăng lên v2 khi cập nhật, archiveCommunityFood đổi status sang archived và listCommunityFoods gộp profile + version', async () => {
+    const foodsRows = new Map<
+      string,
+      { id: string; owner_id: string; status: string; latest_version: number; updated_at: string }
+    >();
+    const versionRows: Array<{ community_id: string; version: number; payload: unknown }> = [];
+    const profileRows = new Map<
+      string,
+      { user_id: string; display_name: string; avatar_url: string | null }
+    >([
+      ['u1', { user_id: 'u1', display_name: 'Minh Anh', avatar_url: 'https://example.com/a.jpg' }],
+    ]);
+
+    const mockClient: SupabaseCommunityClientLike = {
+      from: (table: string) => {
+        if (table === COMMUNITY_CATALOG_CONSTANTS.FOODS_TABLE) {
+          return {
+            select: () => ({
+              eq: (col: string, val: string) => {
+                if (col === 'id') {
+                  return {
+                    maybeSingle: async () => ({
+                      data: foodsRows.get(val) ?? null,
+                      error: null,
+                    }),
+                  };
+                }
+                return {
+                  order: () => ({
+                    limit: async () => ({
+                      data: Array.from(foodsRows.values()).filter((r) => r.status === val),
+                      error: null,
+                    }),
+                  }),
+                };
+              },
+            }),
+            insert: (row: {
+              id: string;
+              owner_id: string;
+              status: string;
+              latest_version: number;
+              updated_at: string;
+            }) => ({
+              select: () => ({
+                single: async () => {
+                  foodsRows.set(row.id, row);
+                  return { data: row, error: null };
+                },
+              }),
+            }),
+            update: (patch: Record<string, unknown>) => ({
+              eq: (_col1: string, idVal: string) => ({
+                eq: (_col2: string, _ownerVal: string) => ({
+                  select: () => ({
+                    single: async () => {
+                      const existing = foodsRows.get(idVal);
+                      if (!existing) return { data: null, error: { message: 'Not found' } };
+                      const next = { ...existing, ...patch } as typeof existing;
+                      foodsRows.set(idVal, next);
+                      return { data: next, error: null };
+                    },
+                  }),
+                }),
+              }),
+            }),
+          } as unknown as ReturnType<SupabaseCommunityClientLike['from']>;
+        }
+
+        if (table === COMMUNITY_CATALOG_CONSTANTS.FOOD_VERSIONS_TABLE) {
+          return {
+            insert: async (row: { community_id: string; version: number; payload: unknown }) => {
+              versionRows.push(row);
+              return { error: null };
+            },
+            select: () => ({
+              in: async (_col: string, ids: string[]) => ({
+                data: versionRows.filter((v) => ids.includes(v.community_id)),
+                error: null,
+              }),
+            }),
+          } as unknown as ReturnType<SupabaseCommunityClientLike['from']>;
+        }
+
+        return {
+          select: () => ({
+            in: async (_col: string, ids: string[]) => ({
+              data: ids.map((id) => profileRows.get(id)).filter(Boolean),
+              error: null,
+            }),
+          }),
+        } as unknown as ReturnType<SupabaseCommunityClientLike['from']>;
+      },
+    };
+
+    const adapter = createSupabaseCommunityCatalogAdapter({
+      url: 'https://example.supabase.co',
+      anonKey: 'anon-key',
+      isOnline: () => true,
+      clientFactory: async () => mockClient,
+    });
+
+    const v1 = await adapter.publishCommunityFood({
+      communityId: 'comm-1',
+      ownerId: 'u1',
+      payload: SAMPLE_PAYLOAD,
+    });
+    expect(v1).toMatchObject({ ok: true, communityId: 'comm-1', version: 1 });
+
+    const v2 = await adapter.publishCommunityFood({
+      communityId: 'comm-1',
+      ownerId: 'u1',
+      payload: { ...SAMPLE_PAYLOAD, name: 'Ức gà áp chảo v2' },
+    });
+    expect(v2).toMatchObject({ ok: true, communityId: 'comm-1', version: 2 });
+
+    const listed = await adapter.listCommunityFoods();
+    expect(listed.ok).toBe(true);
+    if (listed.ok) {
+      expect(listed.items).toHaveLength(1);
+      expect(listed.items[0].latestVersion).toBe(2);
+      expect(listed.items[0].payload.name).toBe('Ức gà áp chảo v2');
+      expect(listed.items[0].contributorName).toBe('Minh Anh');
+      expect(listed.items[0].contributorAvatarUrl).toBe('https://example.com/a.jpg');
+    }
+
+    const archived = await adapter.archiveCommunityFood({
+      communityId: 'comm-1',
+      ownerId: 'u1',
+    });
+    expect(archived.ok).toBe(true);
+
+    const listedAfterArchive = await adapter.listCommunityFoods();
+    expect(listedAfterArchive).toEqual({ ok: true, items: [] });
+  });
+});

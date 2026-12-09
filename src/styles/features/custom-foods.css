@@ -461,3 +461,114 @@ button.fm-food-image-action-btn.is-danger,
   font-size: 11.5px;
   color: var(--fm-text-muted);
 }
+
+/* Community Sharing (Ticket 01) */
+.fm-community-share-card {
+  margin: 10px 16px 4px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--fm-surface);
+  border: 1px solid var(--fm-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fm-community-share-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fm-community-share-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.fm-community-share-title {
+  font-size: var(--fm-text-body-sm);
+  font-weight: 600;
+  color: var(--fm-text-primary);
+}
+
+.fm-community-share-sub {
+  margin-top: 2px;
+  font-size: var(--fm-text-caption);
+  color: var(--fm-text-muted);
+  line-height: 1.35;
+}
+
+.fm-community-guest-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--fm-border);
+}
+
+.fm-community-guest-hint {
+  font-size: var(--fm-text-caption);
+  color: var(--fm-text-muted);
+  line-height: 1.35;
+  flex: 1;
+  min-width: 0;
+}
+
+.fm-community-guest-row .fm-swap-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.fm-contributor-byline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.fm-contributor-avatar {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid var(--fm-border);
+}
+
+.fm-contributor-initial {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: rgba(18, 183, 106, 0.16);
+  color: var(--f7-theme-color);
+  font-size: 9.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.fm-contributor-name {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--fm-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fm-catalog-tag.is-yours {
+  background: rgba(18, 183, 106, 0.14);
+  color: var(--f7-theme-color);
+}
+
+button.dialog-button {
+  border: none;
+  flex: 1 1 0;
+  cursor: pointer;
+  font-family: inherit;
+}

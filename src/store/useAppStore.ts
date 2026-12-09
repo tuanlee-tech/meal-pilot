@@ -2,6 +2,7 @@ import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import {
   AUTH_CONSTANTS,
+  COMMUNITY_CATALOG_CONSTANTS,
   ERROR_CODES,
   INGREDIENT_CATALOG_CONSTANTS,
   MEAL_STRUCTURE_CONSTANTS,
@@ -15,6 +16,16 @@ import type {
   AuthUser,
 } from '../core/auth-scope';
 import type { CloudSyncAdapter, CloudSyncStatus } from '../core/cloud-sync';
+import {
+  buildCommunityFoodPayload,
+  generateCommunityId,
+  resolveEffectivePublicProfile,
+  validateCommunityDisplayName,
+  type CommunityCatalogAdapter,
+  type CommunityFoodItem,
+  type CommunityFoodPayload,
+  type PublicProfile,
+} from '../core/community-catalog';
 import { calculateNutritionPlan } from '../core/calculator';
 import {
   validateCustomFoodInput,
@@ -84,6 +95,7 @@ import {
 
 const loadMealMedia = () => import('../storage/meal-media-storage');
 const loadCloudSyncRuntime = () => import('./cloud-sync-runtime');
+const loadCommunitySyncRuntime = () => import('./community-sync-runtime');
 import type {
   BaselineCheckpoint,
   BodyProfileInput,
@@ -119,6 +131,16 @@ interface AppStore extends PersistedAppState {
   lastSyncedAt: string | null;
   syncError: string | null;
   syncPending: boolean;
+  communityFoods: CommunityFoodItem[];
+  communityLoading: boolean;
+  authPromptRequestedAt: number;
+  requestAuthPrompt: () => void;
+  setCommunityCatalogAdapter: (adapter?: CommunityCatalogAdapter) => void;
+  savePublicProfile: (
+    displayName: string,
+    avatarUrl?: string,
+  ) => { ok: true; profile: PublicProfile } | { ok: false; error: string };
+  refreshCommunityFoods: () => Promise<void>;
   setStorageAdapter: (adapter?: AsyncStorageAdapter) => void;
   setAuthAdapter: (adapter?: AuthAdapter) => void;
   setCloudSyncAdapter: (adapter?: CloudSyncAdapter) => void;
@@ -262,6 +284,8 @@ export function extractPersistedState(state: AppStore): PersistedAppState {
     gasUrl: state.gasUrl,
     themeMode: state.themeMode,
     osTheme: state.osTheme,
+    publicProfile: state.publicProfile,
+    publishedCommunityFoods: state.publishedCommunityFoods,
   };
 }
 
@@ -338,6 +362,7 @@ const initial = hasIndexedDbRuntime ? createDefaultAppState() : loadAppState();
 let activeHydrationPromise: Promise<void> | null = null;
 let customAuthAdapter: AuthAdapter | undefined;
 let customCloudSyncAdapter: CloudSyncAdapter | undefined;
+let customCommunityCatalogAdapter: CommunityCatalogAdapter | undefined;
 let cloudSyncRuntimeOptions: { debounceMs?: number; isOnline?: () => boolean } | undefined;
 let loadedCloudSyncRuntime: Awaited<ReturnType<typeof loadCloudSyncRuntime>> | null = null;
 let pendingPreloadSync: {
@@ -384,6 +409,58 @@ function buildCloudSyncContext(
     getAuthSwitchSequence: () => authSwitchSequence,
     getDebounceMs: () => cloudSyncRuntimeOptions?.debounceMs,
   };
+}
+
+function isCommunityCatalogEnabled(): boolean {
+  if (customCommunityCatalogAdapter) {
+    return customCommunityCatalogAdapter.isConfigured();
+  }
+  return isSupabaseConfigured();
+}
+
+function buildCommunityRuntimeContext(
+  set: (partial: Partial<AppStore>) => void,
+  get: () => AppStore,
+) {
+  return {
+    getState: get,
+    setState: set,
+    persistPublishedMeta: (
+      foodId: string,
+      patch: Partial<AppStore['publishedCommunityFoods'][string]>,
+    ) => {
+      const current = get().publishedCommunityFoods[foodId];
+      if (!current) return;
+      persistAndSet(set, get, {
+        publishedCommunityFoods: {
+          ...get().publishedCommunityFoods,
+          [foodId]: { ...current, ...patch },
+        },
+      });
+    },
+    persistPublicProfile: (profile: PublicProfile) => {
+      persistAndSet(set, get, { publicProfile: profile });
+    },
+    resolveAdapter: async () => {
+      const runtime = await loadCommunitySyncRuntime();
+      return runtime.resolveCommunityCatalogAdapter(customCommunityCatalogAdapter);
+    },
+    isEnabled: isCommunityCatalogEnabled,
+    isOnline: isNetworkOnline,
+  };
+}
+
+function scheduleCommunityQueueDrain(
+  set: (partial: Partial<AppStore>) => void,
+  get: () => AppStore,
+): void {
+  const { authUser, authScope } = get();
+  if (!authUser || authScope === AUTH_CONSTANTS.GUEST_SCOPE || !isCommunityCatalogEnabled()) {
+    return;
+  }
+  void loadCommunitySyncRuntime().then((runtime) =>
+    runtime.drainPendingCommunityQueue(buildCommunityRuntimeContext(set, get)),
+  );
 }
 
 function resetCloudSyncScheduler(): void {
@@ -447,6 +524,47 @@ export const useAppStore = create<AppStore>((set, get) => ({
   lastSyncedAt: null,
   syncError: null,
   syncPending: false,
+  communityFoods: [],
+  communityLoading: false,
+  authPromptRequestedAt: 0,
+
+  requestAuthPrompt: () => {
+    set({ authPromptRequestedAt: Date.now() });
+  },
+
+  setCommunityCatalogAdapter: (adapter) => {
+    customCommunityCatalogAdapter = adapter;
+  },
+
+  savePublicProfile: (displayName, avatarUrl) => {
+    const validated = validateCommunityDisplayName(displayName);
+    if (!validated.ok) {
+      return validated;
+    }
+    const state = get();
+    const resolvedAvatar =
+      avatarUrl?.trim() || state.authUser?.avatarUrl?.trim() || state.publicProfile?.avatarUrl;
+    const nextProfile: PublicProfile = {
+      displayName: validated.displayName,
+      ...(resolvedAvatar ? { avatarUrl: resolvedAvatar } : {}),
+    };
+    persistAndSet(set, get, { publicProfile: nextProfile });
+    if (state.authUser && state.authScope !== AUTH_CONSTANTS.GUEST_SCOPE) {
+      const targetScope = state.authScope;
+      void loadCommunitySyncRuntime().then(async (runtime) => {
+        await runtime.enqueueProfileSyncRuntime(targetScope);
+        if (isNetworkOnline() && isCommunityCatalogEnabled()) {
+          await runtime.drainPendingCommunityQueue(buildCommunityRuntimeContext(set, get));
+        }
+      });
+    }
+    return { ok: true, profile: nextProfile };
+  },
+
+  refreshCommunityFoods: async () => {
+    const runtime = await loadCommunitySyncRuntime();
+    await runtime.refreshCommunityFoodsRuntime(buildCommunityRuntimeContext(set, get));
+  },
 
   setStorageAdapter: (adapter) => {
     setActiveAsyncStorageAdapter(adapter);
@@ -493,6 +611,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     if (state.syncPending || state.syncStatus === 'offline' || state.syncStatus === 'error') {
       void get().syncNow({ silent: true });
     }
+    scheduleCommunityQueueDrain(set, get);
     void resolveCloudSyncRuntime().then((r) => r.onNetworkOnline(buildCloudSyncContext(set, get)));
   },
 
@@ -530,6 +649,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
       bumpAuthSwitchSequence: () => ++authSwitchSequence,
       resetScheduler: resetCloudSyncScheduler,
     });
+    if (!user) {
+      set({ communityFoods: [], communityLoading: false });
+    } else {
+      scheduleCommunityQueueDrain(set, get);
+    }
   },
 
   initAuthAndHydrate: async () => {
@@ -1141,6 +1265,64 @@ export const useAppStore = create<AppStore>((set, get) => ({
       return validated;
     }
     const nextCatalog = upsertMissingIngredientsToCatalog(state.ingredientCatalog, validated.item);
+
+    if (draft.shareToCommunity) {
+      if (!state.authUser || state.authScope === AUTH_CONSTANTS.GUEST_SCOPE) {
+        return { ok: false, error: 'Vui lòng đăng nhập tài khoản để chia sẻ món ăn với cộng đồng' };
+      }
+      const effectiveProfile = resolveEffectivePublicProfile(state.publicProfile, state.authUser);
+      if (!effectiveProfile) {
+        return { ok: false, error: 'Vui lòng đặt Tên hiển thị cộng đồng trước khi chia sẻ' };
+      }
+      const packaged = buildCommunityFoodPayload(validated.item, nextCatalog);
+      if (!packaged.ok) {
+        return packaged;
+      }
+
+      const communityId = generateCommunityId();
+      const hadPersistedProfile = Boolean(state.publicProfile);
+      const nextPublished = {
+        ...state.publishedCommunityFoods,
+        [validated.item.id]: {
+          communityId,
+          ownerId: state.authUser.id,
+          isShared: true,
+          latestVersion: 1,
+        },
+      };
+
+      persistAndSet(set, get, {
+        customFoods: [validated.item, ...state.customFoods],
+        ingredientCatalog: nextCatalog,
+        publicProfile: effectiveProfile,
+        publishedCommunityFoods: nextPublished,
+      });
+
+      const targetScope = state.authScope;
+      void loadCommunitySyncRuntime().then(async (runtime) => {
+        if (!hadPersistedProfile) {
+          await runtime.enqueueProfileSyncRuntime(targetScope);
+        }
+        await runtime.enqueueFoodPublishRuntime({
+          scope: targetScope,
+          foodId: validated.item.id,
+          communityId,
+          payload: packaged.payload,
+        });
+        if (isNetworkOnline() && isCommunityCatalogEnabled()) {
+          await runtime.drainPendingCommunityQueue(buildCommunityRuntimeContext(set, get));
+        }
+      });
+
+      get().showToast(
+        isNetworkOnline()
+          ? `Đã thêm "${validated.item.name}" và chia sẻ lên Cộng đồng!`
+          : COMMUNITY_CATALOG_CONSTANTS.OFFLINE_SHARE_SAVED_MESSAGE,
+        isNetworkOnline() ? 'success' : 'info',
+      );
+      return { ok: true, item: validated.item };
+    }
+
     persistAndSet(set, get, {
       customFoods: [validated.item, ...state.customFoods],
       ingredientCatalog: nextCatalog,
@@ -1177,6 +1359,65 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }
     const nextCustomFoods = state.customFoods.map((item) => (item.id === foodId ? updatedItem : item));
     const nextCatalog = upsertMissingIngredientsToCatalog(state.ingredientCatalog, updatedItem);
+
+    const prevMeta = state.publishedCommunityFoods[foodId];
+    const isOwnerMeta = Boolean(prevMeta && state.authUser && prevMeta.ownerId === state.authUser.id);
+    const wasShared = Boolean(prevMeta?.isShared && isOwnerMeta);
+    const nextShared =
+      typeof draft.shareToCommunity === 'boolean' ? draft.shareToCommunity : wasShared;
+
+    let nextPublished = state.publishedCommunityFoods;
+    let nextProfile = state.publicProfile;
+    let communityOp:
+      | { kind: 'publish'; communityId: string; payload: CommunityFoodPayload; enqueueProfile: boolean }
+      | { kind: 'archive'; communityId: string }
+      | null = null;
+
+    if (nextShared) {
+      if (!state.authUser || state.authScope === AUTH_CONSTANTS.GUEST_SCOPE) {
+        return { ok: false, error: 'Vui lòng đăng nhập tài khoản để chia sẻ món ăn với cộng đồng' };
+      }
+      const effectiveProfile = resolveEffectivePublicProfile(state.publicProfile, state.authUser);
+      if (!effectiveProfile) {
+        return { ok: false, error: 'Vui lòng đặt Tên hiển thị cộng đồng trước khi chia sẻ' };
+      }
+      const packaged = buildCommunityFoodPayload(updatedItem, nextCatalog);
+      if (!packaged.ok) {
+        return packaged;
+      }
+
+      const communityId = isOwnerMeta && prevMeta ? prevMeta.communityId : generateCommunityId();
+      const nextVersion = isOwnerMeta && prevMeta ? prevMeta.latestVersion + 1 : 1;
+      nextPublished = {
+        ...state.publishedCommunityFoods,
+        [foodId]: {
+          communityId,
+          ownerId: state.authUser.id,
+          isShared: true,
+          latestVersion: nextVersion,
+        },
+      };
+      nextProfile = effectiveProfile;
+      communityOp = {
+        kind: 'publish',
+        communityId,
+        payload: packaged.payload,
+        enqueueProfile: !state.publicProfile,
+      };
+    } else if (wasShared && prevMeta) {
+      nextPublished = {
+        ...state.publishedCommunityFoods,
+        [foodId]: {
+          ...prevMeta,
+          isShared: false,
+        },
+      };
+      communityOp = {
+        kind: 'archive',
+        communityId: prevMeta.communityId,
+      };
+    }
+
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
     const nextPool = getEffectiveFoodPool({
       customFoods: nextCustomFoods,
@@ -1193,8 +1434,41 @@ export const useAppStore = create<AppStore>((set, get) => ({
       customFoods: nextCustomFoods,
       ingredientCatalog: nextCatalog,
       days: nextDays,
+      publicProfile: nextProfile,
+      publishedCommunityFoods: nextPublished,
     });
-    get().showToast(`Đã cập nhật "${updatedItem.name}" và đồng bộ thực đơn tuần!`);
+
+    if (communityOp && state.authUser && state.authScope !== AUTH_CONSTANTS.GUEST_SCOPE) {
+      const targetScope = state.authScope;
+      void loadCommunitySyncRuntime().then(async (runtime) => {
+        if (communityOp.kind === 'publish') {
+          if (communityOp.enqueueProfile) {
+            await runtime.enqueueProfileSyncRuntime(targetScope);
+          }
+          await runtime.enqueueFoodPublishRuntime({
+            scope: targetScope,
+            foodId,
+            communityId: communityOp.communityId,
+            payload: communityOp.payload,
+          });
+        } else {
+          await runtime.enqueueFoodArchiveRuntime({
+            scope: targetScope,
+            foodId,
+            communityId: communityOp.communityId,
+          });
+        }
+        if (isNetworkOnline() && isCommunityCatalogEnabled()) {
+          await runtime.drainPendingCommunityQueue(buildCommunityRuntimeContext(set, get));
+        }
+      });
+    }
+
+    if (communityOp && !isNetworkOnline()) {
+      get().showToast(COMMUNITY_CATALOG_CONSTANTS.OFFLINE_SHARE_SAVED_MESSAGE, 'info');
+    } else {
+      get().showToast(`Đã cập nhật "${updatedItem.name}" và đồng bộ thực đơn tuần!`);
+    }
     return { ok: true, item: updatedItem };
   },
 
@@ -1218,11 +1492,34 @@ export const useAppStore = create<AppStore>((set, get) => ({
       mealStructure: state.mealStructure,
       foodDatabase: nextPool,
     });
+    const prevMeta = state.publishedCommunityFoods[foodId];
+    const nextPublished = { ...state.publishedCommunityFoods };
+    delete nextPublished[foodId];
+
     persistAndSet(set, get, {
       customFoods: nextCustomFoods,
       excludedFoodIds: nextExcluded,
       days: nextDays,
+      publishedCommunityFoods: nextPublished,
     });
+    if (
+      prevMeta &&
+      state.authUser &&
+      state.authScope !== AUTH_CONSTANTS.GUEST_SCOPE &&
+      prevMeta.ownerId === state.authUser.id
+    ) {
+      const targetScope = state.authScope;
+      void loadCommunitySyncRuntime().then(async (runtime) => {
+        await runtime.enqueueFoodArchiveRuntime({
+          scope: targetScope,
+          foodId,
+          communityId: prevMeta.communityId,
+        });
+        if (isNetworkOnline() && isCommunityCatalogEnabled()) {
+          await runtime.drainPendingCommunityQueue(buildCommunityRuntimeContext(set, get));
+        }
+      });
+    }
     cleanupFoodImagesForStore(get, [foodId], [deletedItem.imageUrl]);
     get().showToast('Đã xóa món ăn khỏi Kho món và cập nhật lịch ăn tuần', 'info');
   },

@@ -21,11 +21,13 @@ import {
   PlusTinyIcon,
   RefreshIcon,
   SearchGlassIcon,
+  SegmentedTabs,
   SheetPortal,
   TrashIcon,
 } from '../../components/ui';
-import { CUSTOM_FOOD_CONSTANTS, MEAL_IMAGE_CONSTANTS } from '../../config/constants';
+import { AUTH_CONSTANTS, CUSTOM_FOOD_CONSTANTS, MEAL_IMAGE_CONSTANTS } from '../../config/constants';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
+import { resolveEffectivePublicProfile } from '../../core/community-catalog';
 import { type CustomFoodIngredientRef } from '../../core/custom-food';
 import { inferIngredientScalable } from '../../core/food-catalog';
 import {
@@ -57,6 +59,7 @@ import {
   useCustomFoods,
   type FoodCatalogStoreActions,
 } from './useCustomFoods';
+import { ContributorByline } from './ContributorByline';
 
 interface CustomFoodsPageProps {
   f7router?: SubpageRouterLike;
@@ -90,6 +93,10 @@ function safeRevokeObjectUrl(url: string): void {
 }
 
 const SHEET_SELECTOR = '.fm-add-custom-food-sheet';
+const CATALOG_SECTION_OPTIONS: ReadonlyArray<{ id: 'personal' | 'community'; label: string }> = [
+  { id: 'personal', label: 'Kho cá nhân' },
+  { id: 'community', label: 'Cộng đồng' },
+];
 
 function parseOptionalNumber(raw: string, fallback: number): number {
   const normalized = raw.trim().replace(',', '.');
@@ -105,6 +112,15 @@ export function CustomFoodsPage({
 }: CustomFoodsPageProps) {
   const {
     customFoods,
+    authUser,
+    authScope,
+    publicProfile,
+    publishedCommunityFoods,
+    communityFoods,
+    communityLoading,
+    savePublicProfile,
+    refreshCommunityFoods,
+    requestAuthPrompt,
     catalogById,
     filteredCatalogIngredients,
     ingSearchQuery,
@@ -135,6 +151,13 @@ export function CustomFoodsPage({
   const [sheetOpened, setSheetOpened] = useState(false);
   const [editingEntry, setEditingEntry] = useState<CatalogFoodEntry | null>(null);
   const [sheetMode, setSheetMode] = useState<'dish' | 'quick_ingredient'>('dish');
+  const [catalogSection, setCatalogSection] = useState<'personal' | 'community'>('personal');
+  const [shareToCommunity, setShareToCommunity] = useState(false);
+  const [displayNameDialogOpen, setDisplayNameDialogOpen] = useState(false);
+  const [displayNameDraft, setDisplayNameDraft] = useState('');
+  const [displayNameError, setDisplayNameError] = useState<string | null>(null);
+
+  const isGuestMode = !authUser || authScope === AUTH_CONSTANTS.GUEST_SCOPE;
 
   const [name, setName] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
@@ -212,6 +235,10 @@ export function CustomFoodsPage({
     });
     setIsProcessingImage(false);
     setErrorMessage(null);
+    setShareToCommunity(false);
+    setDisplayNameDialogOpen(false);
+    setDisplayNameDraft('');
+    setDisplayNameError(null);
   };
 
   const handleOpenSheet = () => {
@@ -242,6 +269,15 @@ export function CustomFoodsPage({
     });
     setIsProcessingImage(false);
     setErrorMessage(null);
+    const meta = publishedCommunityFoods[item.id];
+    setShareToCommunity(
+      Boolean(
+        entry.origin === 'custom' &&
+          meta?.isShared &&
+          authUser &&
+          meta.ownerId === authUser.id,
+      ),
+    );
     setSheetOpened(true);
   };
 
@@ -385,6 +421,9 @@ export function CustomFoodsPage({
       videoUrl,
       prepNote,
       ingredients: ingredientRefs,
+      ...(editingEntry === null || editingEntry.origin === 'custom'
+        ? { shareToCommunity }
+        : {}),
     };
 
     const result = editingEntry ? saveFoodEdit(editingEntry, draft) : addCustomFood(draft);
@@ -446,6 +485,40 @@ export function CustomFoodsPage({
       .open();
   };
 
+  const handleToggleShareToCommunity = (checked: boolean) => {
+    if (isGuestMode) return;
+    if (!checked) {
+      setShareToCommunity(false);
+      return;
+    }
+    const effectiveProfile = resolveEffectivePublicProfile(publicProfile, authUser);
+    if (!effectiveProfile) {
+      setDisplayNameDraft('');
+      setDisplayNameError(null);
+      setDisplayNameDialogOpen(true);
+      return;
+    }
+    setShareToCommunity(true);
+  };
+
+  const handleConfirmDisplayName = () => {
+    const res = savePublicProfile(displayNameDraft);
+    if (!res.ok) {
+      setDisplayNameError(res.error);
+      return;
+    }
+    setDisplayNameDialogOpen(false);
+    setDisplayNameError(null);
+    setShareToCommunity(true);
+  };
+
+  const handleSelectCatalogSection = (nextSection: 'personal' | 'community') => {
+    setCatalogSection(nextSection);
+    if (nextSection === 'community') {
+      void refreshCommunityFoods();
+    }
+  };
+
   const showEmptyCustomCallout =
     customFoods.length === 0 && originFilter !== 'default' && query.trim().length === 0;
 
@@ -469,6 +542,81 @@ export function CustomFoodsPage({
         initial="hidden"
         animate="visible"
       >
+        <div className="fm-seg-wrap" style={{ paddingTop: '8px' }}>
+          <SegmentedTabs
+            options={CATALOG_SECTION_OPTIONS}
+            value={catalogSection}
+            onChange={handleSelectCatalogSection}
+            layoutGroupId="custom-foods-section-tabs"
+            compact
+            ariaLabel="Chuyển mục Kho cá nhân hoặc Cộng đồng"
+          />
+        </div>
+
+        {catalogSection === 'community' ? (
+          <div>
+            {communityLoading && communityFoods.length === 0 ? (
+              <div
+                className="fm-bento-card"
+                style={{ textAlign: 'center', padding: '24px 18px', color: 'var(--fm-text-muted)' }}
+              >
+                Đang tải món cộng đồng...
+              </div>
+            ) : communityFoods.length === 0 ? (
+              <div
+                className="fm-bento-card"
+                style={{ textAlign: 'center', padding: '24px 18px', color: 'var(--fm-text-muted)' }}
+              >
+                Chưa có món ăn nào được chia sẻ trong Cộng đồng.
+              </div>
+            ) : (
+              <>
+                <BlockTitle>Cộng đồng ({communityFoods.length})</BlockTitle>
+                <List className="fm-catalog-list" mediaList strongIos outlineIos insetIos dividersIos>
+                  {communityFoods.map((item) => {
+                    const isMine = Boolean(authUser && item.ownerId === authUser.id);
+                    const macroLine = `Đạm ${item.payload.baseProtein}g | Tinh bột ${item.payload.baseCarbs}g | Béo ${item.payload.baseFat}g`;
+                    return (
+                      <ListItem
+                        key={item.communityId}
+                        title={item.payload.name}
+                        subtitle={macroLine}
+                      >
+                        {item.payload.imageUrl ? (
+                          <img
+                            slot="media"
+                            src={item.payload.imageUrl}
+                            alt={item.payload.name}
+                            className="fm-catalog-thumb"
+                          />
+                        ) : (
+                          <span
+                            slot="media"
+                            className="fm-catalog-thumb-fallback"
+                            style={{ background: 'var(--fm-surface-subtle)', color: 'var(--fm-text-muted)' }}
+                          >
+                            <MenuPlateIcon size={18} />
+                          </span>
+                        )}
+                        <span slot="after" className="fm-catalog-kcal tabular-nums">
+                          {item.payload.baseCalories} kcal
+                        </span>
+                        <div slot="text" className="fm-catalog-tags">
+                          {isMine && <span className="fm-catalog-tag is-yours">Của bạn</span>}
+                          <ContributorByline
+                            displayName={item.contributorName}
+                            avatarUrl={item.contributorAvatarUrl}
+                          />
+                        </div>
+                      </ListItem>
+                    );
+                  })}
+                </List>
+              </>
+            )}
+          </div>
+        ) : (
+          <>
         <m.div className="fm-catalog-toolbar" variants={widgetItemVariants}>
           <div className="fm-search-wrap">
             <div className="fm-search-box">
@@ -686,6 +834,8 @@ export function CustomFoodsPage({
             </>
           )}
         </m.div>
+          </>
+        )}
       </m.div>
 
       <SheetPortal>
@@ -1225,6 +1375,46 @@ export function CustomFoodsPage({
                 </button>
               </Block>
 
+              {(editingEntry === null || editingEntry.origin === 'custom') && (
+                <div className="fm-community-share-card">
+                  <div className="fm-community-share-row">
+                    <div className="fm-community-share-text">
+                      <div className="fm-community-share-title">Chia sẻ cho cộng đồng</div>
+                      <div className="fm-community-share-sub">
+                        {isGuestMode
+                          ? 'Đăng nhập tài khoản để chia sẻ món ăn với cộng đồng'
+                          : 'Công khai công thức món ăn kèm tên hiển thị của bạn'}
+                      </div>
+                    </div>
+                    <label className="toggle toggle-init">
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        aria-label="Chia sẻ cho cộng đồng"
+                        checked={isGuestMode ? false : shareToCommunity}
+                        disabled={isGuestMode}
+                        onChange={(e) => handleToggleShareToCommunity(e.target.checked)}
+                      />
+                      <span className="toggle-icon" />
+                    </label>
+                  </div>
+                  {isGuestMode && (
+                    <div className="fm-community-guest-row">
+                      <span className="fm-community-guest-hint">
+                        Chế độ Khách chưa thể chia sẻ lên cộng đồng.
+                      </span>
+                      <button
+                        type="button"
+                        className="fm-swap-pill is-primary-soft"
+                        onClick={requestAuthPrompt}
+                      >
+                        Đăng nhập
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <Block style={{ marginTop: '16px' }}>
                 <button
                   type="button"
@@ -1262,6 +1452,76 @@ export function CustomFoodsPage({
             </PageContent>
           )}
         </Sheet>
+
+        {displayNameDialogOpen && (
+          <>
+            <div
+              className="dialog-backdrop backdrop-in"
+              onClick={() => setDisplayNameDialogOpen(false)}
+            />
+            <div
+              className="dialog dialog-buttons-2 modal-in"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="community-display-name-title"
+              style={{ display: 'block' }}
+            >
+              <div className="dialog-inner">
+                <div id="community-display-name-title" className="dialog-title">
+                  Tên hiển thị cộng đồng
+                </div>
+                <div className="dialog-text">
+                  Tên này sẽ hiển thị cùng món ăn bạn chia sẻ (không dùng email).
+                </div>
+                <div className="dialog-input-field">
+                  <input
+                    type="text"
+                    className="dialog-input"
+                    aria-label="Tên hiển thị cộng đồng"
+                    placeholder="VD: Bếp Nhà Minh"
+                    maxLength={50}
+                    value={displayNameDraft}
+                    onChange={(e) => {
+                      setDisplayNameDraft(e.target.value);
+                      if (displayNameError) setDisplayNameError(null);
+                    }}
+                  />
+                </div>
+                {displayNameError && (
+                  <div
+                    role="alert"
+                    style={{
+                      marginTop: '8px',
+                      color: '#ef4444',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      textAlign: 'left',
+                    }}
+                  >
+                    {displayNameError}
+                  </div>
+                )}
+              </div>
+              <div className="dialog-buttons">
+                <button
+                  type="button"
+                  className="dialog-button"
+                  onClick={() => setDisplayNameDialogOpen(false)}
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  className="dialog-button dialog-button-bold"
+                  aria-label="Xác nhận tên hiển thị"
+                  onClick={handleConfirmDisplayName}
+                >
+                  Xác nhận
+                </button>
+              </div>
+            </div>
+          </>
+        )}
       </SheetPortal>
     </>
   );
