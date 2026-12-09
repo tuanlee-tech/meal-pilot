@@ -49,6 +49,7 @@ function createInMemoryCommunityAdapter(options?: { isOnline?: () => boolean }) 
     }
   >();
   const versions = new Map<string, CommunityFoodPayload>();
+  const publicImages = new Map<string, Blob>();
   let seq = 0;
 
   const adapter: CommunityCatalogAdapter = {
@@ -152,9 +153,22 @@ function createInMemoryCommunityAdapter(options?: { isOnline?: () => boolean }) 
       }
       return { ok: true as const, statuses };
     }),
+    uploadCommunityFoodImage: vi.fn(async ({ ownerId, communityId, blob, version }) => {
+      if (options?.isOnline && !options.isOnline()) {
+        return { ok: false as const, reason: 'offline' as const, error: 'offline' };
+      }
+      const suffix = typeof version === 'number' && version >= 1 ? `-v${version}` : '';
+      const path = `${ownerId}/${communityId}${suffix}.webp`;
+      publicImages.set(path, blob);
+      return {
+        ok: true as const,
+        path,
+        publicUrl: `https://cdn.example.test/storage/v1/object/public/community-images/${path}`,
+      };
+    }),
   };
 
-  return { adapter, profiles, foods, versions };
+  return { adapter, profiles, foods, versions, publicImages };
 }
 
 async function openCustomFoodsSubpage(container: HTMLElement) {
@@ -1453,5 +1467,245 @@ describe('Community Sharing Ticket 03 (Lifecycle: Update, Fork, Removed)', () =>
     expect(screen.getByText('Salad gà nướng')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Có bản cập nhật/i })).not.toBeInTheDocument();
     expect(useAppStore.getState().communityFoodRefs[0].removed).toBe(true);
+  });
+
+  it('Ticket 04: sao chép ảnh tùy chỉnh sang vùng công khai khi đăng/cập nhật Món cộng đồng và hiển thị cho người khác', async () => {
+    const {
+      createLocalMealMediaStore,
+      setActiveLocalMealMediaStore,
+    } = await import('../../storage/meal-media-storage');
+    const mediaMap = new Map<string, Blob>();
+    setActiveLocalMealMediaStore(
+      createLocalMealMediaStore({
+        idb: {
+          get: async (k) => mediaMap.get(k),
+          set: async (k, v) => {
+            mediaMap.set(k, v);
+          },
+          del: async (k) => {
+            mediaMap.delete(k);
+          },
+          clear: async () => {
+            mediaMap.clear();
+          },
+        },
+        hasIndexedDb: true,
+        urlHost: {
+          createObjectURL: (b) => `blob:test/${b.size}`,
+          revokeObjectURL: () => {},
+        },
+      }),
+    );
+
+    const { adapter, versions, publicImages } = createInMemoryCommunityAdapter();
+    useAppStore.getState().setCommunityCatalogAdapter(adapter);
+
+    const fresh = createDefaultAppState(new Date('2026-12-09T00:00:00.000Z'));
+    useAppStore.setState({
+      ...fresh,
+      hydrated: true,
+      onboardingCompleted: true,
+      authScope: 'user:author-img-1',
+      authUser: {
+        id: 'author-img-1',
+        email: 'author@example.com',
+        displayName: 'Bếp Minh',
+        avatarUrl: 'https://cdn.example.test/avatars/minh.jpg',
+        provider: 'google',
+      },
+      publicProfile: {
+        displayName: 'Bếp Minh',
+        avatarUrl: 'https://cdn.example.test/avatars/minh.jpg',
+      },
+      toast: null,
+    });
+
+    const addRes = useAppStore.getState().addCustomFood(
+      {
+        name: 'Cơm gà áp chảo',
+        prepNote: 'Áp chảo 6 phút',
+        ingredients: [{ ingredientId: 'ing_chicken_breast', baseAmount: 180 }],
+        shareToCommunity: true,
+      },
+      { deferCommunitySync: true },
+    );
+    expect(addRes.ok).toBe(true);
+    if (!addRes.ok) return;
+
+    const dishBlob = new Blob(['dish-webp-1'], { type: 'image/webp' });
+    await useAppStore
+      .getState()
+      .setFoodCustomImage(addRes.item.id, dishBlob, { silent: true, communitySync: 'flush' });
+
+    await waitFor(() => {
+      expect(adapter.publishCommunityFood).toHaveBeenCalledTimes(1);
+    });
+    expect(adapter.uploadCommunityFoodImage).toHaveBeenCalledTimes(1);
+
+    const publishedMeta = useAppStore.getState().publishedCommunityFoods[addRes.item.id];
+    expect(publishedMeta).toBeDefined();
+    const v1Payload = versions.get(`${publishedMeta.communityId}::1`);
+    expect(v1Payload?.imageUrl).toBe(
+      `https://cdn.example.test/storage/v1/object/public/community-images/author-img-1/${publishedMeta.communityId}-v1.webp`,
+    );
+    expect(publicImages.has(`author-img-1/${publishedMeta.communityId}-v1.webp`)).toBe(true);
+
+    // Cập nhật ảnh mới -> tăng version lên v2 với URL công khai mới
+    const dishBlob2 = new Blob(['dish-webp-2-updated'], { type: 'image/webp' });
+    await useAppStore
+      .getState()
+      .setFoodCustomImage(addRes.item.id, dishBlob2, { silent: true });
+
+    await waitFor(() => {
+      expect(adapter.publishCommunityFood).toHaveBeenCalledTimes(2);
+    });
+    const v2Payload = versions.get(`${publishedMeta.communityId}::2`);
+    expect(v2Payload?.imageUrl).toBe(
+      `https://cdn.example.test/storage/v1/object/public/community-images/author-img-1/${publishedMeta.communityId}-v2.webp`,
+    );
+
+    // Đăng thêm món không có ảnh để kiểm tra hiển thị an toàn
+    useAppStore.getState().addCustomFood({
+      name: 'Trứng luộc đơn giản',
+      prepNote: '',
+      ingredients: [{ ingredientId: 'ing_egg', baseAmount: 2 }],
+      shareToCommunity: true,
+    });
+    await waitFor(() => {
+      expect(adapter.publishCommunityFood).toHaveBeenCalledTimes(3);
+    });
+
+    // Chuyển sang người dùng khác (không có quyền vào media riêng tư của tác giả)
+    mediaMap.clear();
+    const viewerFresh = createDefaultAppState(new Date('2026-12-09T00:00:00.000Z'));
+    useAppStore.setState({
+      ...viewerFresh,
+      hydrated: true,
+      onboardingCompleted: true,
+      authScope: 'user:viewer-img-2',
+      authUser: {
+        id: 'viewer-img-2',
+        email: 'viewer@example.com',
+        provider: 'email',
+      },
+      toast: null,
+    });
+
+    const { container } = render(<App />);
+    await openCustomFoodsSubpage(container);
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Cộng đồng' }));
+    const dishImg = (await screen.findByAltText('Cơm gà áp chảo')) as HTMLImageElement;
+    expect(dishImg.src).toContain(
+      `https://cdn.example.test/storage/v1/object/public/community-images/author-img-1/${publishedMeta.communityId}-v2.webp`,
+    );
+    expect(screen.getByText('Trứng luộc đơn giản')).toBeInTheDocument();
+
+    // Thêm món có ảnh về Kho món cá nhân
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm vào Kho món: Cơm gà áp chảo' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Kho cá nhân' }));
+
+    const personalDishImg = (await screen.findByAltText('Cơm gà áp chảo')) as HTMLImageElement;
+    expect(personalDishImg.src).toContain('community-images');
+
+    // Mở chi tiết món cộng đồng -> thấy ảnh món ăn; khi ảnh lỗi sẽ fallback sạch sẽ
+    fireEvent.click(personalDishImg);
+    expect(await screen.findByText('Chi tiết món cộng đồng')).toBeInTheDocument();
+    fireEvent.error(personalDishImg);
+
+    setActiveLocalMealMediaStore(undefined);
+  });
+
+  it('Ticket 04: resetFoodImage trên món đang chia sẻ đăng phiên bản mới không có ảnh và hỗ trợ chia sẻ ảnh khi offline rồi đồng bộ lại', async () => {
+    const {
+      createLocalMealMediaStore,
+      setActiveLocalMealMediaStore,
+    } = await import('../../storage/meal-media-storage');
+    const mediaMap = new Map<string, Blob>();
+    setActiveLocalMealMediaStore(
+      createLocalMealMediaStore({
+        idb: {
+          get: async (k) => mediaMap.get(k),
+          set: async (k, v) => {
+            mediaMap.set(k, v);
+          },
+          del: async (k) => {
+            mediaMap.delete(k);
+          },
+          clear: async () => {
+            mediaMap.clear();
+          },
+        },
+        hasIndexedDb: true,
+        urlHost: {
+          createObjectURL: (b) => `blob:test/${b.size}`,
+          revokeObjectURL: () => {},
+        },
+      }),
+    );
+
+    let online = false;
+    const { adapter, versions } = createInMemoryCommunityAdapter({ isOnline: () => online });
+    useAppStore.getState().setCommunityCatalogAdapter(adapter);
+    const onLineSpy = vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);
+
+    try {
+      const fresh = createDefaultAppState(new Date('2026-12-09T00:00:00.000Z'));
+      useAppStore.setState({
+        ...fresh,
+        hydrated: true,
+        onboardingCompleted: true,
+        authScope: 'user:author-offline-1',
+        authUser: {
+          id: 'author-offline-1',
+          email: 'offline@example.com',
+          displayName: 'Bếp Offline',
+          provider: 'google',
+        },
+        publicProfile: { displayName: 'Bếp Offline' },
+        toast: null,
+      });
+
+      const addRes = useAppStore.getState().addCustomFood(
+        {
+          name: 'Bún bò offline',
+          prepNote: '',
+          ingredients: [{ ingredientId: 'ing_chicken_breast', baseAmount: 150 }],
+          shareToCommunity: true,
+        },
+        { deferCommunitySync: true },
+      );
+      expect(addRes.ok).toBe(true);
+      if (!addRes.ok) return;
+
+      const blob = new Blob(['offline-webp'], { type: 'image/webp' });
+      await useAppStore
+        .getState()
+        .setFoodCustomImage(addRes.item.id, blob, { silent: true, communitySync: 'flush' });
+
+      expect(adapter.uploadCommunityFoodImage).not.toHaveBeenCalled();
+
+      render(<App />);
+
+      // Có mạng trở lại -> xả hàng đợi, sao chép ảnh sang community-images và publish v1
+      online = true;
+      window.dispatchEvent(new Event('online'));
+
+      await waitFor(() => {
+        expect(adapter.publishCommunityFood).toHaveBeenCalledTimes(1);
+      });
+      const meta = useAppStore.getState().publishedCommunityFoods[addRes.item.id];
+      expect(versions.get(`${meta.communityId}::1`)?.imageUrl).toContain('community-images');
+
+      // Xóa ảnh -> publish v2 không còn imageUrl
+      await useAppStore.getState().resetFoodImage(addRes.item.id, { silent: true });
+      await waitFor(() => {
+        expect(adapter.publishCommunityFood).toHaveBeenCalledTimes(2);
+      });
+      expect(versions.get(`${meta.communityId}::2`)?.imageUrl).toBeUndefined();
+    } finally {
+      onLineSpy.mockRestore();
+      setActiveLocalMealMediaStore(undefined);
+    }
   });
 });

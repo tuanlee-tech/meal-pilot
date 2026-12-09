@@ -118,6 +118,41 @@ function parseOptionalNumber(raw: string, fallback: number): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+function CatalogFoodThumb({
+  imageUrl,
+  alt,
+}: {
+  imageUrl?: string;
+  alt: string;
+  slot?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [imageUrl]);
+
+  if (!imageUrl || failed) {
+    return (
+      <span
+        className="fm-catalog-thumb-fallback"
+        style={{ background: 'var(--fm-surface-subtle)', color: 'var(--fm-text-muted)' }}
+      >
+        <MenuPlateIcon size={18} />
+      </span>
+    );
+  }
+
+  return (
+    <img
+      {...resolveMealImageAttrs(imageUrl, { kind: 'thumbnail' })}
+      alt={alt}
+      className="fm-catalog-thumb"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 export function CustomFoodsPage({
   f7router,
   actionsOverride,
@@ -465,17 +500,30 @@ export function CustomFoodsPage({
         : {}),
     };
 
-    const result = editingEntry ? saveFoodEdit(editingEntry, draft) : addCustomFood(draft);
+    const hasDeferredImageAction =
+      (editingEntry === null || editingEntry.origin === 'custom') &&
+      pendingImageAction.kind !== 'keep';
+
+    const result = editingEntry
+      ? saveFoodEdit(editingEntry, draft, { deferCommunitySync: hasDeferredImageAction })
+      : addCustomFood(draft, { deferCommunitySync: hasDeferredImageAction });
 
     if (!result.ok) {
       setErrorMessage(result.error);
       return;
     }
 
+    const communitySyncMode = hasDeferredImageAction ? 'flush' : 'publish';
     if (pendingImageAction.kind === 'replace') {
-      await setFoodCustomImage(result.item.id, pendingImageAction.blob, { silent: true });
+      await setFoodCustomImage(result.item.id, pendingImageAction.blob, {
+        silent: true,
+        communitySync: communitySyncMode,
+      });
     } else if (pendingImageAction.kind === 'reset') {
-      await resetFoodImage(result.item.id, { silent: true });
+      await resetFoodImage(result.item.id, {
+        silent: true,
+        communitySync: communitySyncMode,
+      });
     }
 
     resetForm();
@@ -741,22 +789,11 @@ export function CustomFoodsPage({
                             title={item.payload.name}
                             subtitle={macroLine}
                           >
-                            {item.payload.imageUrl ? (
-                              <img
-                                slot="media"
-                                src={item.payload.imageUrl}
-                                alt={item.payload.name}
-                                className="fm-catalog-thumb"
-                              />
-                            ) : (
-                              <span
-                                slot="media"
-                                className="fm-catalog-thumb-fallback"
-                                style={{ background: 'var(--fm-surface-subtle)', color: 'var(--fm-text-muted)' }}
-                              >
-                                <MenuPlateIcon size={18} />
-                              </span>
-                            )}
+                            <CatalogFoodThumb
+                              slot="media"
+                              imageUrl={item.payload.imageUrl}
+                              alt={item.payload.name}
+                            />
                             <span slot="after" className="fm-catalog-kcal tabular-nums">
                               {item.payload.baseCalories} kcal
                             </span>
@@ -953,21 +990,12 @@ export function CustomFoodsPage({
                   const macroLine = `Đạm ${entry.item.baseProtein}g | Tinh bột ${entry.item.baseCarbs}g | Béo ${entry.item.baseFat}g`;
 
                   const resolvedListImage = resolveCatalogImage(entry.item.id, entry.item.imageUrl);
-                  const mediaEl = resolvedListImage ? (
-                    <img
+                  const mediaEl = (
+                    <CatalogFoodThumb
                       slot="media"
-                      {...resolveMealImageAttrs(resolvedListImage, { kind: 'thumbnail' })}
+                      imageUrl={resolvedListImage}
                       alt={entry.item.name}
-                      className="fm-catalog-thumb"
                     />
-                  ) : (
-                    <span
-                      slot="media"
-                      className="fm-catalog-thumb-fallback"
-                      style={{ background: 'var(--fm-surface-subtle)', color: 'var(--fm-text-muted)' }}
-                    >
-                      <MenuPlateIcon size={18} />
-                    </span>
                   );
 
                   const lifecycle =
@@ -1801,18 +1829,26 @@ export function CustomFoodsPage({
           </div>
           {communityDetailEntry && (
             <PageContent style={{ paddingTop: 0, paddingBottom: '28px' }}>
-              <div style={{ padding: '0 16px 12px' }}>
-                <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--fm-text-primary)' }}>
-                  {communityDetailEntry.item.name}
-                </div>
-                {communityDetailEntry.communityRef && (
-                  <div style={{ marginTop: '6px' }}>
-                    <ContributorByline
-                      displayName={communityDetailEntry.communityRef.contributorName}
-                      avatarUrl={communityDetailEntry.communityRef.contributorAvatarUrl}
-                    />
-                  </div>
+              <div className="fm-community-detail-head">
+                {communityDetailEntry.item.imageUrl && (
+                  <CatalogFoodThumb
+                    imageUrl={communityDetailEntry.item.imageUrl}
+                    alt={communityDetailEntry.item.name}
+                  />
                 )}
+                <div className="fm-community-detail-head-meta">
+                  <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--fm-text-primary)' }}>
+                    {communityDetailEntry.item.name}
+                  </div>
+                  {communityDetailEntry.communityRef && (
+                    <div style={{ marginTop: '6px' }}>
+                      <ContributorByline
+                        displayName={communityDetailEntry.communityRef.contributorName}
+                        avatarUrl={communityDetailEntry.communityRef.contributorAvatarUrl}
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="fm-food-macro-summary-card">

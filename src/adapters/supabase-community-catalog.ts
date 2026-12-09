@@ -1,7 +1,8 @@
-import { CLOUD_SYNC_CONSTANTS, COMMUNITY_CATALOG_CONSTANTS } from '../config/constants';
+import { CLOUD_SYNC_CONSTANTS, COMMUNITY_CATALOG_CONSTANTS, MEAL_IMAGE_CONSTANTS } from '../config/constants';
 import { ENV, isSupabaseConfigured } from '../config/env';
 import { isLikelyNetworkOfflineError } from '../core/cloud-sync';
 import {
+  buildCommunityFoodImageStoragePath,
   validateCommunityDisplayName,
   type CommunityAdapterFailure,
   type CommunityCatalogAdapter,
@@ -13,6 +14,7 @@ import {
   type CommunityFoodStatusesFetchResult,
   type CommunityFoodStatusSummary,
   type CommunityFoodVersionFetchResult,
+  type CommunityImageUploadResult,
   type CommunityProfileFetchResult,
   type CommunityProfileUpsertResult,
   type PublicProfile,
@@ -39,7 +41,19 @@ interface SupabaseCommunityFoodVersionRow {
   payload: CommunityFoodPayload;
 }
 
+export interface SupabaseCommunityStorageBucketLike {
+  upload: (
+    path: string,
+    fileBody: Blob,
+    options?: { contentType?: string; cacheControl?: string; upsert?: boolean },
+  ) => Promise<{ data: { path?: string } | null; error: { message: string } | null }>;
+  getPublicUrl: (path: string) => { data: { publicUrl: string } };
+}
+
 export interface SupabaseCommunityClientLike {
+  storage?: {
+    from: (bucket: string) => SupabaseCommunityStorageBucketLike;
+  };
   from: (table: string) => {
     select: (columns: string) => {
       eq: (column: string, value: string | number) => {
@@ -617,6 +631,59 @@ export function createSupabaseCommunityCatalogAdapter(
         return { ok: true, statuses };
       } catch (err) {
         return mapFailure(err, isOnline, 'Không thể kiểm tra cập nhật món cộng đồng.');
+      }
+    },
+
+    async uploadCommunityFoodImage(params): Promise<CommunityImageUploadResult> {
+      if (!isConfigured()) {
+        return {
+          ok: false,
+          reason: 'unconfigured',
+          error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+        };
+      }
+      if (!isOnline()) {
+        return { ok: false, reason: 'offline', error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE };
+      }
+
+      try {
+        const storagePath = buildCommunityFoodImageStoragePath(
+          params.ownerId,
+          params.communityId,
+          params.version,
+        );
+        const client = await getClient();
+        if (!client?.storage) {
+          return {
+            ok: false,
+            reason: 'unconfigured',
+            error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+          };
+        }
+
+        const bucket = client.storage.from(COMMUNITY_CATALOG_CONSTANTS.IMAGES_BUCKET_NAME);
+        const { data, error } = await bucket.upload(storagePath, params.blob, {
+          contentType: MEAL_IMAGE_CONSTANTS.CUSTOM_WEBP_MIME,
+          cacheControl: COMMUNITY_CATALOG_CONSTANTS.IMAGES_CACHE_CONTROL_SECONDS,
+          upsert: true,
+        });
+
+        if (error) {
+          return mapFailure(error, isOnline, 'Không thể tải ảnh món cộng đồng lên đám mây.');
+        }
+
+        const resolvedPath = data?.path ?? storagePath;
+        const publicUrl = bucket.getPublicUrl(resolvedPath).data.publicUrl?.trim();
+        if (!publicUrl) {
+          return { ok: false, reason: 'error', error: 'Không thể lấy đường dẫn ảnh công khai.' };
+        }
+        return {
+          ok: true,
+          path: resolvedPath,
+          publicUrl,
+        };
+      } catch (err) {
+        return mapFailure(err, isOnline, 'Không thể tải ảnh món cộng đồng lên đám mây.');
       }
     },
   };

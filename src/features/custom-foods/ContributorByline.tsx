@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { getContributorInitial } from '../../core/community-catalog';
 
 interface ContributorBylineProps {
@@ -12,10 +12,17 @@ export function ContributorByline({
   avatarUrl,
   prefix = 'bởi',
 }: ContributorBylineProps) {
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [avatarUrl]);
+
   const initial = getContributorInitial(displayName);
+  const showAvatar = Boolean(avatarUrl) && !avatarFailed;
   return (
     <span className="fm-contributor-byline">
-      {avatarUrl ? (
+      {showAvatar ? (
         <img
           src={avatarUrl}
           alt={displayName}
@@ -23,6 +30,7 @@ export function ContributorByline({
           width={16}
           height={16}
           referrerPolicy="no-referrer"
+          onError={() => setAvatarFailed(true)}
         />
       ) : (
         <span className="fm-contributor-initial" aria-hidden="true">

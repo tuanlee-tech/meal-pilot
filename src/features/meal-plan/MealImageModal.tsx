@@ -9,7 +9,10 @@ import {
   SheetPortal,
   TrashIcon,
 } from '../../components/ui';
-import { MEAL_IMAGE_CONSTANTS } from '../../config/constants';
+import {
+  MEAL_IMAGE_CONSTANTS,
+} from '../../config/constants';
+import { isCommunityFoodLocalId } from '../../core/community-catalog';
 import { isLocalMealMediaRef, resolveMealImageAttrs } from '../../core/meal-image';
 import defaultFoodDb from '../../data/food-database.json';
 import { useAppStore } from '../../store/useAppStore';
@@ -46,6 +49,7 @@ export function MealImageModal({
   );
   const hasCustomLocalImage = isLocalMealMediaRef(meal?.imageUrl);
   const isDefaultFood = meal ? DEFAULT_FOOD_ID_SET.has(meal.foodId) : false;
+  const isCommunityFood = meal ? isCommunityFoodLocalId(meal.foodId) : false;
 
   const handleClose = () => {
     setErrorMessage(null);
@@ -181,50 +185,54 @@ export function MealImageModal({
                 </div>
               )}
 
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept={MEAL_IMAGE_CONSTANTS.CUSTOM_ACCEPTED_MIME_TYPES}
-                aria-label="Chọn ảnh món ăn"
-                style={{ display: 'none' }}
-                onChange={handleFileChange}
-              />
+              {!isCommunityFood && (
+                <>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept={MEAL_IMAGE_CONSTANTS.CUSTOM_ACCEPTED_MIME_TYPES}
+                    aria-label="Chọn ảnh món ăn"
+                    style={{ display: 'none' }}
+                    onChange={handleFileChange}
+                  />
 
-              <div className="fm-image-modal-actions">
-                <button
-                  type="button"
-                  disabled={isUpdating}
-                  className="fm-btn-primary"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <CameraImageIcon size={16} />
-                  <span>{isUpdating ? 'Đang xử lý ảnh...' : 'Cập nhật ảnh'}</span>
-                </button>
+                  <div className="fm-image-modal-actions">
+                    <button
+                      type="button"
+                      disabled={isUpdating}
+                      className="fm-btn-primary"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <CameraImageIcon size={16} />
+                      <span>{isUpdating ? 'Đang xử lý ảnh...' : 'Cập nhật ảnh'}</span>
+                    </button>
 
-                {hasCustomLocalImage && isDefaultFood && (
-                  <button
-                    type="button"
-                    disabled={isUpdating}
-                    className="fm-btn-soft"
-                    onClick={handleResetImage}
-                  >
-                    <RefreshIcon size={15} />
-                    <span>Khôi phục ảnh mặc định</span>
-                  </button>
-                )}
+                    {hasCustomLocalImage && isDefaultFood && (
+                      <button
+                        type="button"
+                        disabled={isUpdating}
+                        className="fm-btn-soft"
+                        onClick={handleResetImage}
+                      >
+                        <RefreshIcon size={15} />
+                        <span>Khôi phục ảnh mặc định</span>
+                      </button>
+                    )}
 
-                {hasCustomLocalImage && !isDefaultFood && (
-                  <button
-                    type="button"
-                    disabled={isUpdating}
-                    className="fm-btn-danger-soft"
-                    onClick={handleResetImage}
-                  >
-                    <TrashIcon size={15} />
-                    <span>Xóa ảnh</span>
-                  </button>
-                )}
-              </div>
+                    {hasCustomLocalImage && !isDefaultFood && (
+                      <button
+                        type="button"
+                        disabled={isUpdating}
+                        className="fm-btn-danger-soft"
+                        onClick={handleResetImage}
+                      >
+                        <TrashIcon size={15} />
+                        <span>Xóa ảnh</span>
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           )}
         </PageContent>

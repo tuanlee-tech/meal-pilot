@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogIngredient, FoodItem } from '../../types/domain';
 import {
+  attachPublicImageToCommunityPayload,
+  buildCommunityFoodImageStoragePath,
   buildCommunityFoodLocalId,
   buildCommunityFoodPayload,
   buildForkedCommunityFood,
@@ -616,6 +618,79 @@ describe('community-catalog core', () => {
       // Forked ref không còn được materialize thành comm_ hay tìm lại trên thiết bị mới
       expect(resolveAddedCommunityFoodItems([forkedRef], { 'comm-1': cached })).toEqual([]);
       expect(findMissingCommunityFoodRefs([forkedRef], {})).toEqual([]);
+    });
+  });
+
+  describe('Ảnh công khai cho Món cộng đồng (Ticket 04)', () => {
+    it('buildCommunityFoodImageStoragePath tạo đường dẫn an toàn và từ chối segment nguy hiểm', () => {
+      expect(buildCommunityFoodImageStoragePath('user-1', 'comm-1')).toBe('user-1/comm-1.webp');
+      expect(buildCommunityFoodImageStoragePath('user-1', 'comm-1', 2)).toBe(
+        'user-1/comm-1-v2.webp',
+      );
+      expect(() => buildCommunityFoodImageStoragePath('', 'comm-1')).toThrow();
+      expect(() => buildCommunityFoodImageStoragePath('..', 'comm-1')).toThrow();
+      expect(() => buildCommunityFoodImageStoragePath('u/1', 'comm-1')).toThrow();
+      expect(() => buildCommunityFoodImageStoragePath('u1', 'a\\b')).toThrow();
+    });
+
+    it('attachPublicImageToCommunityPayload chỉ gắn URL công khai hợp lệ và bỏ qua media riêng tư hoặc blob:', () => {
+      const basePayload = {
+        name: 'Phở gà',
+        baseCalories: 420,
+        baseProtein: 32,
+        baseCarbs: 52,
+        baseFat: 9,
+        prepNote: 'Nấu nước dùng trong',
+        ingredients: [],
+      };
+
+      const withPublic = attachPublicImageToCommunityPayload(
+        basePayload,
+        'https://cdn.example.test/storage/v1/object/public/community-images/u1/comm-1-v1.webp',
+      );
+      expect(withPublic.imageUrl).toBe(
+        'https://cdn.example.test/storage/v1/object/public/community-images/u1/comm-1-v1.webp',
+      );
+      expect(basePayload).not.toHaveProperty('imageUrl');
+
+      expect(
+        attachPublicImageToCommunityPayload(basePayload, 'media:u1/custom_1.webp').imageUrl,
+      ).toBeUndefined();
+      expect(
+        attachPublicImageToCommunityPayload(basePayload, 'blob:https://app.local/123').imageUrl,
+      ).toBeUndefined();
+      expect(attachPublicImageToCommunityPayload(basePayload, '   ').imageUrl).toBeUndefined();
+    });
+
+    it('hàng đợi offline lưu và khôi phục sourceImageRef hợp lệ khi enqueue publish', async () => {
+      const storage = createMemoryQueueStorage();
+      const payload = {
+        name: 'Bún chả',
+        baseCalories: 500,
+        baseProtein: 28,
+        baseCarbs: 55,
+        baseFat: 18,
+        prepNote: '',
+        ingredients: [],
+      };
+      let queue = await readPendingCommunityQueue(storage, 'user:u1');
+      queue = enqueueCommunityFoodPublish(queue, {
+        foodId: 'custom_1',
+        communityId: 'comm-1',
+        payload,
+        sourceImageRef: 'media:u1/custom_1.webp',
+        queuedAt: '2026-12-09T10:00:00.000Z',
+      });
+      await writePendingCommunityQueue(storage, 'user:u1', queue);
+
+      const loaded = await readPendingCommunityQueue(storage, 'user:u1');
+      expect(loaded.foodOps).toHaveLength(1);
+      expect(loaded.foodOps[0]).toMatchObject({
+        kind: 'publish',
+        foodId: 'custom_1',
+        communityId: 'comm-1',
+        sourceImageRef: 'media:u1/custom_1.webp',
+      });
     });
   });
 });

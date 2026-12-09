@@ -10,14 +10,14 @@ Tạo bucket Storage công khai tách biệt (`community-images`) để phục v
 
 **Blocked by:** community-sharing/issues/02-duyet-tim-va-them-mon-cong-dong.md
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Model tier:** Vừa — bổ sung migration bucket công khai và luồng sao chép/hiển thị ảnh theo mẫu adapter media sẵn có.
 
 ## Acceptance criteria
 
-- [ ] Migration SQL tạo bucket công khai `community-images` với chính sách chỉ cho phép chủ sở hữu ghi/cập nhật và mọi người đọc công khai (kèm hướng dẫn chạy trên Supabase SQL Editor).
-- [ ] Khi đăng hoặc cập nhật **Món cộng đồng** có ảnh tùy chỉnh, ảnh được sao chép sang `community-images` và gắn URL công khai vào phiên bản món.
-- [ ] Bucket `meal-images` giữ nguyên chế độ riêng tư như hiện tại.
-- [ ] Người duyệt mục *"Cộng đồng"* và người đã thêm món thấy đúng ảnh món ăn (và không lỗi khi món không có ảnh).
-- [ ] Viết test trước (TDD red-green), `npm run verify` xanh 100%.
+- [x] Migration SQL tạo bucket công khai `community-images` với chính sách chỉ cho phép chủ sở hữu ghi/cập nhật và mọi người đọc công khai (kèm hướng dẫn chạy trên Supabase SQL Editor).
+- [x] Khi đăng hoặc cập nhật **Món cộng đồng** có ảnh tùy chỉnh, ảnh được sao chép sang `community-images` và gắn URL công khai vào phiên bản món.
+- [x] Bucket `meal-images` giữ nguyên chế độ riêng tư như hiện tại.
+- [x] Người duyệt mục *"Cộng đồng"* và người đã thêm món thấy đúng ảnh món ăn (và không lỗi khi món không có ảnh).
+- [x] Viết test trước (TDD red-green), `npm run verify` xanh 100%.

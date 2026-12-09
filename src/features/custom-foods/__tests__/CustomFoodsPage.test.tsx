@@ -281,7 +281,10 @@ describe('Kho món (CustomFoodsPage & useCustomFoods — Wave 4a)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Lưu món ăn/i }));
 
     await waitFor(() => {
-      expect(resetFoodImageSpy).toHaveBeenCalledWith(customRes.item.id, { silent: true });
+      expect(resetFoodImageSpy).toHaveBeenCalledWith(customRes.item.id, {
+        silent: true,
+        communitySync: 'flush',
+      });
     });
 
     // 2. Mở sửa món mặc định có ảnh tùy chỉnh -> bấm Khôi phục ảnh mặc định -> Lưu -> gọi resetFoodImage
@@ -291,7 +294,10 @@ describe('Kho món (CustomFoodsPage & useCustomFoods — Wave 4a)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Lưu món ăn/i }));
 
     await waitFor(() => {
-      expect(resetFoodImageSpy).toHaveBeenCalledWith(firstDefault.id, { silent: true });
+      expect(resetFoodImageSpy).toHaveBeenCalledWith(firstDefault.id, {
+        silent: true,
+        communitySync: 'publish',
+      });
     });
   });
 });

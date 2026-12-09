@@ -1,6 +1,7 @@
 import { AUTH_CONSTANTS } from '../config/constants';
 import type { AuthScope, AuthUser } from '../core/auth-scope';
 import {
+  attachPublicImageToCommunityPayload,
   dequeueCommunityFoodOp,
   enqueueCommunityFoodArchive,
   enqueueCommunityFoodPublish,
@@ -24,6 +25,7 @@ import {
   type PublishedCommunityFoodMeta,
 } from '../core/community-catalog';
 import { getActiveAsyncStorageAdapter } from '../storage/app-storage';
+import type { SourceMealImageBlobResult } from '../storage/meal-media-storage';
 
 export type CommunityBrowseStatus = 'idle' | 'loading' | 'ready' | 'offline' | 'error';
 
@@ -50,6 +52,7 @@ export interface CommunityRuntimeContext {
   persistPublicProfile: (profile: PublicProfile) => void;
   persistCommunityFoodRefs: (refs: CommunityFoodReference[]) => void;
   resolveAdapter: () => Promise<CommunityCatalogAdapter>;
+  resolveSourceImageBlob: (foodId: string, sourceImageRef: string) => Promise<SourceMealImageBlobResult>;
   isEnabled: () => boolean;
   isOnline: () => boolean;
   onSyncError?: (message: string) => void;
@@ -91,6 +94,7 @@ export async function enqueueFoodPublishRuntime(params: {
   foodId: string;
   communityId: string;
   payload: CommunityFoodPayload;
+  sourceImageRef?: string;
 }): Promise<void> {
   if (params.scope === AUTH_CONSTANTS.GUEST_SCOPE) return;
   return serializeQueueWrite(async () => {
@@ -103,6 +107,7 @@ export async function enqueueFoodPublishRuntime(params: {
         foodId: params.foodId,
         communityId: params.communityId,
         payload: params.payload,
+        ...(params.sourceImageRef ? { sourceImageRef: params.sourceImageRef } : {}),
       }),
     );
   });
@@ -180,10 +185,43 @@ async function runDrainOnce(ctx: CommunityRuntimeContext): Promise<void> {
     }
 
     if (op.kind === 'publish') {
+      let resolvedPayload = op.payload;
+      if (op.sourceImageRef) {
+        const blobRes = await ctx.resolveSourceImageBlob(op.foodId, op.sourceImageRef);
+        if (blobRes.status === 'retry') {
+          return;
+        }
+        if (blobRes.status === 'ok') {
+          const targetVersion = Math.max(
+            1,
+            ctx.getState().publishedCommunityFoods[op.foodId]?.latestVersion ?? 1,
+          );
+          const uploadRes = await adapter.uploadCommunityFoodImage({
+            ownerId: userId,
+            communityId: op.communityId,
+            blob: blobRes.blob,
+            version: targetVersion,
+          });
+          if (!uploadRes.ok) {
+            if (uploadRes.reason === 'error') {
+              console.warn('[MealPilot] Community food image upload failed:', uploadRes.error);
+              ctx.onSyncError?.(
+                'Chưa thể đồng bộ món lên Cộng đồng lúc này. Hệ thống sẽ tự thử lại sau.',
+              );
+            }
+            return;
+          }
+          resolvedPayload = attachPublicImageToCommunityPayload(
+            resolvedPayload,
+            uploadRes.publicUrl,
+          );
+        }
+      }
+
       const res = await adapter.publishCommunityFood({
         communityId: op.communityId,
         ownerId: userId,
-        payload: op.payload,
+        payload: resolvedPayload,
       });
       if (!res.ok) {
         if (res.reason === 'error') {

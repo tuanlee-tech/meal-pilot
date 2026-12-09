@@ -157,4 +157,34 @@ describe('MealImageModal (mở khóa Cập nhật ảnh & Khôi phục ảnh m�
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Tệp ảnh không hợp lệ.');
   });
+
+  it('hiển thị ảnh công khai của món cộng đồng chưa tách nhánh ở chế độ chỉ xem (ẩn nút Cập nhật ảnh)', async () => {
+    const communityMeal: PlannedMeal = {
+      slotType: 'lunch',
+      foodId: 'comm_demo_public',
+      name: 'Cơm gà cộng đồng',
+      calories: 480,
+      proteinGrams: 36,
+      carbsGrams: 54,
+      fatGrams: 12,
+      prepNote: '',
+      eaten: false,
+      imageUrl: 'https://cdn.example.test/storage/v1/object/public/community-images/u1/demo.webp',
+      ingredients: [],
+    };
+
+    render(
+      <F7App theme="ios">
+        <View main>
+          <Page name="meal-image-modal-community-test">
+            <MealImageModal meal={communityMeal} onClose={() => {}} />
+          </Page>
+        </View>
+      </F7App>,
+    );
+
+    const img = screen.getByAltText('Cơm gà cộng đồng') as HTMLImageElement;
+    expect(img.src).toContain('community-images/u1/demo.webp');
+    expect(screen.queryByRole('button', { name: /Cập nhật ảnh/i })).not.toBeInTheDocument();
+  });
 });

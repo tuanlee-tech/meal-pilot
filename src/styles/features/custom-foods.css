@@ -794,3 +794,15 @@ button.fm-community-update-pill,
   color: var(--fm-text-muted);
   line-height: 1.45;
 }
+
+.fm-community-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px 12px;
+}
+
+.fm-community-detail-head-meta {
+  min-width: 0;
+  flex: 1;
+}

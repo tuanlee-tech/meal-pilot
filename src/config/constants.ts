@@ -298,6 +298,8 @@ export const COMMUNITY_CATALOG_CONSTANTS = {
   PROFILES_TABLE: 'public_profiles',
   FOODS_TABLE: 'community_foods',
   FOOD_VERSIONS_TABLE: 'community_food_versions',
+  IMAGES_BUCKET_NAME: 'community-images',
+  IMAGES_CACHE_CONTROL_SECONDS: '3600',
   QUEUE_KEY_PREFIX: 'fitmacro_community_queue_v1:',
   LOCAL_CACHE_KEY_PREFIX: 'fitmacro_community_food_cache_v1:',
   FOOD_ID_PREFIX: 'comm_',

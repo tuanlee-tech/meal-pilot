@@ -1042,3 +1042,49 @@ export async function applyIngredientResetImageMutation(params: {
     );
   }
 }
+
+export type SourceMealImageBlobResult =
+  | { status: 'ok'; blob: Blob }
+  | { status: 'missing' }
+  | { status: 'retry' };
+
+/**
+ * Lấy blob ảnh món ăn từ kho cục bộ (hoặc tải từ bucket riêng tư nếu cần) để sao chép sang vùng công khai.
+ */
+export async function resolveSourceMealImageBlob(params: {
+  foodId: string;
+  sourceImageRef: string;
+  isOnline?: () => boolean;
+}): Promise<SourceMealImageBlobResult> {
+  const byRef = await activeLocalMealMediaStore.loadMealImageBlobByRef(params.sourceImageRef);
+  if (byRef) {
+    return { status: 'ok', blob: byRef };
+  }
+  const byFoodId = await activeLocalMealMediaStore.loadMealImageBlob(params.foodId);
+  if (byFoodId) {
+    return { status: 'ok', blob: byFoodId };
+  }
+
+  const parsedRemote = parseCloudMealMediaRef(params.sourceImageRef);
+  if (parsedRemote && isCloudMealMediaSyncEnabled()) {
+    const online = params.isOnline ? params.isOnline() : defaultMediaIsOnline();
+    if (!online) {
+      return { status: 'retry' };
+    }
+    const adapter = await resolveCloudMealMediaAdapter();
+    if (!adapter.isConfigured()) {
+      return { status: 'retry' };
+    }
+    const downloaded = await adapter.downloadMealImage(parsedRemote.storagePath);
+    if (downloaded.ok) {
+      await activeLocalMealMediaStore.saveMealImageByRef(params.sourceImageRef, downloaded.blob);
+      return { status: 'ok', blob: downloaded.blob };
+    }
+    if (downloaded.reason === 'not_found') {
+      return { status: 'missing' };
+    }
+    return { status: 'retry' };
+  }
+
+  return { status: 'missing' };
+}

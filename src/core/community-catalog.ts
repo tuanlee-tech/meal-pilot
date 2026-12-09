@@ -1,4 +1,8 @@
-import { COMMUNITY_CATALOG_CONSTANTS, CUSTOM_FOOD_CONSTANTS } from '../config/constants';
+import {
+  COMMUNITY_CATALOG_CONSTANTS,
+  CUSTOM_FOOD_CONSTANTS,
+  MEAL_IMAGE_CONSTANTS,
+} from '../config/constants';
 import type {
   CatalogIngredient,
   CommunityFoodReference,
@@ -107,6 +111,10 @@ export type CommunityFoodStatusesFetchResult =
   | { ok: true; statuses: Record<string, CommunityFoodStatusSummary> }
   | CommunityAdapterFailure;
 
+export type CommunityImageUploadResult =
+  | { ok: true; path: string; publicUrl: string }
+  | CommunityAdapterFailure;
+
 export interface NutritionMetricDiff {
   before: number;
   after: number;
@@ -146,6 +154,12 @@ export interface CommunityCatalogAdapter {
   getCommunityFoodStatuses: (
     communityIds: readonly string[],
   ) => Promise<CommunityFoodStatusesFetchResult>;
+  uploadCommunityFoodImage: (params: {
+    ownerId: string;
+    communityId: string;
+    blob: Blob;
+    version?: number;
+  }) => Promise<CommunityImageUploadResult>;
 }
 
 export type CommunityQueueFoodOp =
@@ -154,6 +168,7 @@ export type CommunityQueueFoodOp =
       foodId: string;
       communityId: string;
       payload: CommunityFoodPayload;
+      sourceImageRef?: string;
       queuedAt: string;
     }
   | {
@@ -234,10 +249,52 @@ export function getContributorInitial(displayName: string): string {
 
 function sanitizeCommunityImageUrl(imageUrl: string | undefined): string | undefined {
   const trimmed = typeof imageUrl === 'string' ? imageUrl.trim() : '';
-  if (!trimmed || isLocalMealMediaRef(trimmed)) {
+  if (!trimmed || trimmed.startsWith('blob:') || isLocalMealMediaRef(trimmed)) {
     return undefined;
   }
   return trimmed;
+}
+
+function isSafeStorageSegment(segment: string): boolean {
+  if (!segment) return false;
+  if (segment === '.' || segment === '..') return false;
+  if (segment.includes('/') || segment.includes('\\') || segment.includes('..')) return false;
+  return true;
+}
+
+export function buildCommunityFoodImageStoragePath(
+  ownerId: string,
+  communityId: string,
+  version?: number,
+): string {
+  const cleanOwnerId = ownerId.trim();
+  const cleanCommunityId = communityId.trim();
+  if (!isSafeStorageSegment(cleanOwnerId) || !isSafeStorageSegment(cleanCommunityId)) {
+    throw new Error('Định danh ownerId hoặc communityId không hợp lệ cho đường dẫn Storage.');
+  }
+  const versionSuffix =
+    typeof version === 'number' && Number.isFinite(version) && version >= 1
+      ? `-v${Math.floor(version)}`
+      : '';
+  return `${cleanOwnerId}/${cleanCommunityId}${versionSuffix}${MEAL_IMAGE_CONSTANTS.FORMAT_EXTENSION}`;
+}
+
+export function attachPublicImageToCommunityPayload(
+  payload: CommunityFoodPayload,
+  publicImageUrl: string | undefined,
+): CommunityFoodPayload {
+  const cleanUrl = sanitizeCommunityImageUrl(publicImageUrl);
+  if (!cleanUrl) {
+    if (!payload.imageUrl) {
+      return payload;
+    }
+    const { imageUrl: _removed, ...rest } = payload;
+    return rest;
+  }
+  return {
+    ...payload,
+    imageUrl: cleanUrl,
+  };
 }
 
 export function buildCommunityFoodPayload(
@@ -345,14 +402,30 @@ export async function readPendingCommunityQueue(
     }
     const parsed = JSON.parse(raw) as Partial<PendingCommunitySyncQueue>;
     const foodOps = Array.isArray(parsed.foodOps)
-      ? parsed.foodOps.filter(
-          (op): op is CommunityQueueFoodOp =>
-            Boolean(op) &&
-            typeof op === 'object' &&
-            (op.kind === 'publish' || op.kind === 'archive') &&
-            typeof op.foodId === 'string' &&
-            typeof op.communityId === 'string',
-        )
+      ? parsed.foodOps
+          .filter(
+            (op): op is CommunityQueueFoodOp =>
+              Boolean(op) &&
+              typeof op === 'object' &&
+              (op.kind === 'publish' || op.kind === 'archive') &&
+              typeof op.foodId === 'string' &&
+              typeof op.communityId === 'string',
+          )
+          .map((op) => {
+            if (op.kind !== 'publish') return op;
+            const cleanSource =
+              typeof op.sourceImageRef === 'string' && op.sourceImageRef.trim().length > 0
+                ? op.sourceImageRef.trim()
+                : undefined;
+            return {
+              kind: 'publish' as const,
+              foodId: op.foodId,
+              communityId: op.communityId,
+              payload: op.payload,
+              ...(cleanSource ? { sourceImageRef: cleanSource } : {}),
+              queuedAt: op.queuedAt,
+            };
+          })
       : [];
     return {
       profilePending: Boolean(parsed.profilePending),
@@ -399,14 +472,17 @@ export function enqueueCommunityFoodPublish(
     foodId: string;
     communityId: string;
     payload: CommunityFoodPayload;
+    sourceImageRef?: string;
     queuedAt?: string;
   },
 ): PendingCommunitySyncQueue {
+  const cleanSourceRef = op.sourceImageRef?.trim() || undefined;
   const nextOp: CommunityQueueFoodOp = {
     kind: 'publish',
     foodId: op.foodId,
     communityId: op.communityId,
     payload: op.payload,
+    ...(cleanSourceRef ? { sourceImageRef: cleanSourceRef } : {}),
     queuedAt: op.queuedAt ?? new Date().toISOString(),
   };
   return {

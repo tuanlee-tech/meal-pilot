@@ -414,4 +414,100 @@ describe('supabase-community-catalog adapter', () => {
       },
     });
   });
+
+  it('uploadCommunityFoodImage tải ảnh lên bucket công khai community-images và trả về publicUrl, không chạm meal-images', async () => {
+    const clientFactorySpy = vi.fn();
+    const unconfigured = createSupabaseCommunityCatalogAdapter({
+      url: '',
+      anonKey: '',
+      clientFactory: clientFactorySpy,
+    });
+    const blob = new Blob(['webp-data'], { type: 'image/webp' });
+    expect(
+      await unconfigured.uploadCommunityFoodImage({
+        ownerId: 'u1',
+        communityId: 'comm-1',
+        blob,
+        version: 1,
+      }),
+    ).toEqual({
+      ok: false,
+      reason: 'unconfigured',
+      error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+    });
+
+    const offline = createSupabaseCommunityCatalogAdapter({
+      url: 'https://example.supabase.co',
+      anonKey: 'anon-key',
+      isOnline: () => false,
+      clientFactory: clientFactorySpy,
+    });
+    expect(
+      await offline.uploadCommunityFoodImage({
+        ownerId: 'u1',
+        communityId: 'comm-1',
+        blob,
+        version: 1,
+      }),
+    ).toEqual({
+      ok: false,
+      reason: 'offline',
+      error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE,
+    });
+    expect(clientFactorySpy).not.toHaveBeenCalled();
+
+    const upload = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { path: 'u1/comm-1-v2.webp' }, error: null })
+      .mockRejectedValueOnce(new Error('Failed to fetch'));
+    const getPublicUrl = vi.fn((path: string) => ({
+      data: {
+        publicUrl: `https://example.supabase.co/storage/v1/object/public/community-images/${path}`,
+      },
+    }));
+    const storageFrom = vi.fn(() => ({ upload, getPublicUrl }));
+    const mockClient: SupabaseCommunityClientLike = {
+      from: vi.fn() as unknown as SupabaseCommunityClientLike['from'],
+      storage: { from: storageFrom },
+    };
+
+    const adapter = createSupabaseCommunityCatalogAdapter({
+      url: 'https://example.supabase.co',
+      anonKey: 'anon-key',
+      isOnline: () => true,
+      clientFactory: async () => mockClient,
+    });
+
+    const okRes = await adapter.uploadCommunityFoodImage({
+      ownerId: 'u1',
+      communityId: 'comm-1',
+      blob,
+      version: 2,
+    });
+    expect(storageFrom).toHaveBeenCalledWith('community-images');
+    expect(storageFrom).not.toHaveBeenCalledWith('meal-images');
+    expect(upload).toHaveBeenCalledWith('u1/comm-1-v2.webp', blob, {
+      contentType: 'image/webp',
+      cacheControl: '3600',
+      upsert: true,
+    });
+    expect(okRes).toEqual({
+      ok: true,
+      path: 'u1/comm-1-v2.webp',
+      publicUrl:
+        'https://example.supabase.co/storage/v1/object/public/community-images/u1/comm-1-v2.webp',
+    });
+
+    const netErr = await adapter.uploadCommunityFoodImage({
+      ownerId: 'u1',
+      communityId: 'comm-1',
+      blob,
+      version: 2,
+    });
+    expect(netErr).toEqual({
+      ok: false,
+      reason: 'offline',
+      error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE,
+    });
+  });
 });

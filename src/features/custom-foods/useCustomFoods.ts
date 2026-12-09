@@ -44,15 +44,29 @@ export type FoodMutationResult =
   | { ok: false; error: string };
 
 export interface FoodCatalogStoreActions {
-  addCustomFood: (draft: CustomFoodDraft) => FoodMutationResult;
-  updateCustomFood: (foodId: string, draft: CustomFoodDraft) => FoodMutationResult;
+  addCustomFood: (
+    draft: CustomFoodDraft,
+    options?: { deferCommunitySync?: boolean },
+  ) => FoodMutationResult;
+  updateCustomFood: (
+    foodId: string,
+    draft: CustomFoodDraft,
+    options?: { deferCommunitySync?: boolean },
+  ) => FoodMutationResult;
   deleteCustomFood: (foodId: string) => void;
   updateDefaultFoodOverride: (foodId: string, draft: CustomFoodDraft) => FoodMutationResult;
   deleteDefaultFood: (foodId: string) => void;
   restoreDefaultFood: (foodId: string) => void;
   restoreAllDefaultFoods: () => void;
-  setFoodCustomImage: (foodId: string, blob: Blob, options?: { silent?: boolean }) => Promise<void>;
-  resetFoodImage: (foodId: string, options?: { silent?: boolean }) => Promise<void>;
+  setFoodCustomImage: (
+    foodId: string,
+    blob: Blob,
+    options?: { silent?: boolean; communitySync?: 'publish' | 'flush' | 'none' },
+  ) => Promise<void>;
+  resetFoodImage: (
+    foodId: string,
+    options?: { silent?: boolean; communitySync?: 'publish' | 'flush' | 'none' },
+  ) => Promise<void>;
   addCatalogIngredient: (
     draft: CatalogIngredientDraft,
     options?: { buyThisWeek?: boolean; buyAmount?: number; buyBatch?: 1 | 2 },
@@ -349,21 +363,25 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
   }, [allCatalogEntries, customFoods.length, addedCommunityFoodsWithRef.length]);
 
   const addCustomFood = useCallback(
-    (draft: CustomFoodDraft): FoodMutationResult => {
+    (draft: CustomFoodDraft, options?: { deferCommunitySync?: boolean }): FoodMutationResult => {
       if (actionsOverride?.addCustomFood) {
-        return actionsOverride.addCustomFood(draft);
+        return actionsOverride.addCustomFood(draft, options);
       }
-      return addCustomFoodStore(draft);
+      return addCustomFoodStore(draft, options);
     },
     [actionsOverride, addCustomFoodStore],
   );
 
   const updateCustomFood = useCallback(
-    (foodId: string, draft: CustomFoodDraft): FoodMutationResult => {
+    (
+      foodId: string,
+      draft: CustomFoodDraft,
+      options?: { deferCommunitySync?: boolean },
+    ): FoodMutationResult => {
       if (actionsOverride?.updateCustomFood) {
-        return actionsOverride.updateCustomFood(foodId, draft);
+        return actionsOverride.updateCustomFood(foodId, draft, options);
       }
-      return updateCustomFoodStore(foodId, draft);
+      return updateCustomFoodStore(foodId, draft, options);
     },
     [actionsOverride, updateCustomFoodStore],
   );
@@ -420,7 +438,11 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
   }, [actionsOverride, restoreAllDefaultFoodsStore]);
 
   const setFoodCustomImage = useCallback(
-    async (foodId: string, blob: Blob, options?: { silent?: boolean }): Promise<void> => {
+    async (
+      foodId: string,
+      blob: Blob,
+      options?: { silent?: boolean; communitySync?: 'publish' | 'flush' | 'none' },
+    ): Promise<void> => {
       if (actionsOverride?.setFoodCustomImage) {
         await actionsOverride.setFoodCustomImage(foodId, blob, options);
         return;
@@ -431,7 +453,10 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
   );
 
   const resetFoodImage = useCallback(
-    async (foodId: string, options?: { silent?: boolean }): Promise<void> => {
+    async (
+      foodId: string,
+      options?: { silent?: boolean; communitySync?: 'publish' | 'flush' | 'none' },
+    ): Promise<void> => {
       if (actionsOverride?.resetFoodImage) {
         await actionsOverride.resetFoodImage(foodId, options);
         return;
@@ -459,14 +484,18 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
   );
 
   const saveFoodEdit = useCallback(
-    (entry: CatalogFoodEntry, draft: CustomFoodDraft): FoodMutationResult => {
+    (
+      entry: CatalogFoodEntry,
+      draft: CustomFoodDraft,
+      options?: { deferCommunitySync?: boolean },
+    ): FoodMutationResult => {
       if (entry.origin === 'community' && entry.communityRef) {
         return forkCommunityFood(entry.communityRef.communityId, draft);
       }
       if (entry.origin === 'default') {
         return updateDefaultFoodOverride(entry.item.id, draft);
       }
-      return updateCustomFood(entry.item.id, draft);
+      return updateCustomFood(entry.item.id, draft, options);
     },
     [forkCommunityFood, updateCustomFood, updateDefaultFoodOverride],
   );
