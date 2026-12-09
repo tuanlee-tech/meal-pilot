@@ -8,8 +8,10 @@
 -- - Xác nhận vi phạm (chuyển sang "Tác giả đã gỡ" đối với người đã thêm):
 --     update public.community_foods set status = 'removed' where id = '<uuid>';
 --     update public.community_ingredients set status = 'removed' where id = '<uuid>';
--- - Khôi phục nếu báo cáo nhầm (hiển thị lại trên Cộng đồng):
+-- - Khôi phục nếu báo cáo nhầm (hiển thị lại trên Cộng đồng và xóa báo cáo cũ để tránh tự ẩn lại ngay):
+--     delete from public.community_reports where target_type = 'food' and target_id = '<uuid>';
 --     update public.community_foods set status = 'active' where id = '<uuid>';
+--     delete from public.community_reports where target_type = 'ingredient' and target_id = '<uuid>';
 --     update public.community_ingredients set status = 'active' where id = '<uuid>';
 
 create table if not exists public.community_reports (

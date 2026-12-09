@@ -17,15 +17,15 @@ export interface CommunityReportTarget {
 
 interface CommunityReportSheetProps {
   target: CommunityReportTarget | null;
+  sheetClassName: string;
   submitting: boolean;
-  onSubmit: (reason: string) => Promise<void> | void;
+  onSubmit: (reason: string) => Promise<boolean> | boolean;
   onClose: () => void;
 }
 
-const REPORT_SHEET_SELECTOR = '.fm-community-report-sheet';
-
 export function CommunityReportSheet({
   target,
+  sheetClassName,
   submitting,
   onSubmit,
   onClose,
@@ -42,11 +42,18 @@ export function CommunityReportSheet({
 
   const handleClose = () => {
     try {
-      f7?.sheet?.close(REPORT_SHEET_SELECTOR);
+      f7?.sheet?.close(`.${sheetClassName}`);
     } catch {
       // Ignore in test environment
     }
     onClose();
+  };
+
+  const handleSubmit = async () => {
+    const ok = await onSubmit(selectedReason);
+    if (ok) {
+      handleClose();
+    }
   };
 
   const title =
@@ -57,7 +64,7 @@ export function CommunityReportSheet({
   return (
     <SheetPortal>
       <Sheet
-        className="fm-community-report-sheet"
+        className={`fm-community-report-sheet ${sheetClassName}`}
         containerEl=".framework7-root"
         opened={target !== null}
         onSheetClosed={onClose}
@@ -120,7 +127,7 @@ export function CommunityReportSheet({
                 type="button"
                 className="fm-btn-primary"
                 disabled={submitting}
-                onClick={() => void onSubmit(selectedReason)}
+                onClick={() => void handleSubmit()}
               >
                 {submitting ? 'Đang gửi...' : 'Gửi báo cáo'}
               </button>

@@ -2199,10 +2199,11 @@ export function CustomFoodsPage({
 
       <CommunityReportSheet
         target={reportTarget}
+        sheetClassName="fm-community-food-report-sheet"
         submitting={reportSubmitting}
         onClose={() => setReportTarget(null)}
         onSubmit={async (reason) => {
-          if (!reportTarget || reportSubmitting) return;
+          if (!reportTarget || reportSubmitting) return false;
           setReportSubmitting(true);
           try {
             const res = await reportCommunityItem({
@@ -2211,14 +2212,7 @@ export function CustomFoodsPage({
               ownerId: reportTarget.ownerId,
               reason,
             });
-            if (res.ok) {
-              try {
-                f7?.sheet?.close('.fm-community-report-sheet');
-              } catch {
-                // Ignore in test environment
-              }
-              setReportTarget(null);
-            }
+            return res.ok;
           } finally {
             setReportSubmitting(false);
           }
