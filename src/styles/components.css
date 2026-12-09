@@ -438,7 +438,7 @@ button.fm-btn-danger-soft:disabled,
   gap: 8px;
   max-width: min(340px, 100%);
   padding: 10px 16px;
-  border-radius: 9999px;
+  border-radius: 18px;
   background: rgba(17, 19, 21, 0.96);
   color: #ffffff;
   font-size: var(--fm-text-body-sm);
@@ -489,11 +489,7 @@ button.fm-btn-danger-soft:disabled,
 }
 
 .fm-toast-text {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  word-break: break-word;
 }
 
 /* Fallback nhẹ cho trang con tải lười (LazySubpage) - chỉ vận hành trên compositor (opacity). */

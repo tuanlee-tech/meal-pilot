@@ -137,7 +137,7 @@ export function AuthSheetModal({ opened, onClose }: AuthSheetModalProps) {
 
           {mode === 'reset' && (
             <div className="fm-auth-reset-caption">
-              Nhập email để nhận liên kết đặt hoặc tạo mật khẩu mới. Nếu bạn từng đăng nhập bằng Google, thao tác này giúp bạn đăng nhập thêm bằng Email mà vẫn giữ nguyên dữ liệu.
+              Nhập email để nhận liên kết tạo hoặc đặt lại mật khẩu (giữ nguyên dữ liệu nếu từng dùng Google).
             </div>
           )}
 
@@ -245,10 +245,7 @@ export function AuthSheetModal({ opened, onClose }: AuthSheetModalProps) {
           )}
 
           {mode === 'signup' && duplicateEmailDetected && (
-            <div className="fm-auth-helper-box">
-              <div className="fm-auth-helper-text">
-                Nếu bạn đã đăng nhập bằng Google với email này, hãy chọn Tiếp tục với Google ở trên hoặc đặt mật khẩu để đăng nhập thêm bằng Email.
-              </div>
+            <div className="fm-auth-resend-box">
               <button
                 type="button"
                 className="fm-btn-soft"

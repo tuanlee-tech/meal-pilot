@@ -390,8 +390,6 @@ export async function runSignInWithEmail(params: {
     if (result.ok && result.user) {
       await params.switchAuthSession(result.user);
       params.showToast(`Đã đăng nhập ${result.user.email}`);
-    } else if (!result.ok) {
-      params.showToast(result.error, 'error');
     }
     return result;
   } finally {
@@ -417,8 +415,6 @@ export async function runSignUpWithEmail(params: {
       params.showToast(`Đã tạo tài khoản ${result.user.email}`);
     } else if (result.ok && result.message) {
       params.showToast(result.message, 'info');
-    } else if (!result.ok) {
-      params.showToast(result.error, 'error');
     }
     return result;
   } finally {
@@ -444,8 +440,6 @@ export async function runResendSignupConfirmation(params: {
     const result = await adapter.resendSignupConfirmation(params.email, params.redirectTo);
     if (result.ok && result.message) {
       params.showToast(result.message, 'info');
-    } else if (!result.ok) {
-      params.showToast(result.error, 'error');
     }
     return result;
   } finally {
@@ -471,8 +465,6 @@ export async function runSendPasswordResetEmail(params: {
     const result = await adapter.sendPasswordResetEmail(params.email, params.redirectTo);
     if (result.ok && result.message) {
       params.showToast(result.message, 'info');
-    } else if (!result.ok) {
-      params.showToast(result.error, 'error');
     }
     return result;
   } finally {
@@ -501,8 +493,6 @@ export async function runUpdatePassword(params: {
         params.onUserUpdated?.(result.user);
       }
       params.showToast(result.message ?? AUTH_CONSTANTS.PASSWORD_UPDATED_MESSAGE, 'success');
-    } else {
-      params.showToast(result.error, 'error');
     }
     return result;
   } finally {

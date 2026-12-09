@@ -37,10 +37,10 @@ export function PasswordSheetModal({ opened, onClose }: PasswordSheetModalProps)
       : 'Đặt mật khẩu đăng nhập';
 
   const caption = isRecovery
-    ? 'Nhập mật khẩu mới cho tài khoản của bạn để hoàn tất khôi phục.'
+    ? 'Nhập mật khẩu mới để hoàn tất khôi phục.'
     : hasPassword
-      ? 'Cập nhật mật khẩu mới cho tài khoản Email của bạn.'
-      : 'Tạo mật khẩu để bạn có thể đăng nhập thêm bằng Email bên cạnh Google mà vẫn giữ nguyên dữ liệu.';
+      ? 'Cập nhật mật khẩu mới cho tài khoản Email.'
+      : 'Tạo mật khẩu để đăng nhập thêm bằng Email (giữ nguyên dữ liệu).';
 
   return (
     <SheetPortal>
