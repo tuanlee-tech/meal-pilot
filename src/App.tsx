@@ -145,6 +145,16 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
     [switchToTab],
   );
 
+  useEffect(() => {
+    if (!hydrated || showOnboarding) return;
+    const href = `#view-${activeTab}`;
+    try {
+      f7?.tab?.show(href);
+    } catch {
+      // Fallback an toàn trong test jsdom
+    }
+  }, [hydrated, showOnboarding, activeTab]);
+
   if (!hydrated) {
     return (
       <div className="fm-hydration-screen" role="status" aria-live="polite" aria-busy="true">
@@ -160,121 +170,101 @@ export function App({ onRequestAuth }: { onRequestAuth?: () => void } = {}) {
     );
   }
 
-  if (showOnboarding) {
-    return (
-      <LazyMotion features={loadMotionFeatures}>
-        <MotionConfig reducedMotion="user">
-          <F7App theme="ios" dark={isDark} name="MealPilot">
-            <Suspense fallback={null}>
-              <LazyOnboardingFlow onRequestAuth={handleRequestAuth} />
-            </Suspense>
-            {authSheetMounted && (
-              <Suspense fallback={null}>
-                <LazyAuthSheetModal
-                  opened={authSheetOpen}
-                  onClose={() => setAuthSheetOpen(false)}
-                />
-              </Suspense>
-            )}
-            {passwordSheetMounted && (
-              <Suspense fallback={null}>
-                <LazyPasswordSheetModal
-                  opened={passwordSheetOpen}
-                  onClose={handleClosePasswordSheet}
-                />
-              </Suspense>
-            )}
-            <FloatingToastHost />
-          </F7App>
-        </MotionConfig>
-      </LazyMotion>
-    );
-  }
-
   return (
     <LazyMotion features={loadMotionFeatures}>
       <MotionConfig reducedMotion="user">
-      <F7App theme="ios" dark={isDark} name="MealPilot" routes={appRoutes}>
-        <Views tabs className="safe-areas">
-          <View
-            id="view-dashboard"
-            main
-            tab
-            tabActive
-            iosSwipeBack
-            routes={appRoutes}
-            onTabShow={() => setActiveTab('dashboard')}
-          >
-            <FeatureErrorBoundary featureName="Hôm nay">
-              <DashboardPage
-                isActive={activeTab === 'dashboard'}
-                onGoToMealPlan={handleGoToMealPlan}
+        <F7App theme="ios" dark={isDark} name="MealPilot" routes={appRoutes}>
+          {showOnboarding ? (
+            <Suspense fallback={null}>
+              <LazyOnboardingFlow onRequestAuth={handleRequestAuth} />
+            </Suspense>
+          ) : (
+            <>
+              <Views tabs className="safe-areas">
+                <View
+                  id="view-dashboard"
+                  main
+                  tab
+                  tabActive={activeTab === 'dashboard'}
+                  iosSwipeBack
+                  routes={appRoutes}
+                  onTabShow={() => setActiveTab('dashboard')}
+                >
+                  <FeatureErrorBoundary featureName="Hôm nay">
+                    <DashboardPage
+                      isActive={activeTab === 'dashboard'}
+                      onGoToMealPlan={handleGoToMealPlan}
+                    />
+                  </FeatureErrorBoundary>
+                </View>
+
+                <View
+                  id="view-mealplan"
+                  tab
+                  tabActive={activeTab === 'mealplan'}
+                  iosSwipeBack
+                  routes={appRoutes}
+                  onTabShow={() => setActiveTab('mealplan')}
+                >
+                  <FeatureErrorBoundary featureName="Thực đơn 7 ngày">
+                    <MealPlanPage isActive={activeTab === 'mealplan'} />
+                  </FeatureErrorBoundary>
+                </View>
+
+                <View
+                  id="view-grocery"
+                  tab
+                  tabActive={activeTab === 'grocery'}
+                  iosSwipeBack
+                  routes={appRoutes}
+                  onTabShow={() => setActiveTab('grocery')}
+                >
+                  <FeatureErrorBoundary featureName="Mua sắm">
+                    <GroceryPage
+                      isActive={activeTab === 'grocery'}
+                      onJumpToMeal={handleJumpToMeal}
+                    />
+                  </FeatureErrorBoundary>
+                </View>
+
+                <View
+                  id="view-wallet"
+                  tab
+                  tabActive={activeTab === 'wallet'}
+                  iosSwipeBack
+                  routes={appRoutes}
+                  onTabShow={() => setActiveTab('wallet')}
+                >
+                  <FeatureErrorBoundary featureName="Tài khoản">
+                    <WalletPage
+                      isActive={activeTab === 'wallet'}
+                      onOpenAuth={handleRequestAuth}
+                    />
+                  </FeatureErrorBoundary>
+                </View>
+              </Views>
+              <BottomDock activeTab={activeTab} onSelect={switchToTab} />
+            </>
+          )}
+
+          {authSheetMounted && (
+            <Suspense fallback={null}>
+              <LazyAuthSheetModal
+                opened={authSheetOpen}
+                onClose={() => setAuthSheetOpen(false)}
               />
-            </FeatureErrorBoundary>
-          </View>
-
-          <View
-            id="view-mealplan"
-            tab
-            iosSwipeBack
-            routes={appRoutes}
-            onTabShow={() => setActiveTab('mealplan')}
-          >
-            <FeatureErrorBoundary featureName="Thực đơn 7 ngày">
-              <MealPlanPage isActive={activeTab === 'mealplan'} />
-            </FeatureErrorBoundary>
-          </View>
-
-          <View
-            id="view-grocery"
-            tab
-            iosSwipeBack
-            routes={appRoutes}
-            onTabShow={() => setActiveTab('grocery')}
-          >
-            <FeatureErrorBoundary featureName="Mua sắm">
-              <GroceryPage
-                isActive={activeTab === 'grocery'}
-                onJumpToMeal={handleJumpToMeal}
+            </Suspense>
+          )}
+          {passwordSheetMounted && (
+            <Suspense fallback={null}>
+              <LazyPasswordSheetModal
+                opened={passwordSheetOpen}
+                onClose={handleClosePasswordSheet}
               />
-            </FeatureErrorBoundary>
-          </View>
-
-          <View
-            id="view-wallet"
-            tab
-            iosSwipeBack
-            routes={appRoutes}
-            onTabShow={() => setActiveTab('wallet')}
-          >
-            <FeatureErrorBoundary featureName="Tài khoản">
-              <WalletPage
-                isActive={activeTab === 'wallet'}
-                onOpenAuth={handleRequestAuth}
-              />
-            </FeatureErrorBoundary>
-          </View>
-        </Views>
-
-        {authSheetMounted && (
-          <Suspense fallback={null}>
-            <LazyAuthSheetModal
-              opened={authSheetOpen}
-              onClose={() => setAuthSheetOpen(false)}
-            />
-          </Suspense>
-        )}
-        {passwordSheetMounted && (
-          <Suspense fallback={null}>
-            <LazyPasswordSheetModal
-              opened={passwordSheetOpen}
-              onClose={handleClosePasswordSheet}
-            />
-          </Suspense>
-        )}
-        <FloatingToastHost />
-        <BottomDock activeTab={activeTab} onSelect={switchToTab} />
-      </F7App>
+            </Suspense>
+          )}
+          <FloatingToastHost />
+        </F7App>
       </MotionConfig>
     </LazyMotion>
   );

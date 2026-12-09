@@ -1,5 +1,6 @@
 import { AUTH_CONSTANTS, CLOUD_SYNC_CONSTANTS } from '../config/constants';
 import { buildAuthScope, type AuthAdapter, type AuthResult, type AuthScope, type AuthUser } from '../core/auth-scope';
+import { shouldShowOnboarding } from '../core/onboarding';
 import {
   createCloudSyncScheduler,
   readLocalSyncMeta,
@@ -178,13 +179,13 @@ export async function reconcileUserCloudState(
   scope: AuthScope,
   seq: number,
   options: { allowGuestMerge: boolean },
-): Promise<void> {
+): Promise<boolean> {
   if (!ctx.isEnabled()) {
-    return;
+    return false;
   }
   const cloudAdapter = await ctx.resolveAdapter();
   if (!cloudAdapter.isConfigured() || seq !== ctx.getAuthSwitchSequence()) {
-    return;
+    return false;
   }
 
   const storageAdapter = getActiveAsyncStorageAdapter();
@@ -198,7 +199,7 @@ export async function reconcileUserCloudState(
       : Promise.resolve(null),
     readLocalSyncMeta(storageAdapter, scope),
   ]);
-  if (seq !== ctx.getAuthSwitchSequence()) return;
+  if (seq !== ctx.getAuthSwitchSequence()) return false;
 
   if (!ctx.isOnline()) {
     ctx.setState({
@@ -207,12 +208,12 @@ export async function reconcileUserCloudState(
       syncPending: localMeta.dirty,
       syncError: null,
     });
-    return;
+    return false;
   }
 
   ctx.setState({ syncStatus: 'syncing', syncError: null });
   const pullRes = await cloudAdapter.pullSnapshot(user.id);
-  if (seq !== ctx.getAuthSwitchSequence()) return;
+  if (seq !== ctx.getAuthSwitchSequence()) return false;
 
   if (!pullRes.ok) {
     if (pullRes.reason === 'offline') {
@@ -230,7 +231,7 @@ export async function reconcileUserCloudState(
         syncError: pullRes.error,
       });
     }
-    return;
+    return false;
   }
 
   const decision = resolveInitialCloudSyncDecision({
@@ -248,7 +249,7 @@ export async function reconcileUserCloudState(
       lastSyncedAt: decision.syncedAt,
       localUpdatedAt: decision.syncedAt,
     });
-    if (seq !== ctx.getAuthSwitchSequence()) return;
+    if (seq !== ctx.getAuthSwitchSequence()) return false;
     ctx.setState({
       ...decision.state,
       hydrated: true,
@@ -261,7 +262,7 @@ export async function reconcileUserCloudState(
     void loadMealMediaStorage().then((m) =>
       m.handleMealMediaOnlineRecovery({ userId: user.id, scope, isOnline: ctx.isOnline }),
     );
-    return;
+    return true;
   }
 
   if (decision.action === 'merge_guest_to_cloud' || decision.action === 'push_local_user') {
@@ -275,18 +276,20 @@ export async function reconcileUserCloudState(
         })
       : decision.state;
 
+    let applied = false;
     if (decision.action === 'merge_guest_to_cloud' || migratedState !== decision.state) {
       await saveAppStateAsync(migratedState, storageAdapter, scope);
-      if (seq !== ctx.getAuthSwitchSequence()) return;
+      if (seq !== ctx.getAuthSwitchSequence()) return false;
       ctx.setState({
         ...migratedState,
         hydrated: true,
         pendingMealFocus: null,
       });
+      applied = true;
     }
     await pushUserSnapshotToCloud(ctx, user.id, scope, migratedState);
     void mediaMod.handleMealMediaOnlineRecovery({ userId: user.id, scope, isOnline: ctx.isOnline });
-    return;
+    return applied;
   }
 
   ctx.setState({
@@ -298,6 +301,7 @@ export async function reconcileUserCloudState(
   void loadMealMediaStorage().then((m) =>
     m.handleMealMediaOnlineRecovery({ userId: user.id, scope, isOnline: ctx.isOnline }),
   );
+  return false;
 }
 
 export async function syncNowRuntime(
@@ -572,12 +576,23 @@ export async function runSwitchAuthSession(params: {
 
     const loaded = await loadAppStateFromAsyncStorage({ scope: nextScope });
     if (seq !== params.ctx.getAuthSwitchSequence()) return;
-    params.ctx.setState({ ...loaded, hydrated: true, pendingMealFocus: null });
+    const shouldDeferEmptyUserCommit =
+      Boolean(params.user) &&
+      params.ctx.isEnabled() &&
+      params.ctx.isOnline() &&
+      shouldShowOnboarding(loaded);
+
+    if (!shouldDeferEmptyUserCommit) {
+      params.ctx.setState({ ...loaded, hydrated: true, pendingMealFocus: null });
+    }
 
     if (params.user && params.ctx.isEnabled()) {
-      await reconcileUserCloudState(params.ctx, params.user, nextScope, seq, {
+      const appliedState = await reconcileUserCloudState(params.ctx, params.user, nextScope, seq, {
         allowGuestMerge: true,
       });
+      if (shouldDeferEmptyUserCommit && !appliedState && seq === params.ctx.getAuthSwitchSequence()) {
+        params.ctx.setState({ ...loaded, hydrated: true, pendingMealFocus: null });
+      }
     } else if (!params.user) {
       params.ctx.setState({
         syncStatus: 'idle',
