@@ -1,6 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { Block, f7, List, ListInput, PageContent, Sheet } from 'framework7-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Block, List, ListInput, PageContent, Sheet } from 'framework7-react';
 import { CloseXIcon, SheetPortal } from '../../components/ui';
+import { DiscardChangesDialog } from '../../components/ui/DiscardChangesDialog';
+import { useFormSheetSwipeGuard } from '../../components/ui/useFormSheetSwipeGuard';
+import { isMetricFormDirty, type MetricFormSnapshot } from '../../core/form-sheet-dirty';
 import type { BodyMetricEntry } from '../../storage/app-storage';
 
 interface MetricSheetModalProps {
@@ -43,23 +46,74 @@ export function MetricSheetModal({
   const [bodyFatPct, setBodyFatPct] = useState(String(defaultBodyFatPct));
   const [sleepHours, setSleepHours] = useState('7.5');
   const [note, setNote] = useState('');
+  const [initialSnapshot, setInitialSnapshot] = useState<MetricFormSnapshot>(() => ({
+    date: todayIso,
+    weightKg: String(defaultWeightKg),
+    waistCm: '98.0',
+    bodyFatPct: String(defaultBodyFatPct),
+    sleepHours: '7.5',
+    note: '',
+  }));
+  const wasOpenedRef = useRef(false);
 
   useEffect(() => {
-    if (opened) {
-      setDate(getLocalIsoDateOffset(0));
-      setWeightKg(String(defaultWeightKg));
-      setBodyFatPct(String(defaultBodyFatPct));
+    if (opened && !wasOpenedRef.current) {
+      const nextSnapshot: MetricFormSnapshot = {
+        date: getLocalIsoDateOffset(0),
+        weightKg: String(defaultWeightKg),
+        waistCm: '98.0',
+        bodyFatPct: String(defaultBodyFatPct),
+        sleepHours: '7.5',
+        note: '',
+      };
+      setDate(nextSnapshot.date);
+      setWeightKg(nextSnapshot.weightKg);
+      setWaistCm(nextSnapshot.waistCm);
+      setBodyFatPct(nextSnapshot.bodyFatPct);
+      setSleepHours(nextSnapshot.sleepHours);
+      setNote(nextSnapshot.note);
+      setInitialSnapshot(nextSnapshot);
     }
+    wasOpenedRef.current = opened;
   }, [opened, defaultWeightKg, defaultBodyFatPct]);
 
   const isBackfill = Boolean(latestMetricDate && date < latestMetricDate);
+  const isDirty =
+    opened &&
+    isMetricFormDirty(initialSnapshot, {
+      date,
+      weightKg,
+      waistCm,
+      bodyFatPct,
+      sleepHours,
+      note,
+    });
+
+  const {
+    sheetRef,
+    confirmDiscardOpen,
+    handleSheetOpen,
+    handleKeepEditing,
+    handleConfirmDiscard,
+    closeSheetInstance,
+  } = useFormSheetSwipeGuard({
+    opened,
+    isDirty,
+    sheetSelector: '.fm-metric-sheet',
+    onDiscard: () => {
+      setDate(initialSnapshot.date);
+      setWeightKg(initialSnapshot.weightKg);
+      setWaistCm(initialSnapshot.waistCm);
+      setBodyFatPct(initialSnapshot.bodyFatPct);
+      setSleepHours(initialSnapshot.sleepHours);
+      setNote(initialSnapshot.note);
+      closeSheetInstance();
+      onClose();
+    },
+  });
 
   const handleClose = () => {
-    try {
-      f7?.sheet?.close('.fm-metric-sheet');
-    } catch {
-      // Ignore in test environment
-    }
+    closeSheetInstance();
     onClose();
   };
 
@@ -74,6 +128,11 @@ export function MetricSheetModal({
       waterLiters: 2.5,
       note: note.trim(),
     });
+    setDate(initialSnapshot.date);
+    setWeightKg(initialSnapshot.weightKg);
+    setWaistCm(initialSnapshot.waistCm);
+    setBodyFatPct(initialSnapshot.bodyFatPct);
+    setSleepHours(initialSnapshot.sleepHours);
     setNote('');
     handleClose();
   };
@@ -81,8 +140,10 @@ export function MetricSheetModal({
   return (
     <SheetPortal>
       <Sheet
+        ref={sheetRef}
         className="fm-metric-sheet"
       opened={opened}
+      onSheetOpen={handleSheetOpen}
       onSheetClosed={onClose}
       backdrop
       closeByBackdropClick
@@ -183,6 +244,12 @@ export function MetricSheetModal({
         </Block>
       </PageContent>
       </Sheet>
+      <DiscardChangesDialog
+        opened={confirmDiscardOpen}
+        titleId="metric-discard-dialog-title"
+        onDiscard={handleConfirmDiscard}
+        onKeepEditing={handleKeepEditing}
+      />
     </SheetPortal>
   );
 }

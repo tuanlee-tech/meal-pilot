@@ -125,7 +125,7 @@ describe('Ticket 02: Vuốt đóng cho mọi Sheet không phải form và thanh 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('Slice 3: CustomFoodsPage (.fm-community-detail-sheet và .fm-community-update-sheet) bật swipeToClose, không đụng sheet form', async () => {
+  it('Slice 3: CustomFoodsPage (.fm-community-detail-sheet và .fm-community-update-sheet) bật swipeToClose', async () => {
     const fresh = createDefaultAppState(new Date('2026-12-01T08:00:00.000Z'));
     const communityFood = {
       id: 'community_food_1',
@@ -190,10 +190,6 @@ describe('Ticket 02: Vuốt đóng cho mọi Sheet không phải form và thanh 
       expect(updateSheet?.querySelector('.fm-sheet-handle')).not.toBeNull();
       expect(updateSheet?.querySelector('.fm-sheet-head')).not.toBeNull();
     });
-
-    // Sheet form thêm/sửa món ăn (thuộc ticket 03) không bị bật swipeToClose trong ticket 02
-    const formSheet = document.querySelector('.fm-add-custom-food-sheet') as F7SheetElement | null;
-    expect(formSheet?.f7Modal?.params?.swipeToClose).not.toBe(true);
   });
 
   it('Slice 4: IngredientCatalogPanel (.fm-community-ing-update-sheet) bật swipeToClose và có thanh nắm', async () => {

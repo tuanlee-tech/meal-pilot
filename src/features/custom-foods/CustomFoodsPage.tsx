@@ -36,11 +36,17 @@ import {
   MEAL_IMAGE_CONSTANTS,
 } from '../../config/constants';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
+import { DiscardChangesDialog } from '../../components/ui/DiscardChangesDialog';
+import { useFormSheetSwipeGuard } from '../../components/ui/useFormSheetSwipeGuard';
 import {
   computeCommunityFoodNutritionDiff,
   resolveEffectivePublicProfile,
   type CommunityFoodPayload,
 } from '../../core/community-catalog';
+import {
+  isFoodFormDirty,
+  type FoodFormSnapshot,
+} from '../../core/form-sheet-dirty';
 import { type CustomFoodIngredientRef } from '../../core/custom-food';
 import { inferIngredientScalable } from '../../core/food-catalog';
 import {
@@ -256,6 +262,32 @@ export function CustomFoodsPage({
   const [newIngPendingImg, setNewIngPendingImg] = useState<{ blob: Blob; previewUrl: string } | null>(null);
   const [newIngError, setNewIngError] = useState<string | null>(null);
 
+  const createEmptyFoodFormSnapshot = (): FoodFormSnapshot => ({
+    name: '',
+    videoUrl: '',
+    prepNote: '',
+    selectedIngredients: [],
+    pendingImageKind: 'keep',
+    shareToCommunity: false,
+    quickIngredient: {
+      name: '',
+      unit: 'g',
+      cal: '',
+      protein: '',
+      carbs: '',
+      fat: '',
+      priceDigits: '',
+      groceryCategory: 'meat_seafood',
+      unitCategory: 'protein_meat',
+      usedAmount: '100',
+      hasPendingImage: false,
+    },
+  });
+
+  const [initialFormSnapshot, setInitialFormSnapshot] = useState<FoodFormSnapshot>(
+    createEmptyFoodFormSnapshot,
+  );
+
   useEffect(() => {
     return () => {
       if (pendingImageAction.kind === 'replace') {
@@ -319,6 +351,7 @@ export function CustomFoodsPage({
     setDisplayNameDialogOpen(false);
     setDisplayNameDraft('');
     setDisplayNameError(null);
+    setInitialFormSnapshot(createEmptyFoodFormSnapshot());
   };
 
   const handleOpenSheet = () => {
@@ -328,19 +361,25 @@ export function CustomFoodsPage({
 
   const handleOpenEditSheet = (entry: CatalogFoodEntry) => {
     const { item } = entry;
+    const nextSelectedIngredients = item.ingredients.map((ing) => ({
+      ingredientId: ing.ingredientId,
+      amountInput: String(ing.baseAmount),
+      scalable: inferIngredientScalable(ing),
+      portionNote: ing.portionNote,
+    }));
+    const meta = publishedCommunityFoods[item.id];
+    const nextShare = Boolean(
+      entry.origin === 'custom' &&
+        meta?.isShared &&
+        authUser &&
+        meta.ownerId === authUser.id,
+    );
     setEditingEntry(entry);
     setSheetMode('dish');
     setName(item.name);
     setVideoUrl(item.videoUrl ?? '');
     setPrepNote(item.prepNote);
-    setSelectedIngredients(
-      item.ingredients.map((ing) => ({
-        ingredientId: ing.ingredientId,
-        amountInput: String(ing.baseAmount),
-        scalable: inferIngredientScalable(ing),
-        portionNote: ing.portionNote,
-      })),
-    );
+    setSelectedIngredients(nextSelectedIngredients);
     setIngSearchQuery('');
     resetQuickIngredientForm();
     setPendingImageAction((prev) => {
@@ -349,24 +388,72 @@ export function CustomFoodsPage({
     });
     setIsProcessingImage(false);
     setErrorMessage(null);
-    const meta = publishedCommunityFoods[item.id];
-    setShareToCommunity(
-      Boolean(
-        entry.origin === 'custom' &&
-          meta?.isShared &&
-          authUser &&
-          meta.ownerId === authUser.id,
-      ),
-    );
+    setShareToCommunity(nextShare);
+    setInitialFormSnapshot({
+      name: item.name,
+      videoUrl: item.videoUrl ?? '',
+      prepNote: item.prepNote,
+      selectedIngredients: nextSelectedIngredients.map((sel) => ({
+        ingredientId: sel.ingredientId,
+        amountInput: sel.amountInput,
+        scalable: sel.scalable,
+      })),
+      pendingImageKind: 'keep',
+      shareToCommunity: nextShare,
+      quickIngredient: createEmptyFoodFormSnapshot().quickIngredient,
+    });
     setSheetOpened(true);
   };
 
+  const isFoodFormModified =
+    sheetOpened &&
+    isFoodFormDirty(initialFormSnapshot, {
+      name,
+      videoUrl,
+      prepNote,
+      selectedIngredients: selectedIngredients.map((sel) => ({
+        ingredientId: sel.ingredientId,
+        amountInput: sel.amountInput,
+        scalable: sel.scalable,
+      })),
+      pendingImageKind: pendingImageAction.kind,
+      shareToCommunity,
+      quickIngredient: {
+        name: newIngName,
+        unit: newIngUnit,
+        cal: newIngCal,
+        protein: newIngProtein,
+        carbs: newIngCarbs,
+        fat: newIngFat,
+        priceDigits: newIngPriceDigits,
+        groceryCategory: newIngGroceryCat,
+        unitCategory: newIngUnitCat,
+        usedAmount: newIngUsedAmount,
+        hasPendingImage: Boolean(newIngPendingImg),
+      },
+    });
+
+  const {
+    sheetRef: foodSheetRef,
+    confirmDiscardOpen: foodConfirmDiscardOpen,
+    handleSheetOpen: handleFoodSheetOpen,
+    handleKeepEditing: handleKeepEditingFoodForm,
+    handleConfirmDiscard: handleConfirmDiscardFoodForm,
+    closeSheetInstance: closeFoodSheetInstance,
+  } = useFormSheetSwipeGuard({
+    opened: sheetOpened,
+    isDirty: isFoodFormModified,
+    sheetSelector: SHEET_SELECTOR,
+    disabled: displayNameDialogOpen,
+    onDiscard: () => {
+      resetForm();
+      closeFoodSheetInstance();
+      setSheetOpened(false);
+    },
+  });
+
   const handleCloseSheet = () => {
-    try {
-      f7?.sheet?.close(SHEET_SELECTOR);
-    } catch {
-      // Ignore in test environment
-    }
+    closeFoodSheetInstance();
     setSheetOpened(false);
   };
 
@@ -1147,12 +1234,15 @@ export function CustomFoodsPage({
 
       <SheetPortal>
         <Sheet
+          ref={foodSheetRef}
           className="fm-add-custom-food-sheet"
           containerEl=".framework7-root"
           opened={sheetOpened}
+          onSheetOpen={handleFoodSheetOpen}
           onSheetClosed={() => setSheetOpened(false)}
           backdrop
           closeByBackdropClick
+          swipeToClose
           style={{
             height: 'auto',
             maxHeight: '88vh',
@@ -1773,6 +1863,13 @@ export function CustomFoodsPage({
             </PageContent>
           )}
         </Sheet>
+
+        <DiscardChangesDialog
+          opened={foodConfirmDiscardOpen}
+          titleId="food-discard-dialog-title"
+          onDiscard={handleConfirmDiscardFoodForm}
+          onKeepEditing={handleKeepEditingFoodForm}
+        />
 
         {displayNameDialogOpen && (
           <>

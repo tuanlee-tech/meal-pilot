@@ -32,7 +32,7 @@ Bổ sung cử chỉ vuốt kiểu iOS: vuốt sang phải từ nửa trái màn
 | --- | --- | --- | --- | --- |
 | 1a *(song song được với 1b)* | [ios-swipe-gestures/01 — Vuốt quay lại vùng rộng kèm loại trừ vùng xung đột](ios-swipe-gestures/issues/01-vuot-quay-lai-vung-rong.md) | None | `resolved` | Vừa |
 | 1b *(song song được với 1a)* | [ios-swipe-gestures/02 — Vuốt đóng cho mọi Sheet không phải form và thanh nắm trực quan](ios-swipe-gestures/issues/02-vuot-dong-sheet-va-thanh-nam.md) | None | `resolved` | Vừa |
-| 2 | [ios-swipe-gestures/03 — Vuốt đóng cho Sheet form và hỏi "Bỏ thay đổi?"](ios-swipe-gestures/issues/03-vuot-dong-sheet-form-va-hoi-bo-thay-doi.md) | `ios-swipe-gestures/02` | `ready-for-agent` | Mạnh |
+| 2 | [ios-swipe-gestures/03 — Vuốt đóng cho Sheet form và hỏi "Bỏ thay đổi?"](ios-swipe-gestures/issues/03-vuot-dong-sheet-form-va-hoi-bo-thay-doi.md) | `ios-swipe-gestures/02` | `resolved` | Mạnh |
 
 ## Phase 5 (Đang thực hiện)
 

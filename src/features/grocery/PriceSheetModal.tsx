@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Block, f7, List, ListInput, PageContent, Sheet } from 'framework7-react';
+import { Block, List, ListInput, PageContent, Sheet } from 'framework7-react';
+import { DiscardChangesDialog } from '../../components/ui/DiscardChangesDialog';
 import { CloseXIcon } from '../../components/ui/ModernIcons';
 import { SheetPortal } from '../../components/ui/SheetPortal';
+import { useFormSheetSwipeGuard } from '../../components/ui/useFormSheetSwipeGuard';
+import { isPriceFormDirty, type PriceFormSnapshot } from '../../core/form-sheet-dirty';
 import type { GroceryItem } from '../../types/domain';
 
 interface PriceSheetModalProps {
@@ -58,6 +61,9 @@ function formatVndDigits(digits: string): string {
 
 export function PriceSheetModal({ item, onClose, onSavePrice }: PriceSheetModalProps) {
   const [marketPriceDigits, setMarketPriceDigits] = useState('');
+  const [initialSnapshot, setInitialSnapshot] = useState<PriceFormSnapshot>({
+    marketPriceDigits: '',
+  });
 
   const meta = item ? getMarketUnitMeta(item.unit) : getMarketUnitMeta('g');
 
@@ -65,16 +71,34 @@ export function PriceSheetModal({ item, onClose, onSavePrice }: PriceSheetModalP
     if (item) {
       const m = getMarketUnitMeta(item.unit);
       const initial = Math.round(item.unitPriceVnd * m.multiplier);
-      setMarketPriceDigits(initial > 0 ? String(initial) : '');
+      const initialDigits = initial > 0 ? String(initial) : '';
+      setMarketPriceDigits(initialDigits);
+      setInitialSnapshot({ marketPriceDigits: initialDigits });
     }
   }, [item]);
 
+  const isDirty = item !== null && isPriceFormDirty(initialSnapshot, { marketPriceDigits });
+
+  const {
+    sheetRef,
+    confirmDiscardOpen,
+    handleSheetOpen,
+    handleKeepEditing,
+    handleConfirmDiscard,
+    closeSheetInstance,
+  } = useFormSheetSwipeGuard({
+    opened: item !== null,
+    isDirty,
+    sheetSelector: '.fm-price-sheet',
+    onDiscard: () => {
+      setMarketPriceDigits(initialSnapshot.marketPriceDigits);
+      closeSheetInstance();
+      onClose();
+    },
+  });
+
   const handleClose = () => {
-    try {
-      f7?.sheet?.close('.fm-price-sheet');
-    } catch {
-      // Ignore in test environment
-    }
+    closeSheetInstance();
     onClose();
   };
 
@@ -99,11 +123,14 @@ export function PriceSheetModal({ item, onClose, onSavePrice }: PriceSheetModalP
   return (
     <SheetPortal>
       <Sheet
+        ref={sheetRef}
         className="fm-price-sheet"
       opened={item !== null}
+      onSheetOpen={handleSheetOpen}
       onSheetClosed={onClose}
       backdrop
       closeByBackdropClick
+      swipeToClose
       style={{ height: 'auto', maxHeight: '85vh', borderTopLeftRadius: '28px', borderTopRightRadius: '28px' }}
     >
       <div className="fm-sheet-handle" />
@@ -173,6 +200,12 @@ export function PriceSheetModal({ item, onClose, onSavePrice }: PriceSheetModalP
         )}
       </PageContent>
       </Sheet>
+      <DiscardChangesDialog
+        opened={confirmDiscardOpen}
+        titleId="price-discard-dialog-title"
+        onDiscard={handleConfirmDiscard}
+        onKeepEditing={handleKeepEditing}
+      />
     </SheetPortal>
   );
 }

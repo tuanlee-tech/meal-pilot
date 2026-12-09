@@ -1,8 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Block, BlockTitle, f7, List, ListInput, ListItem, PageContent, Sheet, Toggle } from 'framework7-react';
+import { Block, BlockTitle, List, ListInput, ListItem, PageContent, Sheet, Toggle } from 'framework7-react';
 import { processMealImageFile } from '../../adapters/web-meal-image-processor';
 import { CameraImageIcon, CloseXIcon, SheetPortal, TrashIcon } from '../../components/ui';
+import { DiscardChangesDialog } from '../../components/ui/DiscardChangesDialog';
+import { useFormSheetSwipeGuard } from '../../components/ui/useFormSheetSwipeGuard';
 import { INGREDIENT_CATALOG_CONSTANTS, MEAL_IMAGE_CONSTANTS } from '../../config/constants';
+import {
+  isIngredientFormDirty,
+  type IngredientFormSnapshot,
+} from '../../core/form-sheet-dirty';
 import type { AuthUser } from '../../core/auth-scope';
 import {
   resolveEffectivePublicProfile,
@@ -80,6 +86,7 @@ type PendingImageAction =
   | { kind: 'reset' };
 
 const SHEET_SELECTOR = '.fm-ingredient-form-sheet';
+const EMPTY_PUBLISHED_COMMUNITY_INGREDIENTS: Record<string, PublishedCommunityIngredientMeta> = {};
 
 const UNIT_OPTIONS: ReadonlyArray<{ id: IngredientUnit; label: string }> = [
   { id: 'g', label: 'Gram (g)' },
@@ -132,7 +139,7 @@ export function IngredientFormSheetModal({
   isGuestMode = true,
   authUser = null,
   publicProfile = null,
-  publishedCommunityIngredients = {},
+  publishedCommunityIngredients = EMPTY_PUBLISHED_COMMUNITY_INGREDIENTS,
   editingCommunityRef = null,
   editingCommunityLifecycle = null,
   onSavePublicProfile,
@@ -173,9 +180,38 @@ export function IngredientFormSheetModal({
   const [displayNameDialogOpen, setDisplayNameDialogOpen] = useState(false);
   const [displayNameDraft, setDisplayNameDraft] = useState('');
   const [displayNameError, setDisplayNameError] = useState<string | null>(null);
+  const [initialSnapshot, setInitialSnapshot] = useState<IngredientFormSnapshot>(() => ({
+    isEditing: false,
+    name: '',
+    unit: 'g',
+    caloriesInput: '',
+    proteinInput: '',
+    carbsInput: '',
+    fatInput: '',
+    marketPriceDigits: '',
+    groceryCategory: 'meat_seafood',
+    unitCategory: 'protein_meat',
+    buyThisWeek: defaultBuyThisWeek,
+    buyAmountInput: String(INGREDIENT_CATALOG_CONSTANTS.DEFAULT_BUY_AMOUNT_G),
+    buyBatch: 1,
+    pendingImageKind: 'keep',
+    shareToCommunity: false,
+  }));
+  const wasOpenedRef = useRef(false);
+  const lastEditingIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!opened) return;
+    const currentEditingId = editingIngredient?.id ?? null;
+    const isNewSession =
+      opened && (!wasOpenedRef.current || lastEditingIdRef.current !== currentEditingId);
+    wasOpenedRef.current = opened;
+    if (!opened) {
+      lastEditingIdRef.current = null;
+      return;
+    }
+    if (!isNewSession) return;
+    lastEditingIdRef.current = currentEditingId;
+
     setErrorMessage(null);
     setPendingImage((prev) => {
       if (prev.kind === 'replace') safeRevokeObjectUrl(prev.previewUrl);
@@ -183,28 +219,63 @@ export function IngredientFormSheetModal({
     });
 
     if (editingIngredient) {
-      setName(editingIngredient.name);
-      setUnit(editingIngredient.unit);
-      setCaloriesInput(String(editingIngredient.caloriesPerRef));
-      setProteinInput(String(editingIngredient.proteinPerRef));
-      setCarbsInput(String(editingIngredient.carbsPerRef));
-      setFatInput(String(editingIngredient.fatPerRef));
       const multiplier = editingIngredient.unit === 'piece' ? 1 : 1000;
       const marketVal = Math.round(editingIngredient.pricePerUnitVnd * multiplier);
-      setMarketPriceDigits(marketVal > 0 ? String(marketVal) : '');
-      setGroceryCategory(editingIngredient.groceryCategory);
-      setUnitCategory(editingIngredient.unitCategory);
-      setBuyThisWeek(false);
+      const marketDigits = marketVal > 0 ? String(marketVal) : '';
       const meta = publishedCommunityIngredients[editingIngredient.id];
-      setShareToCommunity(
-        Boolean(
-          editingIngredient.origin === 'custom' &&
-            meta?.isShared &&
-            authUser &&
-            meta.ownerId === authUser.id,
-        ),
+      const initialShared = Boolean(
+        editingIngredient.origin === 'custom' &&
+          meta?.isShared &&
+          authUser &&
+          meta.ownerId === authUser.id,
       );
+      const nextSnapshot: IngredientFormSnapshot = {
+        isEditing: true,
+        name: editingIngredient.name,
+        unit: editingIngredient.unit,
+        caloriesInput: String(editingIngredient.caloriesPerRef),
+        proteinInput: String(editingIngredient.proteinPerRef),
+        carbsInput: String(editingIngredient.carbsPerRef),
+        fatInput: String(editingIngredient.fatPerRef),
+        marketPriceDigits: marketDigits,
+        groceryCategory: editingIngredient.groceryCategory,
+        unitCategory: editingIngredient.unitCategory,
+        buyThisWeek: false,
+        buyAmountInput: String(INGREDIENT_CATALOG_CONSTANTS.DEFAULT_BUY_AMOUNT_G),
+        buyBatch: 1,
+        pendingImageKind: 'keep',
+        shareToCommunity: initialShared,
+      };
+      setName(nextSnapshot.name);
+      setUnit(nextSnapshot.unit);
+      setCaloriesInput(nextSnapshot.caloriesInput);
+      setProteinInput(nextSnapshot.proteinInput);
+      setCarbsInput(nextSnapshot.carbsInput);
+      setFatInput(nextSnapshot.fatInput);
+      setMarketPriceDigits(nextSnapshot.marketPriceDigits);
+      setGroceryCategory(nextSnapshot.groceryCategory);
+      setUnitCategory(nextSnapshot.unitCategory);
+      setBuyThisWeek(false);
+      setShareToCommunity(initialShared);
+      setInitialSnapshot(nextSnapshot);
     } else {
+      const nextSnapshot: IngredientFormSnapshot = {
+        isEditing: false,
+        name: '',
+        unit: 'g',
+        caloriesInput: '',
+        proteinInput: '',
+        carbsInput: '',
+        fatInput: '',
+        marketPriceDigits: '',
+        groceryCategory: 'meat_seafood',
+        unitCategory: 'protein_meat',
+        buyThisWeek: defaultBuyThisWeek,
+        buyAmountInput: String(INGREDIENT_CATALOG_CONSTANTS.DEFAULT_BUY_AMOUNT_G),
+        buyBatch: 1,
+        pendingImageKind: 'keep',
+        shareToCommunity: false,
+      };
       setName('');
       setUnit('g');
       setCaloriesInput('');
@@ -215,9 +286,10 @@ export function IngredientFormSheetModal({
       setGroceryCategory('meat_seafood');
       setUnitCategory('protein_meat');
       setBuyThisWeek(defaultBuyThisWeek);
-      setBuyAmountInput(String(INGREDIENT_CATALOG_CONSTANTS.DEFAULT_BUY_AMOUNT_G));
+      setBuyAmountInput(nextSnapshot.buyAmountInput);
       setBuyBatch(1);
       setShareToCommunity(false);
+      setInitialSnapshot(nextSnapshot);
     }
     setDisplayNameDialogOpen(false);
     setDisplayNameDraft('');
@@ -232,12 +304,64 @@ export function IngredientFormSheetModal({
     };
   }, [pendingImage]);
 
+  const isDirty =
+    opened &&
+    isIngredientFormDirty(initialSnapshot, {
+      isEditing: editingIngredient !== null,
+      name,
+      unit,
+      caloriesInput,
+      proteinInput,
+      carbsInput,
+      fatInput,
+      marketPriceDigits,
+      groceryCategory,
+      unitCategory,
+      buyThisWeek,
+      buyAmountInput,
+      buyBatch,
+      pendingImageKind: pendingImage.kind,
+      shareToCommunity,
+    });
+
+  const {
+    sheetRef,
+    confirmDiscardOpen,
+    handleSheetOpen,
+    handleKeepEditing,
+    handleConfirmDiscard,
+    closeSheetInstance,
+  } = useFormSheetSwipeGuard({
+    opened,
+    isDirty,
+    sheetSelector: SHEET_SELECTOR,
+    disabled: displayNameDialogOpen,
+    onDiscard: () => {
+      setPendingImage((prev) => {
+        if (prev.kind === 'replace') safeRevokeObjectUrl(prev.previewUrl);
+        return { kind: 'keep' };
+      });
+      setName(initialSnapshot.name);
+      setUnit(initialSnapshot.unit);
+      setCaloriesInput(initialSnapshot.caloriesInput);
+      setProteinInput(initialSnapshot.proteinInput);
+      setCarbsInput(initialSnapshot.carbsInput);
+      setFatInput(initialSnapshot.fatInput);
+      setMarketPriceDigits(initialSnapshot.marketPriceDigits);
+      setGroceryCategory(initialSnapshot.groceryCategory);
+      setUnitCategory(initialSnapshot.unitCategory);
+      setBuyThisWeek(initialSnapshot.buyThisWeek);
+      setBuyAmountInput(initialSnapshot.buyAmountInput);
+      setBuyBatch(initialSnapshot.buyBatch);
+      setShareToCommunity(initialSnapshot.shareToCommunity);
+      setErrorMessage(null);
+      closeSheetInstance();
+      onClose();
+    },
+  });
+
   const handleClose = () => {
-    try {
-      f7?.sheet?.close(SHEET_SELECTOR);
-    } catch {
-      // Ignore in test environment
-    }
+    closeSheetInstance();
     onClose();
   };
 
@@ -408,11 +532,14 @@ export function IngredientFormSheetModal({
   return (
     <SheetPortal>
       <Sheet
+        ref={sheetRef}
         className="fm-ingredient-form-sheet"
         opened={opened}
+        onSheetOpen={handleSheetOpen}
         onSheetClosed={onClose}
         backdrop
         closeByBackdropClick
+        swipeToClose
         style={{ height: 'auto', maxHeight: '90vh', borderTopLeftRadius: '28px', borderTopRightRadius: '28px' }}
       >
         <div className="fm-sheet-handle" />
@@ -762,6 +889,12 @@ export function IngredientFormSheetModal({
           </Block>
         </PageContent>
       </Sheet>
+      <DiscardChangesDialog
+        opened={confirmDiscardOpen}
+        titleId="ingredient-discard-dialog-title"
+        onDiscard={handleConfirmDiscard}
+        onKeepEditing={handleKeepEditing}
+      />
 
       {displayNameDialogOpen && (
         <>
