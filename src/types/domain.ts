@@ -142,6 +142,12 @@ export interface FoodIngredient {
   imageUrl?: string;
 }
 
+export interface CommunityForkAttribution {
+  communityId: string;
+  contributorName: string;
+  contributorAvatarUrl?: string;
+}
+
 export interface FoodItem {
   id: string;
   name: string;
@@ -156,6 +162,7 @@ export interface FoodItem {
   imageUrl?: string;
   videoUrl?: string;
   ingredients: FoodIngredient[];
+  forkedFrom?: CommunityForkAttribution;
 }
 
 export interface ScaledIngredient extends FoodIngredient {
@@ -214,6 +221,9 @@ export interface CommunityFoodReference {
   contributorName: string;
   contributorAvatarUrl?: string;
   addedAt: string;
+  forked?: boolean;
+  forkedFoodId?: string;
+  removed?: boolean;
 }
 
 export type FoodOrigin = 'default' | 'custom' | 'community';

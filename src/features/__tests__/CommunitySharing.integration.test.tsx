@@ -126,6 +126,32 @@ function createInMemoryCommunityAdapter(options?: { isOnline?: () => boolean }) 
         item: payload ? { communityId, version, payload } : null,
       };
     }),
+    getCommunityFoodStatuses: vi.fn(async (communityIds: readonly string[]) => {
+      if (options?.isOnline && !options.isOnline()) {
+        return { ok: false as const, reason: 'offline' as const, error: 'offline' };
+      }
+      const statuses: Record<
+        string,
+        {
+          communityId: string;
+          status: 'active' | 'archived' | 'hidden' | 'removed';
+          latestVersion: number;
+          updatedAt: string;
+        }
+      > = {};
+      for (const id of communityIds) {
+        const row = foods.get(id);
+        if (row) {
+          statuses[id] = {
+            communityId: row.communityId,
+            status: row.status,
+            latestVersion: row.latestVersion,
+            updatedAt: row.updatedAt,
+          };
+        }
+      }
+      return { ok: true as const, statuses };
+    }),
   };
 
   return { adapter, profiles, foods, versions };
@@ -1077,5 +1103,355 @@ describe('Community Sharing Ticket 02 (UI & Sync Integration)', () => {
     expect((adapter.publishCommunityFood as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(
       callsBeforeSignOut,
     );
+  });
+});
+
+describe('Community Sharing Ticket 03 (Lifecycle: Update, Fork, Removed)', () => {
+  beforeEach(async () => {
+    await flushPendingAppState();
+    setActiveStorageScope(AUTH_CONSTANTS.GUEST_SCOPE);
+    setActiveAsyncStorageAdapter(createMemoryAsyncAdapter());
+    useAppStore.getState().setCloudSyncRuntimeOptions({ isOnline: () => true });
+    useAppStore.setState({
+      communityFoods: [],
+      communityStatus: 'idle',
+      communityLoading: false,
+      communityFoodCache: {},
+      communityFoodRefs: [],
+      communityFoodStatuses: {},
+    });
+  });
+
+  afterEach(async () => {
+    await flushPendingAppState();
+    useAppStore.getState().setCommunityCatalogAdapter(undefined);
+    useAppStore.getState().setCloudSyncAdapter(undefined);
+    useAppStore.getState().setAuthAdapter(undefined);
+    useAppStore.getState().setCloudSyncRuntimeOptions(undefined);
+    setActiveStorageScope(AUTH_CONSTANTS.GUEST_SCOPE);
+    setActiveAsyncStorageAdapter(undefined);
+    cleanup();
+  });
+
+  it('hiển thị đèn Có bản cập nhật, mở màn đối chiếu calo/macro, cho phép Giữ bản hiện tại hoặc Cập nhật và chỉ tính lại bữa chưa ăn', async () => {
+    const { adapter, profiles, foods, versions } = createInMemoryCommunityAdapter();
+    profiles.set('author-u', { displayName: 'Bếp Nhà Minh' });
+    foods.set('c-upd', {
+      communityId: 'c-upd',
+      ownerId: 'author-u',
+      status: 'active',
+      latestVersion: 1,
+      updatedAt: '2026-12-09T09:00:00.000Z',
+    });
+    versions.set('c-upd::1', {
+      name: 'Ức gà áp chảo',
+      baseCalories: 260,
+      baseProtein: 40,
+      baseCarbs: 2,
+      baseFat: 8,
+      prepNote: 'Bản đầu',
+      ingredients: [
+        {
+          ingredientId: 'ing_chicken_breast',
+          name: 'Ức gà phi lê',
+          baseAmount: 150,
+          unit: 'g',
+          unitCategory: 'protein_meat',
+          groceryCategory: 'meat_seafood',
+          pricePerUnitVnd: 120,
+          calories: 260,
+          proteinGrams: 40,
+          carbsGrams: 2,
+          fatGrams: 8,
+          scalable: true,
+        },
+      ],
+    });
+
+    useAppStore.getState().setCommunityCatalogAdapter(adapter);
+    const fresh = createDefaultAppState(new Date('2026-12-09T00:00:00.000Z'));
+    useAppStore.setState({
+      ...fresh,
+      hydrated: true,
+      onboardingCompleted: true,
+      authScope: 'user:usr-upd-1',
+      authUser: { id: 'usr-upd-1', email: 'upd@example.com', provider: 'email' },
+      toast: null,
+    });
+
+    // Thêm món v1 vào Kho món và đưa vào Thứ 2 (đã ăn) + Thứ 3 (chưa ăn)
+    act(() => {
+      useAppStore.getState().addCommunityFoodToPool({
+        communityId: 'c-upd',
+        ownerId: 'author-u',
+        status: 'active',
+        latestVersion: 1,
+        contributorName: 'Bếp Nhà Minh',
+        updatedAt: '2026-12-09T09:00:00.000Z',
+        payload: versions.get('c-upd::1')!,
+      });
+      useAppStore.getState().addMealSlotFood(0, 'lunch', 'comm_c-upd');
+      useAppStore.getState().addMealSlotFood(1, 'lunch', 'comm_c-upd');
+    });
+
+    // Đánh dấu bữa Thứ 2 đã ăn
+    const day0LunchIdx = useAppStore.getState().days[0].meals.findIndex(
+      (m) => m.foodId === 'comm_c-upd',
+    );
+    expect(day0LunchIdx).toBeGreaterThanOrEqual(0);
+    act(() => {
+      useAppStore.getState().toggleMealEaten(0, day0LunchIdx);
+    });
+    const eatenMealSnapshot = useAppStore
+      .getState()
+      .days[0].meals.find((m) => m.foodId === 'comm_c-upd')!;
+
+    // Tác giả đăng v2 với tên và dinh dưỡng mới
+    foods.set('c-upd', {
+      communityId: 'c-upd',
+      ownerId: 'author-u',
+      status: 'active',
+      latestVersion: 2,
+      updatedAt: '2026-12-09T12:00:00.000Z',
+    });
+    versions.set('c-upd::2', {
+      name: 'Ức gà áp chảo mật ong',
+      baseCalories: 360,
+      baseProtein: 44,
+      baseCarbs: 18,
+      baseFat: 10,
+      prepNote: 'Thêm mật ong',
+      ingredients: [
+        {
+          ingredientId: 'ing_chicken_breast',
+          name: 'Ức gà phi lê',
+          baseAmount: 200,
+          unit: 'g',
+          unitCategory: 'protein_meat',
+          groceryCategory: 'meat_seafood',
+          pricePerUnitVnd: 120,
+          calories: 360,
+          proteinGrams: 44,
+          carbsGrams: 18,
+          fatGrams: 10,
+          scalable: true,
+        },
+      ],
+    });
+
+    const { container } = render(<App />);
+    await openCustomFoodsSubpage(container);
+
+    // Hiện chấm + chữ "Có bản cập nhật"
+    const updatePill = await screen.findByRole('button', {
+      name: /Có bản cập nhật: Ức gà áp chảo/i,
+    });
+    expect(updatePill).toBeInTheDocument();
+
+    // Bấm mở màn đối chiếu
+    fireEvent.click(updatePill);
+    expect(await screen.findByLabelText('Đối chiếu dinh dưỡng')).toBeInTheDocument();
+
+    const sheetEl = document.querySelector('.fm-community-update-sheet') as HTMLElement;
+    const sheetText = sheetEl?.textContent ?? '';
+    expect(sheetText).toContain('260 kcal');
+    expect(sheetText).toContain('360 kcal');
+    expect(sheetText).not.toMatch(/[•·→↗✓]/);
+    expect(sheetText).not.toMatch(/Supabase|bucket|JSON|phiên bản|IndexedDB/i);
+
+    // Chọn "Giữ bản hiện tại" -> giữ nguyên pinnedVersion = 1
+    fireEvent.click(screen.getByRole('button', { name: /^Giữ bản hiện tại$/i }));
+    expect(useAppStore.getState().communityFoodRefs[0].pinnedVersion).toBe(1);
+
+    // Mở lại và chọn "Cập nhật" -> nâng pinnedVersion = 2, tính lại bữa chưa ăn, giữ nguyên bữa đã ăn
+    fireEvent.click(screen.getByRole('button', { name: /Có bản cập nhật: Ức gà áp chảo/i }));
+    await screen.findByLabelText('Đối chiếu dinh dưỡng');
+    fireEvent.click(screen.getByRole('button', { name: /^Cập nhật$/i }));
+
+    await waitFor(() => {
+      expect(useAppStore.getState().communityFoodRefs[0].pinnedVersion).toBe(2);
+    });
+    expect(
+      screen.queryByRole('button', { name: /Có bản cập nhật/i }),
+    ).not.toBeInTheDocument();
+
+    const day0After = useAppStore.getState().days[0].meals.find((m) => m.foodId === 'comm_c-upd');
+    const day1After = useAppStore.getState().days[1].meals.find((m) => m.foodId === 'comm_c-upd');
+    expect(day0After?.name).toBe(eatenMealSnapshot.name);
+    expect(day0After?.calories).toBe(eatenMealSnapshot.calories);
+    expect(day1After?.name).toBe('Ức gà áp chảo mật ong');
+  });
+
+  it('tự chỉnh sửa Món cộng đồng tạo Bản tách nhánh độc lập, giữ dòng dựa trên món của <tên> và ngừng kiểm tra cập nhật', async () => {
+    const { adapter, profiles, foods, versions } = createInMemoryCommunityAdapter();
+    profiles.set('author-f', { displayName: 'Chef Lan' });
+    foods.set('c-fork', {
+      communityId: 'c-fork',
+      ownerId: 'author-f',
+      status: 'active',
+      latestVersion: 1,
+      updatedAt: '2026-12-09T09:00:00.000Z',
+    });
+    versions.set('c-fork::1', {
+      name: 'Cá hồi sốt bơ tỏi',
+      baseCalories: 380,
+      baseProtein: 32,
+      baseCarbs: 6,
+      baseFat: 24,
+      prepNote: 'Áp chảo',
+      ingredients: [
+        {
+          // Nguyên liệu riêng tư của tác giả chưa có trong ingredientCatalog người nhận
+          ingredientId: 'ing_custom_author_salmon',
+          name: 'Cá hồi phi lê Na Uy',
+          baseAmount: 180,
+          unit: 'g',
+          unitCategory: 'protein_meat',
+          groceryCategory: 'meat_seafood',
+          pricePerUnitVnd: 450,
+          calories: 380,
+          proteinGrams: 32,
+          carbsGrams: 6,
+          fatGrams: 24,
+          scalable: true,
+        },
+      ],
+    });
+
+    useAppStore.getState().setCommunityCatalogAdapter(adapter);
+    const fresh = createDefaultAppState(new Date('2026-12-09T00:00:00.000Z'));
+    useAppStore.setState({
+      ...fresh,
+      hydrated: true,
+      onboardingCompleted: true,
+      authScope: 'user:usr-fork-1',
+      authUser: { id: 'usr-fork-1', email: 'fork@example.com', provider: 'email' },
+      toast: null,
+    });
+
+    act(() => {
+      useAppStore.getState().addCommunityFoodToPool({
+        communityId: 'c-fork',
+        ownerId: 'author-f',
+        status: 'active',
+        latestVersion: 1,
+        contributorName: 'Chef Lan',
+        updatedAt: '2026-12-09T09:00:00.000Z',
+        payload: versions.get('c-fork::1')!,
+      });
+      useAppStore.getState().addMealSlotFood(1, 'dinner', 'comm_c-fork');
+    });
+
+    const { container } = render(<App />);
+    await openCustomFoodsSubpage(container);
+
+    // Mở chi tiết món cộng đồng -> bấm "Chỉnh sửa thành bản riêng"
+    fireEvent.click(await screen.findByText('Cá hồi sốt bơ tỏi'));
+    fireEvent.click(await screen.findByRole('button', { name: /Chỉnh sửa thành bản riêng/i }));
+
+    const nameInput = document.getElementById('custom-food-name') as HTMLInputElement;
+    expect(nameInput).not.toBeNull();
+    fireEvent.input(nameInput, { target: { value: 'Cá hồi nhà làm' } });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu thành bản riêng/i }));
+
+    expect(await screen.findByText('Cá hồi nhà làm')).toBeInTheDocument();
+    expect(screen.getByText('dựa trên món của Chef Lan')).toBeInTheDocument();
+    expect(useAppStore.getState().customFoods[0].forkedFrom?.contributorName).toBe('Chef Lan');
+    expect(useAppStore.getState().communityFoodRefs[0].forked).toBe(true);
+
+    // Bữa chưa ăn trong tuần chuyển sang bản tách nhánh mới
+    const forkedId = useAppStore.getState().customFoods[0].id;
+    expect(useAppStore.getState().days[1].meals.some((m) => m.foodId === forkedId)).toBe(true);
+
+    // Tác giả đăng v2 -> checkCommunityFoodUpdates không kiểm tra món đã tách nhánh và không hiện đèn cập nhật
+    foods.set('c-fork', {
+      communityId: 'c-fork',
+      ownerId: 'author-f',
+      status: 'active',
+      latestVersion: 2,
+      updatedAt: '2026-12-09T13:00:00.000Z',
+    });
+    (adapter.getCommunityFoodStatuses as ReturnType<typeof vi.fn>).mockClear();
+    await act(async () => {
+      await useAppStore.getState().checkCommunityFoodUpdates();
+    });
+    expect(adapter.getCommunityFoodStatuses).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /Có bản cập nhật/i })).not.toBeInTheDocument();
+  });
+
+  it('hiện nhãn Tác giả đã gỡ khi bản gốc bị tắt chia sẻ hoặc xóa, và không báo cập nhật nữa', async () => {
+    const { adapter, profiles, foods, versions } = createInMemoryCommunityAdapter();
+    profiles.set('author-r', { displayName: 'Bếp An' });
+    foods.set('c-rem', {
+      communityId: 'c-rem',
+      ownerId: 'author-r',
+      status: 'active',
+      latestVersion: 1,
+      updatedAt: '2026-12-09T09:00:00.000Z',
+    });
+    versions.set('c-rem::1', {
+      name: 'Salad gà nướng',
+      baseCalories: 280,
+      baseProtein: 30,
+      baseCarbs: 12,
+      baseFat: 11,
+      prepNote: 'Trộn sốt mè',
+      ingredients: [
+        {
+          ingredientId: 'ing_chicken_breast',
+          name: 'Ức gà phi lê',
+          baseAmount: 150,
+          unit: 'g',
+          unitCategory: 'protein_meat',
+          groceryCategory: 'meat_seafood',
+          pricePerUnitVnd: 120,
+          calories: 280,
+          proteinGrams: 30,
+          carbsGrams: 12,
+          fatGrams: 11,
+          scalable: true,
+        },
+      ],
+    });
+
+    useAppStore.getState().setCommunityCatalogAdapter(adapter);
+    const fresh = createDefaultAppState(new Date('2026-12-09T00:00:00.000Z'));
+    useAppStore.setState({
+      ...fresh,
+      hydrated: true,
+      onboardingCompleted: true,
+      authScope: 'user:usr-rem-1',
+      authUser: { id: 'usr-rem-1', email: 'rem@example.com', provider: 'email' },
+      toast: null,
+    });
+
+    act(() => {
+      useAppStore.getState().addCommunityFoodToPool({
+        communityId: 'c-rem',
+        ownerId: 'author-r',
+        status: 'active',
+        latestVersion: 1,
+        contributorName: 'Bếp An',
+        updatedAt: '2026-12-09T09:00:00.000Z',
+        payload: versions.get('c-rem::1')!,
+      });
+    });
+
+    // Tác giả tắt chia sẻ (archived) dù latestVersion = 2
+    foods.set('c-rem', {
+      communityId: 'c-rem',
+      ownerId: 'author-r',
+      status: 'archived',
+      latestVersion: 2,
+      updatedAt: '2026-12-09T12:00:00.000Z',
+    });
+
+    const { container } = render(<App />);
+    await openCustomFoodsSubpage(container);
+
+    expect(await screen.findByText('Tác giả đã gỡ')).toBeInTheDocument();
+    expect(screen.getByText('Salad gà nướng')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Có bản cập nhật/i })).not.toBeInTheDocument();
+    expect(useAppStore.getState().communityFoodRefs[0].removed).toBe(true);
   });
 });

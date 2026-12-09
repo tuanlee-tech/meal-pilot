@@ -3,6 +3,9 @@ import type { CatalogIngredient, FoodItem } from '../../types/domain';
 import {
   buildCommunityFoodLocalId,
   buildCommunityFoodPayload,
+  buildForkedCommunityFood,
+  buildUpdatedCommunityFoodCacheEntry,
+  computeCommunityFoodNutritionDiff,
   createCachedCommunityFood,
   createCommunityFoodReference,
   dequeueCommunityFoodOp,
@@ -12,15 +15,18 @@ import {
   filterAndSortCommunityFoods,
   findMissingCommunityFoodRefs,
   generateCommunityId,
+  getCheckableCommunityFoodRefs,
   getContributorInitial,
   hasAddedCommunityFood,
   isCommunityFoodLocalId,
+  markCommunityFoodRefsRemoved,
   markCommunityProfileSynced,
   materializeCommunityFoodItem,
   readCommunityFoodCache,
   readPendingCommunityQueue,
   resolveAddedCommunityFoodItems,
   resolveCommunityFoodCacheStorageKey,
+  resolveCommunityFoodLifecycleStatus,
   resolveEffectivePublicProfile,
   validateCommunityDisplayName,
   writeCommunityFoodCache,
@@ -434,6 +440,182 @@ describe('community-catalog core', () => {
 
       await storage.setItem(key, '{bad-json');
       expect(await readCommunityFoodCache(storage, 'user:u1')).toEqual({});
+    });
+  });
+
+  describe('Vòng đời tham chiếu, đối chiếu dinh dưỡng & tách nhánh (Ticket 03)', () => {
+    const baseRef = {
+      communityId: 'comm-1',
+      pinnedVersion: 1,
+      contributorName: 'Bếp Nhà Minh',
+      contributorAvatarUrl: 'https://example.com/minh.jpg',
+      addedAt: '2026-12-09T10:00:00.000Z',
+    };
+
+    it('resolveCommunityFoodLifecycleStatus phân định đúng 4 trạng thái latest | update-available | forked | removed', () => {
+      expect(resolveCommunityFoodLifecycleStatus(baseRef, undefined)).toBe('latest');
+      expect(
+        resolveCommunityFoodLifecycleStatus(baseRef, {
+          communityId: 'comm-1',
+          status: 'active',
+          latestVersion: 1,
+          updatedAt: '2026-12-09T10:00:00.000Z',
+        }),
+      ).toBe('latest');
+
+      expect(
+        resolveCommunityFoodLifecycleStatus(baseRef, {
+          communityId: 'comm-1',
+          status: 'active',
+          latestVersion: 2,
+          updatedAt: '2026-12-09T11:00:00.000Z',
+        }),
+      ).toBe('update-available');
+
+      // Món bị ẩn tạm (hidden) vẫn giữ latest, không báo gỡ hay cập nhật
+      expect(
+        resolveCommunityFoodLifecycleStatus(baseRef, {
+          communityId: 'comm-1',
+          status: 'hidden',
+          latestVersion: 2,
+          updatedAt: '2026-12-09T11:00:00.000Z',
+        }),
+      ).toBe('latest');
+
+      // Món đã archived/removed/null -> removed (ưu tiên hơn latestVersion > pinnedVersion)
+      expect(
+        resolveCommunityFoodLifecycleStatus(baseRef, {
+          communityId: 'comm-1',
+          status: 'archived',
+          latestVersion: 2,
+          updatedAt: '2026-12-09T11:00:00.000Z',
+        }),
+      ).toBe('removed');
+      expect(
+        resolveCommunityFoodLifecycleStatus(baseRef, {
+          communityId: 'comm-1',
+          status: 'removed',
+          latestVersion: 2,
+          updatedAt: '2026-12-09T11:00:00.000Z',
+        }),
+      ).toBe('removed');
+      expect(resolveCommunityFoodLifecycleStatus(baseRef, null)).toBe('removed');
+      expect(resolveCommunityFoodLifecycleStatus({ ...baseRef, removed: true }, undefined)).toBe(
+        'removed',
+      );
+
+      // Forked luôn thắng mọi trạng thái remote
+      expect(
+        resolveCommunityFoodLifecycleStatus(
+          { ...baseRef, forked: true, forkedFoodId: 'custom_fork_1' },
+          {
+            communityId: 'comm-1',
+            status: 'archived',
+            latestVersion: 5,
+            updatedAt: '2026-12-09T11:00:00.000Z',
+          },
+        ),
+      ).toBe('forked');
+    });
+
+    it('getCheckableCommunityFoodRefs lọc bỏ món đã forked và removed; markCommunityFoodRefsRemoved chỉ đánh dấu đúng món đã gỡ', () => {
+      const refs = [
+        baseRef,
+        { ...baseRef, communityId: 'comm-forked', forked: true, forkedFoodId: 'custom_1' },
+        { ...baseRef, communityId: 'comm-removed', removed: true },
+        { ...baseRef, communityId: 'comm-missing' },
+      ];
+
+      expect(getCheckableCommunityFoodRefs(refs).map((r) => r.communityId)).toEqual([
+        'comm-1',
+        'comm-missing',
+      ]);
+
+      const marked = markCommunityFoodRefsRemoved(refs, ['comm-1', 'comm-missing'], {
+        'comm-1': {
+          communityId: 'comm-1',
+          status: 'archived',
+          latestVersion: 2,
+          updatedAt: '2026-12-09T12:00:00.000Z',
+        },
+        'comm-missing': null,
+      });
+      expect(marked.changed).toBe(true);
+      expect(marked.refs.find((r) => r.communityId === 'comm-1')?.removed).toBe(true);
+      expect(marked.refs.find((r) => r.communityId === 'comm-missing')?.removed).toBe(true);
+      expect(marked.refs.find((r) => r.communityId === 'comm-forked')?.removed).toBeUndefined();
+    });
+
+    it('computeCommunityFoodNutritionDiff tính đúng chênh lệch calo/macro và làm tròn thập phân', () => {
+      const before = {
+        name: 'Ức gà luộc',
+        baseCalories: 250,
+        baseProtein: 40.2,
+        baseCarbs: 5.5,
+        baseFat: 4.1,
+        prepNote: '',
+        ingredients: [],
+      };
+      const after = {
+        name: 'Ức gà áp chảo',
+        baseCalories: 310,
+        baseProtein: 42.5,
+        baseCarbs: 4.2,
+        baseFat: 8.4,
+        prepNote: '',
+        ingredients: [],
+      };
+
+      const diff = computeCommunityFoodNutritionDiff(before, after);
+      expect(diff.nameChanged).toBe(true);
+      expect(diff.calories).toEqual({ before: 250, after: 310, delta: 60 });
+      expect(diff.protein).toEqual({ before: 40.2, after: 42.5, delta: 2.3 });
+      expect(diff.carbs).toEqual({ before: 5.5, after: 4.2, delta: -1.3 });
+      expect(diff.fat).toEqual({ before: 4.1, after: 8.4, delta: 4.3 });
+    });
+
+    it('buildForkedCommunityFood gắn forkedFrom và resolveAddedCommunityFoodItems/findMissingCommunityFoodRefs bỏ qua ref đã forked', () => {
+      const customFood: FoodItem = {
+        id: 'custom_fork_1',
+        name: 'Món đã tách nhánh',
+        mealTypes: [],
+        cookingStyles: [],
+        isDryForLunch: false,
+        baseCalories: 350,
+        baseProtein: 30,
+        baseCarbs: 20,
+        baseFat: 10,
+        prepNote: '',
+        ingredients: [],
+      };
+
+      const { forkedFood, forkedRef } = buildForkedCommunityFood(
+        { ...baseRef, removed: true },
+        customFood,
+      );
+      expect(forkedFood.forkedFrom).toEqual({
+        communityId: 'comm-1',
+        contributorName: 'Bếp Nhà Minh',
+        contributorAvatarUrl: 'https://example.com/minh.jpg',
+      });
+      expect(forkedRef.forked).toBe(true);
+      expect(forkedRef.forkedFoodId).toBe('custom_fork_1');
+      expect(forkedRef.removed).toBeUndefined();
+
+      const cached = buildUpdatedCommunityFoodCacheEntry('comm-1', 2, {
+        name: 'Bản v2',
+        baseCalories: 300,
+        baseProtein: 25,
+        baseCarbs: 20,
+        baseFat: 10,
+        prepNote: '',
+        ingredients: [],
+      });
+      expect(cached.pinnedVersion).toBe(2);
+
+      // Forked ref không còn được materialize thành comm_ hay tìm lại trên thiết bị mới
+      expect(resolveAddedCommunityFoodItems([forkedRef], { 'comm-1': cached })).toEqual([]);
+      expect(findMissingCommunityFoodRefs([forkedRef], {})).toEqual([]);
     });
   });
 });

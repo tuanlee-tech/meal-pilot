@@ -19,10 +19,13 @@ import type { CloudSyncAdapter, CloudSyncStatus } from '../core/cloud-sync';
 import {
   buildCommunityFoodLocalId,
   buildCommunityFoodPayload,
+  buildForkedCommunityFood,
+  buildUpdatedCommunityFoodCacheEntry,
   createCachedCommunityFood,
   createCommunityFoodReference,
   generateCommunityId,
   hasAddedCommunityFood,
+  materializeCommunityFoodItem,
   readCommunityFoodCache,
   resolveAddedCommunityFoodItems,
   resolveEffectivePublicProfile,
@@ -31,6 +34,7 @@ import {
   type CommunityCatalogAdapter,
   type CommunityFoodItem,
   type CommunityFoodPayload,
+  type CommunityFoodStatusSummary,
   type PublicProfile,
 } from '../core/community-catalog';
 import { calculateNutritionPlan } from '../core/calculator';
@@ -143,6 +147,7 @@ interface AppStore extends PersistedAppState {
   communityLoading: boolean;
   communityStatus: 'idle' | 'loading' | 'ready' | 'offline' | 'error';
   communityFoodCache: Record<string, CachedCommunityFood>;
+  communityFoodStatuses: Record<string, CommunityFoodStatusSummary | null>;
   authPromptRequestedAt: number;
   passwordRecoveryPending: boolean;
   passwordModalRequestedAt: number;
@@ -155,6 +160,23 @@ interface AppStore extends PersistedAppState {
     avatarUrl?: string,
   ) => { ok: true; profile: PublicProfile } | { ok: false; error: string };
   refreshCommunityFoods: () => Promise<void>;
+  checkCommunityFoodUpdates: () => Promise<void>;
+  fetchCommunityFoodVersion: (
+    communityId: string,
+    version: number,
+  ) => Promise<
+    | { ok: true; payload: CommunityFoodPayload; version: number }
+    | { ok: false; error: string }
+  >;
+  applyCommunityFoodUpdate: (
+    communityId: string,
+    nextVersion: number,
+    nextPayload: CommunityFoodPayload,
+  ) => void;
+  forkCommunityFood: (
+    communityId: string,
+    draft: CustomFoodDraft,
+  ) => { ok: true; item: FoodItem } | { ok: false; error: string };
   addCommunityFoodToPool: (item: CommunityFoodItem) => { ok: true } | { ok: false; error: string };
   removeCommunityFoodFromPool: (communityId: string) => void;
   setStorageAdapter: (adapter?: AsyncStorageAdapter) => void;
@@ -466,6 +488,9 @@ function buildCommunityRuntimeContext(
     persistPublicProfile: (profile: PublicProfile) => {
       persistAndSet(set, get, { publicProfile: profile });
     },
+    persistCommunityFoodRefs: (refs: AppStore['communityFoodRefs']) => {
+      persistAndSet(set, get, { communityFoodRefs: refs });
+    },
     resolveAdapter: async () => {
       const runtime = await loadCommunitySyncRuntime();
       return runtime.resolveCommunityCatalogAdapter(customCommunityCatalogAdapter);
@@ -554,6 +579,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   communityLoading: false,
   communityStatus: 'idle',
   communityFoodCache: {},
+  communityFoodStatuses: {},
   authPromptRequestedAt: 0,
   passwordRecoveryPending: false,
   passwordModalRequestedAt: 0,
@@ -602,6 +628,184 @@ export const useAppStore = create<AppStore>((set, get) => ({
     await runtime.refreshCommunityFoodsRuntime(buildCommunityRuntimeContext(set, get));
   },
 
+  checkCommunityFoodUpdates: async () => {
+    const runtime = await loadCommunitySyncRuntime();
+    await runtime.checkCommunityFoodUpdatesRuntime(buildCommunityRuntimeContext(set, get));
+  },
+
+  fetchCommunityFoodVersion: async (communityId, version) => {
+    const runtime = await loadCommunitySyncRuntime();
+    return runtime.fetchCommunityFoodVersionRuntime(
+      buildCommunityRuntimeContext(set, get),
+      communityId,
+      version,
+    );
+  },
+
+  applyCommunityFoodUpdate: (communityId, nextVersion, nextPayload) => {
+    const state = get();
+    const targetRef = state.communityFoodRefs.find(
+      (r) => r.communityId === communityId && !r.forked && !r.removed,
+    );
+    if (!targetRef) return;
+
+    const nextRef = { ...targetRef, pinnedVersion: nextVersion };
+    const nextRefs = state.communityFoodRefs.map((r) =>
+      r.communityId === communityId ? nextRef : r,
+    );
+    const nextCached = buildUpdatedCommunityFoodCacheEntry(
+      communityId,
+      nextVersion,
+      nextPayload,
+    );
+    const nextCache = { ...state.communityFoodCache, [communityId]: nextCached };
+    const updatedFood = materializeCommunityFoodItem(nextRef, nextCached);
+
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
+    const nextPool = getEffectiveFoodPool({
+      customFoods: state.customFoods,
+      defaultFoodOverrides: state.defaultFoodOverrides,
+      deletedDefaultFoodIds: state.deletedDefaultFoodIds,
+      ingredientCatalog: state.ingredientCatalog,
+      communityFoodRefs: nextRefs,
+      communityFoodCache: nextCache,
+    });
+    const nextDays = syncFoodUpdateToWeeklyPlan(state.days, updatedFood, {
+      targetCalories: plan.targetCalories,
+      mealStructure: state.mealStructure,
+      foodDatabase: nextPool,
+    });
+
+    const prevStatus = state.communityFoodStatuses[communityId];
+    const nextStatuses = prevStatus
+      ? {
+          ...state.communityFoodStatuses,
+          [communityId]: {
+            ...prevStatus,
+            latestVersion: Math.max(prevStatus.latestVersion, nextVersion),
+          },
+        }
+      : state.communityFoodStatuses;
+
+    persistAndSet(set, get, {
+      communityFoodRefs: nextRefs,
+      communityFoodCache: nextCache,
+      days: nextDays,
+      communityFoodStatuses: nextStatuses,
+    });
+
+    const targetScope = state.authScope;
+    void loadCommunitySyncRuntime().then((runtime) =>
+      runtime.saveCommunityFoodCacheEntryRuntime(targetScope, nextCached),
+    );
+    get().showToast(`Đã cập nhật "${updatedFood.name}" và tính lại các bữa chưa ăn trong tuần!`);
+  },
+
+  forkCommunityFood: (communityId, draft) => {
+    const state = get();
+    const targetRef = state.communityFoodRefs.find(
+      (r) => r.communityId === communityId && !r.forked,
+    );
+    if (!targetRef) {
+      return { ok: false, error: 'Không tìm thấy món cộng đồng để tách nhánh' };
+    }
+
+    const cached = state.communityFoodCache[communityId];
+    const existingIds = new Set(state.ingredientCatalog.map((i) => i.id));
+    const embeddedIngredients: CatalogIngredient[] = [];
+    for (const ing of cached?.payload.ingredients ?? []) {
+      if (existingIds.has(ing.ingredientId)) continue;
+      existingIds.add(ing.ingredientId);
+      const normalized = normalizeNutritionToRef({
+        amount: ing.baseAmount,
+        unit: ing.unit,
+        calories: ing.calories,
+        proteinGrams: ing.proteinGrams,
+        carbsGrams: ing.carbsGrams,
+        fatGrams: ing.fatGrams,
+      });
+      embeddedIngredients.push({
+        id: ing.ingredientId,
+        name: ing.name,
+        unit: ing.unit,
+        ...normalized,
+        unitCategory: ing.unitCategory,
+        groceryCategory: ing.groceryCategory,
+        pricePerUnitVnd: ing.pricePerUnitVnd,
+        scalable: Boolean(ing.scalable),
+        ...(ing.imageUrl ? { imageUrl: ing.imageUrl } : {}),
+        origin: 'custom',
+      });
+    }
+    const combinedCatalog =
+      embeddedIngredients.length > 0
+        ? [...embeddedIngredients, ...state.ingredientCatalog]
+        : state.ingredientCatalog;
+
+    const validated = validateCustomFoodInput(draft, {
+      ingredientCatalog: combinedCatalog,
+    });
+    if (!validated.ok) {
+      return validated;
+    }
+
+    const itemWithImage: FoodItem = {
+      ...validated.item,
+      ...(draft.imageUrl === undefined && cached?.payload.imageUrl
+        ? { imageUrl: cached.payload.imageUrl }
+        : {}),
+    };
+
+    const { forkedFood, forkedRef } = buildForkedCommunityFood(targetRef, itemWithImage);
+    const nextCustomFoods = [forkedFood, ...state.customFoods];
+    const nextCatalog = upsertMissingIngredientsToCatalog(state.ingredientCatalog, forkedFood);
+    const nextRefs = state.communityFoodRefs.map((r) =>
+      r.communityId === communityId ? forkedRef : r,
+    );
+    const nextCache = { ...state.communityFoodCache };
+    delete nextCache[communityId];
+    const nextStatuses = { ...state.communityFoodStatuses };
+    delete nextStatuses[communityId];
+
+    const localFoodId = buildCommunityFoodLocalId(communityId);
+    const nextExcluded = state.excludedFoodIds.map((id) =>
+      id === localFoodId ? forkedFood.id : id,
+    );
+
+    const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
+    const nextPool = getEffectiveFoodPool({
+      customFoods: nextCustomFoods,
+      defaultFoodOverrides: state.defaultFoodOverrides,
+      deletedDefaultFoodIds: state.deletedDefaultFoodIds,
+      ingredientCatalog: nextCatalog,
+      communityFoodRefs: nextRefs,
+      communityFoodCache: nextCache,
+    });
+    const nextDays = syncFoodUpdateToWeeklyPlan(state.days, forkedFood, {
+      targetCalories: plan.targetCalories,
+      mealStructure: state.mealStructure,
+      foodDatabase: nextPool,
+      previousFoodId: localFoodId,
+    });
+
+    persistAndSet(set, get, {
+      customFoods: nextCustomFoods,
+      ingredientCatalog: nextCatalog,
+      communityFoodRefs: nextRefs,
+      communityFoodCache: nextCache,
+      communityFoodStatuses: nextStatuses,
+      excludedFoodIds: nextExcluded,
+      days: nextDays,
+    });
+
+    const targetScope = state.authScope;
+    void loadCommunitySyncRuntime().then((runtime) =>
+      runtime.removeCommunityFoodCacheEntryRuntime(targetScope, communityId),
+    );
+    get().showToast(`Đã tách thành bản riêng "${forkedFood.name}" trong Kho món!`);
+    return { ok: true, item: forkedFood };
+  },
+
   addCommunityFoodToPool: (item) => {
     const state = get();
     if (hasAddedCommunityFood(state.communityFoodRefs, item.communityId)) {
@@ -635,6 +839,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const nextRefs = state.communityFoodRefs.filter((r) => r.communityId !== communityId);
     const nextCache = { ...state.communityFoodCache };
     delete nextCache[communityId];
+    const nextStatuses = { ...state.communityFoodStatuses };
+    delete nextStatuses[communityId];
     const nextExcluded = cleanExcludedFoodIds(state.excludedFoodIds, localFoodId);
     const plan = calculateNutritionPlan(state.profile, state.metabolicAdjustment);
     const nextPool = getEffectiveFoodPool({
@@ -654,6 +860,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     persistAndSet(set, get, {
       communityFoodRefs: nextRefs,
       communityFoodCache: nextCache,
+      communityFoodStatuses: nextStatuses,
       excludedFoodIds: nextExcluded,
       days: nextDays,
     });
@@ -717,9 +924,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
       void get().syncNow({ silent: true });
     }
     scheduleCommunityQueueDrain(set, get);
-    void loadCommunitySyncRuntime().then((runtime) =>
-      runtime.hydratePinnedCommunityFoodsRuntime(buildCommunityRuntimeContext(set, get)),
-    );
+    void loadCommunitySyncRuntime().then(async (runtime) => {
+      const ctx = buildCommunityRuntimeContext(set, get);
+      await runtime.hydratePinnedCommunityFoodsRuntime(ctx);
+      await runtime.checkCommunityFoodUpdatesRuntime(ctx);
+    });
     if (state.communityStatus === 'offline') {
       void get().refreshCommunityFoods();
     }
@@ -778,12 +987,15 @@ export const useAppStore = create<AppStore>((set, get) => ({
         communityLoading: false,
         communityStatus: 'idle',
         communityFoodCache: {},
+        communityFoodStatuses: {},
       });
     } else {
       const runtime = await loadCommunitySyncRuntime();
       const loadedCache = await runtime.loadCommunityFoodCacheRuntime(get().authScope);
       set({ communityFoodCache: loadedCache });
-      await runtime.hydratePinnedCommunityFoodsRuntime(buildCommunityRuntimeContext(set, get));
+      const ctx = buildCommunityRuntimeContext(set, get);
+      await runtime.hydratePinnedCommunityFoodsRuntime(ctx);
+      await runtime.checkCommunityFoodUpdatesRuntime(ctx);
       scheduleCommunityQueueDrain(set, get);
     }
   },
@@ -1536,6 +1748,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const updatedItem: FoodItem = {
       ...validated.item,
       id: existing.id,
+      ...(existing.forkedFrom ? { forkedFrom: existing.forkedFrom } : {}),
       ...(draft.imageUrl === null || draft.imageUrl === ''
         ? {}
         : typeof draft.imageUrl === 'string'
@@ -1689,12 +1902,16 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const prevMeta = state.publishedCommunityFoods[foodId];
     const nextPublished = { ...state.publishedCommunityFoods };
     delete nextPublished[foodId];
+    const nextRefs = state.communityFoodRefs.filter(
+      (r) => !(r.forked && r.forkedFoodId === foodId),
+    );
 
     persistAndSet(set, get, {
       customFoods: nextCustomFoods,
       excludedFoodIds: nextExcluded,
       days: nextDays,
       publishedCommunityFoods: nextPublished,
+      ...(nextRefs.length !== state.communityFoodRefs.length ? { communityFoodRefs: nextRefs } : {}),
     });
     if (
       prevMeta &&

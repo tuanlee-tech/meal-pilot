@@ -10,14 +10,14 @@ Bổ sung cơ chế quản lý vòng đời cho **Món cộng đồng** đã th�
 
 **Blocked by:** community-sharing/issues/02-duyet-tim-va-them-mon-cong-dong.md
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Model tier:** Mạnh — xử lý state machine vòng đời tham chiếu (`latest | update-available | forked | removed`), đối chiếu và đồng bộ bữa chưa ăn.
 
 ## Acceptance criteria
 
-- [ ] Kiểm tra phiên bản mới nhất cho các **Món cộng đồng** đang tham chiếu và hiển thị đèn *"Có bản cập nhật"* khi có phiên bản mới hơn.
-- [ ] Màn đối chiếu hiển thị calo/macro cũ → mới; chọn *"Cập nhật"* sẽ cập nhật bản cục bộ, nâng `pinnedVersion` và tính lại các **Bữa đã lên** chưa ăn trong tuần.
-- [ ] Khi người dùng tự sửa **Món cộng đồng** đã thêm, hệ thống tạo **Bản tách nhánh** độc lập, hiển thị *"dựa trên món của <tên tác giả>"* và ngừng kiểm tra cập nhật.
-- [ ] Khi bản gốc bị tác giả tắt chia sẻ hoặc xóa, món trong **Kho món** hiện nhãn *"Tác giả đã gỡ"* và không báo cập nhật.
-- [ ] Viết test trước (TDD red-green), `npm run verify` xanh 100%.
+- [x] Kiểm tra phiên bản mới nhất cho các **Món cộng đồng** đang tham chiếu và hiển thị đèn *"Có bản cập nhật"* khi có phiên bản mới hơn.
+- [x] Màn đối chiếu hiển thị calo/macro cũ → mới; chọn *"Cập nhật"* sẽ cập nhật bản cục bộ, nâng `pinnedVersion` và tính lại các **Bữa đã lên** chưa ăn trong tuần.
+- [x] Khi người dùng tự sửa **Món cộng đồng** đã thêm, hệ thống tạo **Bản tách nhánh** độc lập, hiển thị *"dựa trên món của <tên tác giả>"* và ngừng kiểm tra cập nhật.
+- [x] Khi bản gốc bị tác giả tắt chia sẻ hoặc xóa, món trong **Kho món** hiện nhãn *"Tác giả đã gỡ"* và không báo cập nhật.
+- [x] Viết test trước (TDD red-green), `npm run verify` xanh 100%.

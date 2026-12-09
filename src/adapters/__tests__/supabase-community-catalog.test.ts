@@ -331,4 +331,87 @@ describe('supabase-community-catalog adapter', () => {
     const missing = await adapter.getCommunityFoodVersion({ communityId: 'comm-1', version: 99 });
     expect(missing).toEqual({ ok: true, item: null });
   });
+
+  it('getCommunityFoodStatuses trả về trạng thái mới nhất hàng loạt, bỏ qua ID không tồn tại và không gọi client khi danh sách rỗng/offline/unconfigured', async () => {
+    const clientFactorySpy = vi.fn();
+    const unconfigured = createSupabaseCommunityCatalogAdapter({
+      url: '',
+      anonKey: '',
+      clientFactory: clientFactorySpy,
+    });
+    expect(await unconfigured.getCommunityFoodStatuses(['comm-1'])).toEqual({
+      ok: false,
+      reason: 'unconfigured',
+      error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+    });
+
+    const offline = createSupabaseCommunityCatalogAdapter({
+      url: 'https://example.supabase.co',
+      anonKey: 'anon-key',
+      isOnline: () => false,
+      clientFactory: clientFactorySpy,
+    });
+    expect(await offline.getCommunityFoodStatuses(['comm-1'])).toEqual({
+      ok: false,
+      reason: 'offline',
+      error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE,
+    });
+    expect(await offline.getCommunityFoodStatuses([])).toEqual({ ok: true, statuses: {} });
+    expect(clientFactorySpy).not.toHaveBeenCalled();
+
+    const rows = [
+      {
+        id: 'comm-1',
+        status: 'active',
+        latest_version: 3,
+        updated_at: '2026-12-09T10:00:00.000Z',
+      },
+      {
+        id: 'comm-2',
+        status: 'archived',
+        latest_version: 2,
+        updated_at: '2026-12-09T11:00:00.000Z',
+      },
+    ];
+
+    const inFn = vi.fn(async (_col: string, ids: string[]) => ({
+      data: rows.filter((r) => ids.includes(r.id)),
+      error: null,
+    }));
+    const mockClient: SupabaseCommunityClientLike = {
+      from: () =>
+        ({
+          select: () => ({
+            in: inFn,
+          }),
+        }) as unknown as ReturnType<SupabaseCommunityClientLike['from']>,
+    };
+
+    const adapter = createSupabaseCommunityCatalogAdapter({
+      url: 'https://example.supabase.co',
+      anonKey: 'anon-key',
+      isOnline: () => true,
+      clientFactory: async () => mockClient,
+    });
+
+    const res = await adapter.getCommunityFoodStatuses(['comm-1', 'comm-2', 'comm-1', 'comm-missing']);
+    expect(inFn).toHaveBeenCalledWith('id', ['comm-1', 'comm-2', 'comm-missing']);
+    expect(res).toEqual({
+      ok: true,
+      statuses: {
+        'comm-1': {
+          communityId: 'comm-1',
+          status: 'active',
+          latestVersion: 3,
+          updatedAt: '2026-12-09T10:00:00.000Z',
+        },
+        'comm-2': {
+          communityId: 'comm-2',
+          status: 'archived',
+          latestVersion: 2,
+          updatedAt: '2026-12-09T11:00:00.000Z',
+        },
+      },
+    });
+  });
 });

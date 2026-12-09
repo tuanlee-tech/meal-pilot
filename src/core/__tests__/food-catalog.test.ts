@@ -558,5 +558,76 @@ describe('food-catalog pure core module', () => {
       expect(communityEntries).toHaveLength(1);
       expect(communityEntries[0].communityRef?.contributorName).toBe('Minh Anh');
     });
+
+    it('syncFoodUpdateToWeeklyPlan với previousFoodId chuyển bữa chưa ăn sang món tách nhánh và giữ nguyên bữa đã ăn', () => {
+      const commFood: FoodItem = {
+        ...DEFAULT_FOODS[0],
+        id: 'comm_abc',
+        name: 'Món cộng đồng gốc',
+      };
+      const forkedFood: FoodItem = {
+        ...DEFAULT_FOODS[0],
+        id: 'custom_fork_abc',
+        name: 'Món đã tách nhánh',
+      };
+
+      const days = [
+        {
+          dayIndex: 0,
+          dayLabel: 'Thứ 2',
+          batch: 1 as const,
+          meals: [
+            {
+              slotType: 'lunch' as const,
+              foodId: 'comm_abc',
+              name: 'Món cộng đồng gốc',
+              calories: 400,
+              proteinGrams: 35,
+              carbsGrams: 40,
+              fatGrams: 10,
+              prepNote: '',
+              ingredients: [],
+              eaten: true,
+            },
+          ],
+        },
+        {
+          dayIndex: 1,
+          dayLabel: 'Thứ 3',
+          batch: 1 as const,
+          meals: [
+            {
+              slotType: 'lunch' as const,
+              foodId: 'comm_abc',
+              name: 'Món cộng đồng gốc',
+              calories: 400,
+              proteinGrams: 35,
+              carbsGrams: 40,
+              fatGrams: 10,
+              prepNote: '',
+              ingredients: [],
+              eaten: false,
+            },
+          ],
+        },
+      ];
+
+      const synced = syncFoodUpdateToWeeklyPlan(days, forkedFood, {
+        targetCalories: 1800,
+        mealStructure: 4,
+        foodDatabase: [forkedFood, ...DEFAULT_FOODS],
+        previousFoodId: commFood.id,
+      });
+
+      // Bữa đã ăn giữ nguyên comm_abc và tên/calo cũ
+      expect(synced[0].meals[0].foodId).toBe('comm_abc');
+      expect(synced[0].meals[0].name).toBe('Món cộng đồng gốc');
+      expect(synced[0].meals[0].calories).toBe(400);
+
+      // Bữa chưa ăn chuyển sang custom_fork_abc
+      const day1Lunch = synced[1].meals.find((m) => m.slotType === 'lunch');
+      expect(day1Lunch?.foodId).toBe('custom_fork_abc');
+      expect(day1Lunch?.name).toBe('Món đã tách nhánh');
+    });
   });
 });

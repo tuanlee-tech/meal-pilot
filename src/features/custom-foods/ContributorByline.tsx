@@ -4,9 +4,14 @@ import { getContributorInitial } from '../../core/community-catalog';
 interface ContributorBylineProps {
   displayName: string;
   avatarUrl?: string;
+  prefix?: string;
 }
 
-export function ContributorByline({ displayName, avatarUrl }: ContributorBylineProps) {
+export function ContributorByline({
+  displayName,
+  avatarUrl,
+  prefix = 'bởi',
+}: ContributorBylineProps) {
   const initial = getContributorInitial(displayName);
   return (
     <span className="fm-contributor-byline">
@@ -24,7 +29,9 @@ export function ContributorByline({ displayName, avatarUrl }: ContributorBylineP
           {initial}
         </span>
       )}
-      <span className="fm-contributor-name">bởi {displayName}</span>
+      <span className="fm-contributor-name">
+        {prefix} {displayName}
+      </span>
     </span>
   );
 }

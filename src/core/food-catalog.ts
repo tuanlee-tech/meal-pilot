@@ -44,6 +44,7 @@ export interface SyncWeeklyPlanOptions {
   targetCalories: number;
   mealStructure?: MealStructure;
   foodDatabase: FoodItem[];
+  previousFoodId?: string;
 }
 
 export function normalizeVietnameseSearchText(value: string): string {
@@ -392,31 +393,37 @@ export function syncFoodUpdateToWeeklyPlan(
   updatedFood: FoodItem,
   options: SyncWeeklyPlanOptions,
 ): DayMealPlan[] {
+  const matchFoodId = options.previousFoodId ?? updatedFood.id;
+  const isForkTransition = Boolean(
+    options.previousFoodId && options.previousFoodId !== updatedFood.id,
+  );
   const effectiveDb = options.foodDatabase.some((f) => f.id === updatedFood.id)
     ? options.foodDatabase.map((f) => (f.id === updatedFood.id ? updatedFood : f))
     : [updatedFood, ...options.foodDatabase];
 
   return days.map((day) => {
     const hasMatchingUneaten = day.meals.some(
-      (meal) => !meal.eaten && !isEmptyMeal(meal) && meal.foodId === updatedFood.id,
+      (meal) => !meal.eaten && !isEmptyMeal(meal) && meal.foodId === matchFoodId,
     );
-    const hasMatchingEatenImageDiff = day.meals.some(
-      (meal) =>
-        meal.eaten &&
-        !isEmptyMeal(meal) &&
-        meal.foodId === updatedFood.id &&
-        meal.imageUrl !== updatedFood.imageUrl,
-    );
+    const hasMatchingEatenImageDiff =
+      !isForkTransition &&
+      day.meals.some(
+        (meal) =>
+          meal.eaten &&
+          !isEmptyMeal(meal) &&
+          meal.foodId === matchFoodId &&
+          meal.imageUrl !== updatedFood.imageUrl,
+      );
     if (!hasMatchingUneaten && !hasMatchingEatenImageDiff) {
       return day;
     }
 
     const refreshedMeals = day.meals.map((meal) => {
-      if (isEmptyMeal(meal) || meal.foodId !== updatedFood.id) {
+      if (isEmptyMeal(meal) || meal.foodId !== matchFoodId) {
         return meal;
       }
       if (meal.eaten) {
-        if (meal.imageUrl === updatedFood.imageUrl) {
+        if (isForkTransition || meal.imageUrl === updatedFood.imageUrl) {
           return meal;
         }
         if (updatedFood.imageUrl) {

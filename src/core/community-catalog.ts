@@ -9,6 +9,7 @@ import type { AuthScope, AuthUser } from './auth-scope';
 import { normalizeVietnameseSearchText } from './food-catalog';
 import { computeFoodNutritionTotals, projectFoodWithCatalog } from './ingredient-catalog';
 import { isLocalMealMediaRef } from './meal-image';
+import { roundMacroToTenth } from './unit-converter';
 
 export type { CommunityFoodReference };
 
@@ -87,6 +88,43 @@ export type CommunityFoodVersionFetchResult =
     }
   | CommunityAdapterFailure;
 
+export type CommunityFoodRemoteStatus = 'active' | 'archived' | 'hidden' | 'removed';
+
+export type CommunityFoodLifecycleStatus =
+  | 'latest'
+  | 'update-available'
+  | 'forked'
+  | 'removed';
+
+export interface CommunityFoodStatusSummary {
+  communityId: string;
+  status: CommunityFoodRemoteStatus;
+  latestVersion: number;
+  updatedAt: string;
+}
+
+export type CommunityFoodStatusesFetchResult =
+  | { ok: true; statuses: Record<string, CommunityFoodStatusSummary> }
+  | CommunityAdapterFailure;
+
+export interface NutritionMetricDiff {
+  before: number;
+  after: number;
+  delta: number;
+}
+
+export interface CommunityFoodUpdateComparison {
+  nameChanged: boolean;
+  beforeName: string;
+  afterName: string;
+  calories: NutritionMetricDiff;
+  protein: NutritionMetricDiff;
+  carbs: NutritionMetricDiff;
+  fat: NutritionMetricDiff;
+  ingredientCountBefore: number;
+  ingredientCountAfter: number;
+}
+
 export interface CommunityCatalogAdapter {
   isConfigured: () => boolean;
   getPublicProfile: (userId: string) => Promise<CommunityProfileFetchResult>;
@@ -105,6 +143,9 @@ export interface CommunityCatalogAdapter {
     communityId: string;
     version: number;
   }) => Promise<CommunityFoodVersionFetchResult>;
+  getCommunityFoodStatuses: (
+    communityIds: readonly string[],
+  ) => Promise<CommunityFoodStatusesFetchResult>;
 }
 
 export type CommunityQueueFoodOp =
@@ -480,6 +521,7 @@ export function resolveAddedCommunityFoodItems(
 ): FoodItem[] {
   const items: FoodItem[] = [];
   for (const ref of refs) {
+    if (ref.forked) continue;
     const cached = cache[ref.communityId];
     if (!cached || cached.pinnedVersion !== ref.pinnedVersion) {
       continue;
@@ -494,9 +536,146 @@ export function findMissingCommunityFoodRefs(
   cache: Readonly<Record<string, CachedCommunityFood>>,
 ): CommunityFoodReference[] {
   return refs.filter((ref) => {
+    if (ref.forked) return false;
     const cached = cache[ref.communityId];
     return !cached || cached.pinnedVersion !== ref.pinnedVersion;
   });
+}
+
+export function getCheckableCommunityFoodRefs(
+  refs: readonly CommunityFoodReference[],
+): CommunityFoodReference[] {
+  return refs.filter((ref) => !ref.forked && !ref.removed);
+}
+
+export function resolveCommunityFoodLifecycleStatus(
+  ref: CommunityFoodReference,
+  remoteStatus?: CommunityFoodStatusSummary | null,
+): CommunityFoodLifecycleStatus {
+  if (ref.forked) {
+    return 'forked';
+  }
+  if (ref.removed) {
+    return 'removed';
+  }
+  if (remoteStatus === null) {
+    return 'removed';
+  }
+  if (remoteStatus && (remoteStatus.status === 'archived' || remoteStatus.status === 'removed')) {
+    return 'removed';
+  }
+  if (
+    remoteStatus &&
+    remoteStatus.status === 'active' &&
+    remoteStatus.latestVersion > ref.pinnedVersion
+  ) {
+    return 'update-available';
+  }
+  return 'latest';
+}
+
+export function markCommunityFoodRefsRemoved(
+  refs: readonly CommunityFoodReference[],
+  checkedIds: readonly string[],
+  remoteStatuses: Readonly<Record<string, CommunityFoodStatusSummary | null>>,
+): { refs: CommunityFoodReference[]; changed: boolean } {
+  const checkedSet = new Set(checkedIds);
+  let changed = false;
+  const nextRefs = refs.map((ref) => {
+    if (!checkedSet.has(ref.communityId) || ref.forked || ref.removed) {
+      return ref;
+    }
+    const remote = remoteStatuses[ref.communityId];
+    if (remote === null || (remote && (remote.status === 'archived' || remote.status === 'removed'))) {
+      changed = true;
+      return { ...ref, removed: true };
+    }
+    return ref;
+  });
+  return { refs: nextRefs, changed };
+}
+
+export function computeCommunityFoodNutritionDiff(
+  before: Pick<
+    CommunityFoodPayload,
+    'name' | 'baseCalories' | 'baseProtein' | 'baseCarbs' | 'baseFat' | 'ingredients'
+  >,
+  after: Pick<
+    CommunityFoodPayload,
+    'name' | 'baseCalories' | 'baseProtein' | 'baseCarbs' | 'baseFat' | 'ingredients'
+  >,
+): CommunityFoodUpdateComparison {
+  const calBefore = Math.round(before.baseCalories);
+  const calAfter = Math.round(after.baseCalories);
+  const pBefore = roundMacroToTenth(before.baseProtein);
+  const pAfter = roundMacroToTenth(after.baseProtein);
+  const cBefore = roundMacroToTenth(before.baseCarbs);
+  const cAfter = roundMacroToTenth(after.baseCarbs);
+  const fBefore = roundMacroToTenth(before.baseFat);
+  const fAfter = roundMacroToTenth(after.baseFat);
+
+  return {
+    nameChanged: before.name.trim() !== after.name.trim(),
+    beforeName: before.name,
+    afterName: after.name,
+    calories: {
+      before: calBefore,
+      after: calAfter,
+      delta: calAfter - calBefore,
+    },
+    protein: {
+      before: pBefore,
+      after: pAfter,
+      delta: roundMacroToTenth(pAfter - pBefore),
+    },
+    carbs: {
+      before: cBefore,
+      after: cAfter,
+      delta: roundMacroToTenth(cAfter - cBefore),
+    },
+    fat: {
+      before: fBefore,
+      after: fAfter,
+      delta: roundMacroToTenth(fAfter - fBefore),
+    },
+    ingredientCountBefore: before.ingredients.length,
+    ingredientCountAfter: after.ingredients.length,
+  };
+}
+
+export function buildForkedCommunityFood(
+  ref: CommunityFoodReference,
+  customFood: FoodItem,
+): { forkedFood: FoodItem; forkedRef: CommunityFoodReference } {
+  const forkedFood: FoodItem = {
+    ...customFood,
+    forkedFrom: {
+      communityId: ref.communityId,
+      contributorName: ref.contributorName,
+      ...(ref.contributorAvatarUrl ? { contributorAvatarUrl: ref.contributorAvatarUrl } : {}),
+    },
+  };
+  const { removed: _removed, ...restRef } = ref;
+  const forkedRef: CommunityFoodReference = {
+    ...restRef,
+    forked: true,
+    forkedFoodId: customFood.id,
+  };
+  return { forkedFood, forkedRef };
+}
+
+export function buildUpdatedCommunityFoodCacheEntry(
+  communityId: string,
+  nextVersion: number,
+  nextPayload: CommunityFoodPayload,
+  cachedAt: string = new Date().toISOString(),
+): CachedCommunityFood {
+  return {
+    communityId,
+    pinnedVersion: nextVersion,
+    payload: cloneCommunityFoodPayload(nextPayload),
+    cachedAt,
+  };
 }
 
 export function hasAddedCommunityFood(

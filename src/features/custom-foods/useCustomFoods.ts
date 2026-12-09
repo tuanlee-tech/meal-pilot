@@ -1,7 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
   filterAndSortCommunityFoods,
+  getCheckableCommunityFoodRefs,
   materializeCommunityFoodItem,
+  resolveCommunityFoodLifecycleStatus,
+  type CommunityFoodLifecycleStatus,
 } from '../../core/community-catalog';
 import {
   type CustomFoodDraft,
@@ -17,6 +20,7 @@ import {
   filterCatalogIngredients,
   formatIngredientRefLabel,
   getIngredientMarketUnitLabel,
+  normalizeNutritionToRef,
   resolveFoodIngredientFromCatalog,
   type CatalogIngredientDraft,
 } from '../../core/ingredient-catalog';
@@ -26,6 +30,7 @@ import { useAppStore } from '../../store/useAppStore';
 import type {
   CatalogFoodEntry,
   CatalogIngredient,
+  CommunityFoodReference,
   FoodItem,
   GroceryCategory,
   IngredientUnit,
@@ -166,6 +171,40 @@ export function buildQuickIngredientDraft(params: {
   };
 }
 
+export function buildEditingCatalogMap(
+  catalogById: ReadonlyMap<string, CatalogIngredient>,
+  editingEntry: CatalogFoodEntry | null,
+): Map<string, CatalogIngredient> {
+  if (!editingEntry || editingEntry.origin !== 'community') {
+    return new Map(catalogById);
+  }
+  const map = new Map(catalogById);
+  for (const ing of editingEntry.item.ingredients) {
+    if (map.has(ing.ingredientId)) continue;
+    const normalized = normalizeNutritionToRef({
+      amount: ing.baseAmount,
+      unit: ing.unit,
+      calories: ing.calories,
+      proteinGrams: ing.proteinGrams,
+      carbsGrams: ing.carbsGrams,
+      fatGrams: ing.fatGrams,
+    });
+    map.set(ing.ingredientId, {
+      id: ing.ingredientId,
+      name: ing.name,
+      unit: ing.unit,
+      ...normalized,
+      unitCategory: ing.unitCategory,
+      groceryCategory: ing.groceryCategory,
+      pricePerUnitVnd: ing.pricePerUnitVnd,
+      scalable: Boolean(ing.scalable),
+      ...(ing.imageUrl ? { imageUrl: ing.imageUrl } : {}),
+      origin: 'custom',
+    });
+  }
+  return map;
+}
+
 export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions>) {
   const customFoods = useAppStore((s) => s.customFoods);
   const defaultFoodOverrides = useAppStore((s) => s.defaultFoodOverrides);
@@ -180,10 +219,16 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
   const communityStatus = useAppStore((s) => s.communityStatus);
   const communityFoodRefs = useAppStore((s) => s.communityFoodRefs);
   const communityFoodCache = useAppStore((s) => s.communityFoodCache);
+  const communityFoodStatuses = useAppStore((s) => s.communityFoodStatuses);
   const savePublicProfile = useAppStore((s) => s.savePublicProfile);
   const refreshCommunityFoods = useAppStore((s) => s.refreshCommunityFoods);
+  const checkCommunityFoodUpdates = useAppStore((s) => s.checkCommunityFoodUpdates);
+  const fetchCommunityFoodVersion = useAppStore((s) => s.fetchCommunityFoodVersion);
+  const applyCommunityFoodUpdate = useAppStore((s) => s.applyCommunityFoodUpdate);
+  const forkCommunityFood = useAppStore((s) => s.forkCommunityFood);
   const addCommunityFoodToPool = useAppStore((s) => s.addCommunityFoodToPool);
   const removeCommunityFoodFromPool = useAppStore((s) => s.removeCommunityFoodFromPool);
+  const showToast = useAppStore((s) => s.showToast);
   const requestAuthPrompt = useAppStore((s) => s.requestAuthPrompt);
   const addCustomFoodStore = useAppStore((s) => s.addCustomFood);
   const updateCustomFoodStore = useAppStore((s) => s.updateCustomFood);
@@ -222,6 +267,7 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
       ref: (typeof communityFoodRefs)[number];
     }> = [];
     for (const ref of communityFoodRefs) {
+      if (ref.forked) continue;
       const cached = communityFoodCache[ref.communityId];
       if (!cached || cached.pinnedVersion !== ref.pinnedVersion) continue;
       result.push({
@@ -395,14 +441,34 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
     [actionsOverride, resetFoodImageStore],
   );
 
+  const hasCheckableCommunityRefs = useMemo(
+    () => getCheckableCommunityFoodRefs(communityFoodRefs).length > 0,
+    [communityFoodRefs],
+  );
+
+  const getCommunityLifecycleStatus = useCallback(
+    (ref: CommunityFoodReference): CommunityFoodLifecycleStatus =>
+      resolveCommunityFoodLifecycleStatus(ref, communityFoodStatuses[ref.communityId]),
+    [communityFoodStatuses],
+  );
+
+  const getCommunityLatestVersion = useCallback(
+    (communityId: string): number | null =>
+      communityFoodStatuses[communityId]?.latestVersion ?? null,
+    [communityFoodStatuses],
+  );
+
   const saveFoodEdit = useCallback(
     (entry: CatalogFoodEntry, draft: CustomFoodDraft): FoodMutationResult => {
+      if (entry.origin === 'community' && entry.communityRef) {
+        return forkCommunityFood(entry.communityRef.communityId, draft);
+      }
       if (entry.origin === 'default') {
         return updateDefaultFoodOverride(entry.item.id, draft);
       }
       return updateCustomFood(entry.item.id, draft);
     },
-    [updateCustomFood, updateDefaultFoodOverride],
+    [forkCommunityFood, updateCustomFood, updateDefaultFoodOverride],
   );
 
   const deleteFoodEntry = useCallback(
@@ -456,10 +522,18 @@ export function useCustomFoods(actionsOverride?: Partial<FoodCatalogStoreActions
     communityQuery,
     setCommunityQuery,
     addedCommunityIdSet,
+    hasCheckableCommunityRefs,
+    getCommunityLifecycleStatus,
+    getCommunityLatestVersion,
     savePublicProfile,
     refreshCommunityFoods,
+    checkCommunityFoodUpdates,
+    fetchCommunityFoodVersion,
+    applyCommunityFoodUpdate,
+    forkCommunityFood,
     addCommunityFoodToPool,
     removeCommunityFoodFromPool,
+    showToast,
     requestAuthPrompt,
     catalogById,
     filteredCatalogIngredients,

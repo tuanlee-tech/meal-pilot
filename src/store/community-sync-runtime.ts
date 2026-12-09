@@ -6,6 +6,8 @@ import {
   enqueueCommunityFoodPublish,
   enqueueCommunityProfileSync,
   findMissingCommunityFoodRefs,
+  getCheckableCommunityFoodRefs,
+  markCommunityFoodRefsRemoved,
   markCommunityProfileSynced,
   readCommunityFoodCache,
   readPendingCommunityQueue,
@@ -17,6 +19,7 @@ import {
   type CommunityFoodItem,
   type CommunityFoodPayload,
   type CommunityFoodReference,
+  type CommunityFoodStatusSummary,
   type PublicProfile,
   type PublishedCommunityFoodMeta,
 } from '../core/community-catalog';
@@ -34,6 +37,7 @@ export interface CommunityStoreSlice {
   communityStatus: CommunityBrowseStatus;
   communityFoodRefs: CommunityFoodReference[];
   communityFoodCache: Record<string, CachedCommunityFood>;
+  communityFoodStatuses: Record<string, CommunityFoodStatusSummary | null>;
 }
 
 export interface CommunityRuntimeContext {
@@ -44,6 +48,7 @@ export interface CommunityRuntimeContext {
     patch: Partial<PublishedCommunityFoodMeta>,
   ) => void;
   persistPublicProfile: (profile: PublicProfile) => void;
+  persistCommunityFoodRefs: (refs: CommunityFoodReference[]) => void;
   resolveAdapter: () => Promise<CommunityCatalogAdapter>;
   isEnabled: () => boolean;
   isOnline: () => boolean;
@@ -409,4 +414,89 @@ export async function hydratePinnedCommunityFoodsRuntime(
     }
     await writeCommunityFoodCache(storage, targetScope, merged);
   });
+}
+
+export async function checkCommunityFoodUpdatesRuntime(
+  ctx: CommunityRuntimeContext,
+): Promise<void> {
+  const state = ctx.getState();
+  if (
+    !state.authUser ||
+    state.authScope === AUTH_CONSTANTS.GUEST_SCOPE ||
+    !ctx.isEnabled() ||
+    !ctx.isOnline()
+  ) {
+    return;
+  }
+
+  const checkable = getCheckableCommunityFoodRefs(state.communityFoodRefs);
+  if (checkable.length === 0) {
+    return;
+  }
+
+  const adapter = await ctx.resolveAdapter();
+  if (!adapter.isConfigured()) {
+    return;
+  }
+
+  const targetUserId = state.authUser.id;
+  const targetScope = state.authScope;
+  const ids = checkable.map((r) => r.communityId);
+
+  const res = await adapter.getCommunityFoodStatuses(ids);
+  if (ctx.getState().authScope !== targetScope || ctx.getState().authUser?.id !== targetUserId) {
+    return;
+  }
+  if (!res.ok) {
+    return;
+  }
+
+  const nextStatuses: Record<string, CommunityFoodStatusSummary | null> = {
+    ...ctx.getState().communityFoodStatuses,
+  };
+  for (const id of ids) {
+    nextStatuses[id] = res.statuses[id] ?? null;
+  }
+
+  const marked = markCommunityFoodRefsRemoved(ctx.getState().communityFoodRefs, ids, nextStatuses);
+  if (marked.changed) {
+    ctx.persistCommunityFoodRefs(marked.refs);
+  }
+  ctx.setState({ communityFoodStatuses: nextStatuses });
+}
+
+export async function fetchCommunityFoodVersionRuntime(
+  ctx: CommunityRuntimeContext,
+  communityId: string,
+  version: number,
+): Promise<
+  | { ok: true; payload: CommunityFoodPayload; version: number }
+  | { ok: false; error: string }
+> {
+  const state = ctx.getState();
+  if (!state.authUser || state.authScope === AUTH_CONSTANTS.GUEST_SCOPE) {
+    return { ok: false, error: 'Vui lòng đăng nhập để tải bản cập nhật.' };
+  }
+  if (!ctx.isOnline()) {
+    return { ok: false, error: 'Không có kết nối mạng. Vui lòng thử lại khi có mạng.' };
+  }
+  const adapter = await ctx.resolveAdapter();
+  if (!adapter.isConfigured()) {
+    return { ok: false, error: 'Tính năng cộng đồng hiện chưa sẵn sàng.' };
+  }
+  const res = await adapter.getCommunityFoodVersion({ communityId, version });
+  if (!res.ok) {
+    return {
+      ok: false,
+      error: res.reason === 'offline' ? res.error : 'Không thể tải thông tin bản cập nhật lúc này.',
+    };
+  }
+  if (!res.item) {
+    return { ok: false, error: 'Không tìm thấy nội dung bản cập nhật.' };
+  }
+  return {
+    ok: true,
+    payload: res.item.payload,
+    version: res.item.version,
+  };
 }

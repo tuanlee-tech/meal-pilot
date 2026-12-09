@@ -192,6 +192,13 @@ const CustomFoodItemSchema = z.object({
   imageUrl: z.string().optional(),
   videoUrl: z.string().optional(),
   ingredients: z.array(FoodIngredientSchema),
+  forkedFrom: z
+    .object({
+      communityId: z.string().min(1),
+      contributorName: z.string().min(1),
+      contributorAvatarUrl: z.string().optional(),
+    })
+    .optional(),
 });
 
 const ScaledIngredientSchema = z.object({
@@ -280,6 +287,9 @@ const CommunityFoodReferenceSchema = z.object({
   contributorName: z.string().min(1),
   contributorAvatarUrl: z.string().optional(),
   addedAt: z.string(),
+  forked: z.boolean().optional(),
+  forkedFoodId: z.string().min(1).optional(),
+  removed: z.boolean().optional(),
 });
 
 export const AppStateSchema = z.object({

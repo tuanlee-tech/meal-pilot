@@ -10,6 +10,8 @@ import {
   type CommunityFoodListResult,
   type CommunityFoodPayload,
   type CommunityFoodPublishResult,
+  type CommunityFoodStatusesFetchResult,
+  type CommunityFoodStatusSummary,
   type CommunityFoodVersionFetchResult,
   type CommunityProfileFetchResult,
   type CommunityProfileUpsertResult,
@@ -560,6 +562,61 @@ export function createSupabaseCommunityCatalogAdapter(
         };
       } catch (err) {
         return mapFailure(err, isOnline, 'Không thể tải chi tiết món cộng đồng.');
+      }
+    },
+
+    async getCommunityFoodStatuses(
+      communityIds: readonly string[],
+    ): Promise<CommunityFoodStatusesFetchResult> {
+      const uniqueIds = Array.from(
+        new Set(communityIds.map((id) => id.trim()).filter((id) => id.length > 0)),
+      );
+      if (uniqueIds.length === 0) {
+        return { ok: true, statuses: {} };
+      }
+      if (!isConfigured()) {
+        return {
+          ok: false,
+          reason: 'unconfigured',
+          error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+        };
+      }
+      if (!isOnline()) {
+        return { ok: false, reason: 'offline', error: CLOUD_SYNC_CONSTANTS.OFFLINE_MESSAGE };
+      }
+
+      try {
+        const client = await getClient();
+        if (!client) {
+          return {
+            ok: false,
+            reason: 'unconfigured',
+            error: COMMUNITY_CATALOG_CONSTANTS.UNCONFIGURED_MESSAGE,
+          };
+        }
+
+        const { data, error } = await client
+          .from(COMMUNITY_CATALOG_CONSTANTS.FOODS_TABLE)
+          .select('id, status, latest_version, updated_at')
+          .in('id', uniqueIds);
+
+        if (error) {
+          return mapFailure(error, isOnline, 'Không thể kiểm tra cập nhật món cộng đồng.');
+        }
+
+        const statuses: Record<string, CommunityFoodStatusSummary> = {};
+        for (const row of (data ?? []) as SupabaseCommunityFoodRow[]) {
+          statuses[row.id] = {
+            communityId: row.id,
+            status: row.status,
+            latestVersion: row.latest_version,
+            updatedAt: row.updated_at,
+          };
+        }
+
+        return { ok: true, statuses };
+      } catch (err) {
+        return mapFailure(err, isOnline, 'Không thể kiểm tra cập nhật món cộng đồng.');
       }
     },
   };

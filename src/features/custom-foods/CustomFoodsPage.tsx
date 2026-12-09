@@ -13,11 +13,13 @@ import { m } from 'motion/react';
 import { processMealImageFile } from '../../adapters/web-meal-image-processor';
 import { SubpageHeader, type SubpageRouterLike } from '../../components/layout/LazySubpage';
 import {
+  ArrowRightIcon,
   BanCircleIcon,
   CameraImageIcon,
   CheckPopIcon,
   ChevronLeftIcon,
   CloseXIcon,
+  EditPenIcon,
   MenuPlateIcon,
   PlusTinyIcon,
   RefreshIcon,
@@ -33,7 +35,11 @@ import {
   MEAL_IMAGE_CONSTANTS,
 } from '../../config/constants';
 import { widgetContainerVariants, widgetItemVariants } from '../../config/motion';
-import { resolveEffectivePublicProfile } from '../../core/community-catalog';
+import {
+  computeCommunityFoodNutritionDiff,
+  resolveEffectivePublicProfile,
+  type CommunityFoodPayload,
+} from '../../core/community-catalog';
 import { type CustomFoodIngredientRef } from '../../core/custom-food';
 import { inferIngredientScalable } from '../../core/food-catalog';
 import {
@@ -56,6 +62,7 @@ import type {
   IngredientUnitCategory,
 } from '../../types/domain';
 import {
+  buildEditingCatalogMap,
   buildQuickIngredientDraft,
   computeSelectedIngredientsPreview,
   formatCatalogIngredientMeta,
@@ -128,10 +135,17 @@ export function CustomFoodsPage({
     communityQuery,
     setCommunityQuery,
     addedCommunityIdSet,
+    hasCheckableCommunityRefs,
+    getCommunityLifecycleStatus,
+    getCommunityLatestVersion,
     savePublicProfile,
     refreshCommunityFoods,
+    checkCommunityFoodUpdates,
+    fetchCommunityFoodVersion,
+    applyCommunityFoodUpdate,
     addCommunityFoodToPool,
     removeCommunityFoodFromPool,
+    showToast,
     requestAuthPrompt,
     catalogById,
     filteredCatalogIngredients,
@@ -163,6 +177,13 @@ export function CustomFoodsPage({
   const [sheetOpened, setSheetOpened] = useState(false);
   const [editingEntry, setEditingEntry] = useState<CatalogFoodEntry | null>(null);
   const [communityDetailEntry, setCommunityDetailEntry] = useState<CatalogFoodEntry | null>(null);
+  const [updateCompare, setUpdateCompare] = useState<{
+    entry: CatalogFoodEntry;
+    targetVersion: number;
+    status: 'loading' | 'ready' | 'error';
+    nextPayload?: CommunityFoodPayload;
+    error?: string;
+  } | null>(null);
   const [sheetMode, setSheetMode] = useState<'dish' | 'quick_ingredient'>('dish');
   const [catalogSection, setCatalogSection] = useState<'personal' | 'community'>('personal');
   const [shareToCommunity, setShareToCommunity] = useState(false);
@@ -210,9 +231,14 @@ export function CustomFoodsPage({
     };
   }, [newIngPendingImg]);
 
+  const effectiveCatalogById = useMemo(
+    () => buildEditingCatalogMap(catalogById, editingEntry),
+    [catalogById, editingEntry],
+  );
+
   const resolvedDishPreview = useMemo(
-    () => computeSelectedIngredientsPreview(selectedIngredients, catalogById),
-    [selectedIngredients, catalogById],
+    () => computeSelectedIngredientsPreview(selectedIngredients, effectiveCatalogById),
+    [selectedIngredients, effectiveCatalogById],
   );
 
   const resetQuickIngredientForm = () => {
@@ -530,6 +556,43 @@ export function CustomFoodsPage({
       void refreshCommunityFoods();
     }
   }, [catalogSection, isGuestMode, authUser?.id, authScope, refreshCommunityFoods]);
+
+  useEffect(() => {
+    if (!isGuestMode && hasCheckableCommunityRefs) {
+      void checkCommunityFoodUpdates();
+    }
+  }, [isGuestMode, hasCheckableCommunityRefs, authUser?.id, authScope, checkCommunityFoodUpdates]);
+
+  const handleOpenUpdateComparison = async (entry: CatalogFoodEntry) => {
+    const ref = entry.communityRef;
+    if (!ref) return;
+    const targetVersion = getCommunityLatestVersion(ref.communityId) ?? ref.pinnedVersion + 1;
+    setUpdateCompare({ entry, targetVersion, status: 'loading' });
+    const res = await fetchCommunityFoodVersion(ref.communityId, targetVersion);
+    setUpdateCompare((prev) => {
+      if (!prev || prev.entry.communityRef?.communityId !== ref.communityId) {
+        return prev;
+      }
+      if (!res.ok) {
+        return { ...prev, status: 'error', error: res.error };
+      }
+      return {
+        ...prev,
+        status: 'ready',
+        targetVersion: res.version,
+        nextPayload: res.payload,
+      };
+    });
+  };
+
+  const handleCloseUpdateSheet = () => {
+    try {
+      f7?.sheet?.close('.fm-community-update-sheet');
+    } catch {
+      // Ignore in test environment
+    }
+    setUpdateCompare(null);
+  };
 
   const handleSelectCatalogSection = (nextSection: 'personal' | 'community') => {
     setCatalogSection(nextSection);
@@ -907,16 +970,45 @@ export function CustomFoodsPage({
                     </span>
                   );
 
+                  const lifecycle =
+                    isCommunityOrigin && entry.communityRef
+                      ? getCommunityLifecycleStatus(entry.communityRef)
+                      : null;
                   const tagsEl = (
                     <div slot="text" className="fm-catalog-tags">
                       <span className={`fm-catalog-tag ${originClass}`}>{originLabel}</span>
                       <span className="fm-catalog-tag is-slot">
                         {entry.item.ingredients.length} nguyên liệu
                       </span>
+                      {lifecycle === 'update-available' && (
+                        <button
+                          type="button"
+                          className="fm-community-update-pill"
+                          aria-label={`Có bản cập nhật: ${entry.item.name}`}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            void handleOpenUpdateComparison(entry);
+                          }}
+                        >
+                          <span className="fm-community-update-dot" aria-hidden="true" />
+                          <span>Có bản cập nhật</span>
+                        </button>
+                      )}
+                      {lifecycle === 'removed' && (
+                        <span className="fm-catalog-tag is-removed">Tác giả đã gỡ</span>
+                      )}
                       {isCommunityOrigin && entry.communityRef && (
                         <ContributorByline
                           displayName={entry.communityRef.contributorName}
                           avatarUrl={entry.communityRef.contributorAvatarUrl}
+                        />
+                      )}
+                      {entry.origin === 'custom' && entry.item.forkedFrom && (
+                        <ContributorByline
+                          prefix="dựa trên món của"
+                          displayName={entry.item.forkedFrom.contributorName}
+                          avatarUrl={entry.item.forkedFrom.contributorAvatarUrl}
                         />
                       )}
                     </div>
@@ -1016,7 +1108,9 @@ export function CustomFoodsPage({
                 {editingEntry
                   ? editingEntry.origin === 'default'
                     ? 'Tùy chỉnh món mặc định'
-                    : 'Sửa món ăn'
+                    : editingEntry.origin === 'community'
+                      ? 'Chỉnh sửa thành bản riêng'
+                      : 'Sửa món ăn'
                   : 'Thêm món ăn mới'}
               </h2>
             )}
@@ -1217,6 +1311,11 @@ export function CustomFoodsPage({
 
           {sheetOpened && sheetMode === 'dish' && (
             <PageContent style={{ paddingTop: 0, paddingBottom: '28px' }}>
+              {editingEntry?.origin === 'community' && (
+                <div className="fm-community-fork-banner">
+                  Lưu thay đổi sẽ tạo bản riêng trong Kho món của bạn, giữ ghi nguồn tác giả và ngừng nhận cập nhật.
+                </div>
+              )}
               {errorMessage && (
                 <div
                   role="alert"
@@ -1565,7 +1664,7 @@ export function CustomFoodsPage({
                   className="fm-btn-primary"
                   onClick={handleSave}
                 >
-                  Lưu món ăn
+                  {editingEntry?.origin === 'community' ? 'Lưu thành bản riêng' : 'Lưu món ăn'}
                 </button>
 
                 {editingEntry?.origin === 'default' &&
@@ -1581,7 +1680,7 @@ export function CustomFoodsPage({
                     </button>
                   )}
 
-                {editingEntry !== null && (
+                {editingEntry !== null && editingEntry.origin !== 'community' && (
                   <button
                     type="button"
                     className="fm-btn-danger-soft"
@@ -1763,11 +1862,60 @@ export function CustomFoodsPage({
                 </div>
               )}
 
+              {communityDetailEntry.communityRef &&
+                getCommunityLifecycleStatus(communityDetailEntry.communityRef) ===
+                  'update-available' && (
+                  <div className="fm-community-detail-notice is-update">
+                    <span>Tác giả vừa cập nhật công thức mới cho món này.</span>
+                    <button
+                      type="button"
+                      className="fm-community-update-pill"
+                      onClick={() => {
+                        const target = communityDetailEntry;
+                        try {
+                          f7?.sheet?.close('.fm-community-detail-sheet');
+                        } catch {
+                          // Ignore in test environment
+                        }
+                        setCommunityDetailEntry(null);
+                        void handleOpenUpdateComparison(target);
+                      }}
+                    >
+                      <span className="fm-community-update-dot" aria-hidden="true" />
+                      <span>Xem bản cập nhật mới</span>
+                    </button>
+                  </div>
+                )}
+
+              {communityDetailEntry.communityRef &&
+                getCommunityLifecycleStatus(communityDetailEntry.communityRef) === 'removed' && (
+                  <div className="fm-community-detail-notice is-removed">
+                    Tác giả đã gỡ món này khỏi Cộng đồng. Bạn vẫn có thể tiếp tục dùng hoặc chỉnh sửa thành bản riêng.
+                  </div>
+                )}
+
               <Block style={{ marginTop: '14px' }}>
                 <button
                   type="button"
+                  className="fm-btn-primary"
+                  onClick={() => {
+                    const target = communityDetailEntry;
+                    try {
+                      f7?.sheet?.close('.fm-community-detail-sheet');
+                    } catch {
+                      // Ignore in test environment
+                    }
+                    setCommunityDetailEntry(null);
+                    handleOpenEditSheet(target);
+                  }}
+                >
+                  <EditPenIcon size={15} />
+                  <span>Chỉnh sửa thành bản riêng</span>
+                </button>
+                <button
+                  type="button"
                   className="fm-btn-danger-soft"
-                  style={{ width: '100%', justifyContent: 'center' }}
+                  style={{ width: '100%', marginTop: '10px', justifyContent: 'center' }}
                   onClick={() => {
                     const ref = communityDetailEntry.communityRef;
                     if (ref) {
@@ -1788,6 +1936,176 @@ export function CustomFoodsPage({
                   <span>Gỡ khỏi Kho món</span>
                 </button>
               </Block>
+            </PageContent>
+          )}
+        </Sheet>
+
+        <Sheet
+          className="fm-community-update-sheet"
+          containerEl=".framework7-root"
+          opened={updateCompare !== null}
+          onSheetClosed={() => setUpdateCompare(null)}
+          backdrop
+          closeByBackdropClick
+          style={{
+            height: 'auto',
+            maxHeight: '84vh',
+            borderTopLeftRadius: '28px',
+            borderTopRightRadius: '28px',
+          }}
+        >
+          <div className="fm-sheet-handle" />
+          <div className="fm-sheet-head">
+            <h2 className="fm-sheet-title">Cập nhật món ăn</h2>
+            <button
+              type="button"
+              aria-label="Đóng đối chiếu cập nhật"
+              className="fm-sheet-close"
+              onClick={handleCloseUpdateSheet}
+            >
+              <CloseXIcon />
+            </button>
+          </div>
+          {updateCompare && (
+            <PageContent style={{ paddingTop: 0, paddingBottom: '28px' }}>
+              {updateCompare.status === 'loading' ? (
+                <div
+                  className="fm-bento-card"
+                  style={{ margin: '0 16px', textAlign: 'center', color: 'var(--fm-text-muted)' }}
+                >
+                  Đang tải thông tin bản cập nhật...
+                </div>
+              ) : updateCompare.status === 'error' || !updateCompare.nextPayload ? (
+                <div className="fm-bento-card" style={{ margin: '0 16px', textAlign: 'center' }}>
+                  <p style={{ margin: '0 0 12px', color: 'var(--fm-text-muted)' }}>
+                    {updateCompare.error ?? 'Không thể tải thông tin bản cập nhật lúc này.'}
+                  </p>
+                  <button
+                    type="button"
+                    className="fm-btn-soft"
+                    onClick={() => void handleOpenUpdateComparison(updateCompare.entry)}
+                  >
+                    <RefreshIcon size={14} />
+                    <span>Thử lại</span>
+                  </button>
+                </div>
+              ) : (
+                (() => {
+                  const diff = computeCommunityFoodNutritionDiff(
+                    updateCompare.entry.item,
+                    updateCompare.nextPayload,
+                  );
+                  const formatDelta = (delta: number, unit: string) => {
+                    if (delta === 0) return 'Giữ nguyên';
+                    return `${delta > 0 ? '+' : ''}${delta}${unit}`;
+                  };
+                  const deltaClass = (delta: number) =>
+                    delta > 0 ? 'is-up' : delta < 0 ? 'is-down' : 'is-same';
+                  const rows = [
+                    { label: 'Calo', metric: diff.calories, unit: ' kcal' },
+                    { label: 'Đạm', metric: diff.protein, unit: 'g' },
+                    { label: 'Tinh bột', metric: diff.carbs, unit: 'g' },
+                    { label: 'Chất béo', metric: diff.fat, unit: 'g' },
+                  ];
+
+                  return (
+                    <>
+                      <div style={{ padding: '0 16px 12px' }}>
+                        <div className="fm-community-diff-title">
+                          {diff.nameChanged ? (
+                            <>
+                              <span>{diff.beforeName}</span>
+                              <ArrowRightIcon size={14} />
+                              <span>{diff.afterName}</span>
+                            </>
+                          ) : (
+                            <span>{diff.afterName}</span>
+                          )}
+                        </div>
+                        {updateCompare.entry.communityRef && (
+                          <div style={{ marginTop: '6px' }}>
+                            <ContributorByline
+                              displayName={updateCompare.entry.communityRef.contributorName}
+                              avatarUrl={updateCompare.entry.communityRef.contributorAvatarUrl}
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="fm-community-diff-card" aria-label="Đối chiếu dinh dưỡng">
+                        {rows.map((row) => (
+                          <div key={row.label} className="fm-community-diff-row">
+                            <span className="fm-community-diff-label">{row.label}</span>
+                            <div className="fm-community-diff-values tabular-nums">
+                              <span className="fm-community-diff-old">
+                                {row.metric.before}
+                                {row.unit}
+                              </span>
+                              <ArrowRightIcon size={13} />
+                              <span className="fm-community-diff-new">
+                                {row.metric.after}
+                                {row.unit}
+                              </span>
+                              <span className={`fm-community-diff-delta ${deltaClass(row.metric.delta)}`}>
+                                {formatDelta(row.metric.delta, row.unit)}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                        {diff.ingredientCountBefore !== diff.ingredientCountAfter && (
+                          <div className="fm-community-diff-row">
+                            <span className="fm-community-diff-label">Nguyên liệu</span>
+                            <div className="fm-community-diff-values tabular-nums">
+                              <span className="fm-community-diff-old">
+                                {diff.ingredientCountBefore}
+                              </span>
+                              <ArrowRightIcon size={13} />
+                              <span className="fm-community-diff-new">
+                                {diff.ingredientCountAfter}
+                              </span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <p className="fm-community-diff-note">
+                        Chọn Cập nhật sẽ tự động tính lại các bữa chưa ăn trong tuần. Các bữa đã ăn được giữ nguyên.
+                      </p>
+
+                      <Block style={{ marginTop: '14px' }}>
+                        <button
+                          type="button"
+                          className="fm-btn-primary"
+                          onClick={() => {
+                            const ref = updateCompare.entry.communityRef;
+                            if (ref && updateCompare.nextPayload) {
+                              applyCommunityFoodUpdate(
+                                ref.communityId,
+                                updateCompare.targetVersion,
+                                updateCompare.nextPayload,
+                              );
+                            }
+                            handleCloseUpdateSheet();
+                          }}
+                        >
+                          Cập nhật
+                        </button>
+                        <button
+                          type="button"
+                          className="fm-btn-soft"
+                          style={{ width: '100%', marginTop: '10px', justifyContent: 'center' }}
+                          onClick={() => {
+                            handleCloseUpdateSheet();
+                            showToast('Đã giữ bản hiện tại', 'info');
+                          }}
+                        >
+                          Giữ bản hiện tại
+                        </button>
+                      </Block>
+                    </>
+                  );
+                })()
+              )}
             </PageContent>
           )}
         </Sheet>
