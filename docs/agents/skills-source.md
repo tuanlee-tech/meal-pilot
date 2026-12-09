@@ -1,7 +1,7 @@
 # Nguồn & Cách Cập Nhật Bộ Skill
 
 - **Kho nguồn**: `https://github.com/mattpocock/skills`
-- **Commit đã cài**: `72188b29f453b07d5759c56e303e1542cb1cea92`
+- **Commit đã cài**: `9169c92c5e536f285f006f878095963b4afc675e`
 - **Thư mục cài đặt**: `.agents/skills/` (27 skill từ `skills/engineering/` và `skills/productivity/`, giữ nguyên `ios-bento-pwa-architecture` có sẵn).
 
 ## Danh sách 27 skill đã cài
